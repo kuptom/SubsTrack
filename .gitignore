@@ -1,0 +1,22 @@
+# Build output
+build/
+app/build/
+.gradle/
+local.properties
+
+# IDE
+.idea/
+*.iml
+
+# Keystore
+*.jks
+*.keystore
+
+# APK/AAB
+*.apk
+*.aab
+*.aar
+
+# OS
+.DS_Store
+Thumbs.db

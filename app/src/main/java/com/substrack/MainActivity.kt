@@ -1,0 +1,2237 @@
+package com.substrack
+
+import android.content.Context
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Subscriptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.Divider
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Check
+
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import com.substrack.data.ContractDurationType
+import com.substrack.data.PaymentFrequency
+import com.substrack.data.PredefinedService
+import com.substrack.data.ReminderType
+import com.substrack.data.Subscription
+import com.substrack.data.SubscriptionDao
+import com.substrack.data.SubscriptionDatabase
+import com.substrack.data.daysUntilContractExpiry
+import com.substrack.data.daysUntilNextPayment
+import com.substrack.data.formatContractExpiryDate
+import com.substrack.data.formatNextPaymentDate
+import com.substrack.data.calculatePaymentsInContract
+import com.substrack.data.getAnnualCost
+import com.substrack.data.isWithinCancellationWindow
+import com.substrack.util.NotificationHelper
+import com.substrack.viewmodel.SubscriptionViewModel
+import com.substrack.workers.ProlongationCheckWorker
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+// ──── Theme ────────────────────────────────────────────────────────────────────
+
+object SubsTrackTheme {
+    val DarkColorScheme = darkColorScheme(
+        primary = Color(0xFFBB86FC),
+        secondary = Color(0xFF03DAC5),
+        background = Color(0xFF121212),
+        surface = Color(0xFF1E1E1E),
+        onPrimary = Color.White,
+        onSecondary = Color.White,
+        onError = Color(0xFFCF667A),
+        error = Color(0xFFCF667A),
+    )
+}
+
+@Composable
+fun SubsTrackTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = SubsTrackTheme.DarkColorScheme,
+        content = content
+    )
+}
+
+// ──── Icon Helper ──────────────────────────────────────────────────────────────
+
+/**
+ * Resolves an icon string to a drawable resource ID, or returns 0 if not a predefined service.
+ */
+fun Context.resolveIconResId(icon: String): Int {
+    if (!PredefinedService.isPredefinedIcon(icon)) return 0
+    try {
+        val resId = resources.getIdentifier(
+            icon,
+            "drawable",
+            packageName
+        )
+        return if (resId > 0) resId else 0
+    } catch (e: Exception) {
+        return 0
+    }
+}
+
+// ──── Main Activity ────────────────────────────────────────────────────────────
+
+class MainActivity : ComponentActivity() {
+    private lateinit var database: SubscriptionDatabase
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Initialize database directly in Activity for Waydroid compatibility
+        database = SubscriptionDatabase.getDatabase(this)
+        
+        // Use singleton ViewModel from SubsTrackApp to ensure proper Flow observation and UI updates
+        val viewModel = SubsTrackApp.getApp(this).viewModel
+
+        // Setup WorkManager for periodic prolongation checks
+        setupProlongationWorker()
+
+        enableEdgeToEdge()
+        setContent {
+            SubsTrackTheme {
+                SubsTrackApp(viewModel = viewModel)
+            }
+        }
+    }
+
+    private fun setupProlongationWorker() {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
+            .build()
+
+        val workRequest = PeriodicWorkRequestBuilder<ProlongationCheckWorker>(
+            12, TimeUnit.HOURS
+        )
+            .setConstraints(constraints)
+            .build()
+
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            "prolongation_check",
+            ExistingPeriodicWorkPolicy.KEEP,
+            workRequest
+        )
+    }
+}
+
+// ──── AdMob Banner Placeholder ─────────────────────────────────────────────────
+
+/**
+ * AdMob banner ad placeholder.
+ * Replace the body with actual AdView when integrating.
+ */
+@Composable
+fun AdBannerPlaceholder() {
+    if (LocalInspectionMode.current) {
+        // Preview mode: show a placeholder
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            color = Color.Black.copy(alpha = 0.3f)
+        ) {
+            Text(
+                text = "[AdMob Banner Placeholder]",
+                color = Color.Gray,
+                fontSize = 10.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    } else {
+        // Production: would use Google AdMob SDK
+        // Replace with: AdView(context).apply { adUnitId = "..." }
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            color = Color.Black.copy(alpha = 0.3f)
+        ) {
+            Text(
+                text = "[AdMob Banner]",
+                color = Color.Gray,
+                fontSize = 10.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+// ──── Main App ─────────────────────────────────────────────────────────────────
+
+@Composable
+fun SubsTrackApp(
+    viewModel: SubscriptionViewModel,
+    modifier: Modifier = Modifier
+) {
+    val scope = rememberCoroutineScope()
+    val subscriptions by viewModel.subscriptions.collectAsState(initial = emptyList())
+    val totalCost by viewModel.totalAnnualCost.collectAsState(initial = 0.0)
+
+    var showAddDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf<Subscription?>(null) }
+    var showEditDialog by remember { mutableStateOf<Subscription?>(null) }
+
+    if (showAddDialog) {
+        AddSubscriptionDialog(
+            onDismiss = { showAddDialog = false },
+            onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, icon ->
+                scope.launch {
+                    viewModel.insert(
+                        Subscription(
+                            name = name,
+                            paymentAmount = paymentAmount,
+                            paymentFrequency = paymentFrequency,
+                            contractDurationType = contractDurationType,
+                            contractDurationValue = contractDurationValue,
+                            contractEndDate = contractEndDate,
+                            startDate = startDate,
+                            reminderType = reminderType,
+                            customReminderDays = customReminderDays,
+                            icon = icon
+                        )
+                    )
+                }
+                showAddDialog = false
+            }
+        )
+    }
+
+    showDeleteDialog?.let { sub ->
+        DeleteConfirmationDialog(
+            onDismiss = { showDeleteDialog = null },
+            onConfirm = {
+                scope.launch {
+                    viewModel.delete(sub)
+                }
+                showDeleteDialog = null
+            }
+        )
+    }
+
+    showEditDialog?.let { sub ->
+        EditSubscriptionDialog(
+            subscription = sub,
+            onDismiss = { showEditDialog = null },
+            onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, icon ->
+                scope.launch {
+                    viewModel.update(
+                        Subscription(
+                            id = sub.id,
+                            name = name,
+                            paymentAmount = paymentAmount,
+                            paymentFrequency = paymentFrequency,
+                            contractDurationType = contractDurationType,
+                            contractDurationValue = contractDurationValue,
+                            contractEndDate = contractEndDate,
+                            isActive = sub.isActive,
+                            startDate = startDate,
+                            reminderType = reminderType,
+                            customReminderDays = customReminderDays,
+                            icon = icon
+                        )
+                    )
+                }
+                showEditDialog = null
+            }
+        )
+    }
+
+    SubsTrackScreen(
+        subscriptions = subscriptions,
+        totalAnnualCost = totalCost,
+        onAddClick = { showAddDialog = true },
+        onEditClick = { showEditDialog = it },
+        onDeleteClick = { showDeleteDialog = it },
+        modifier = modifier.fillMaxSize()
+    )
+}
+
+// ──── Screen ───────────────────────────────────────────────────────────────────
+
+@Composable
+fun SubsTrackScreen(
+    subscriptions: List<Subscription>,
+    totalAnnualCost: Double,
+    onAddClick: () -> Unit,
+    onEditClick: (Subscription) -> Unit,
+    onDeleteClick: (Subscription) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Scaffold(
+        containerColor = SubsTrackTheme.DarkColorScheme.background,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onAddClick,
+                containerColor = SubsTrackTheme.DarkColorScheme.primary,
+                contentColor = Color.White,
+                modifier = Modifier.size(56.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.add_subscription),
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        },
+        content = { padding ->
+            Column(
+                modifier = modifier
+                    .padding(padding)
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Header: Yearly costs
+                YearlyCostHeader(totalAnnualCost)
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Divider
+                Divider(
+                    color = Color.Gray.copy(alpha = 0.2f),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Subscription list
+                SubscriptionList(
+                    subscriptions = subscriptions,
+                    onEditClick = onEditClick,
+                    onDeleteClick = onDeleteClick
+                )
+            }
+        }
+    )
+}
+
+// ──── Header ───────────────────────────────────────────────────────────────────
+
+@Composable
+fun YearlyCostHeader(totalCost: Double) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = stringResource(R.string.yearly_costs),
+            style = MaterialTheme.typography.headlineMedium,
+            color = Color.Gray.copy(alpha = 0.6f),
+            fontWeight = FontWeight.Normal
+        )
+        Text(
+            text = String.format("%,.2f Kč", totalCost),
+            style = MaterialTheme.typography.headlineLarge,
+            color = SubsTrackTheme.DarkColorScheme.primary,
+            fontWeight = FontWeight.Bold,
+            fontSize = 36.sp
+        )
+    }
+}
+
+// ──── Subscription List ────────────────────────────────────────────────────────
+
+@Composable
+fun SubscriptionList(
+    subscriptions: List<Subscription>,
+    onEditClick: (Subscription) -> Unit,
+    onDeleteClick: (Subscription) -> Unit
+) {
+    if (subscriptions.isEmpty()) {
+        EmptyState()
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(subscriptions, key = { it.id }) { subscription ->
+                SubscriptionItem(
+                    subscription = subscription,
+                    onEditClick = { onEditClick(subscription) },
+                    onDeleteClick = { onDeleteClick(subscription) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun EmptyState() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Subscriptions,
+            contentDescription = null,
+            modifier = Modifier.size(64.dp),
+            tint = Color.Gray.copy(alpha = 0.3f)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.no_subscriptions),
+            textAlign = TextAlign.Center,
+            color = Color.Gray.copy(alpha = 0.5f),
+            style = MaterialTheme.typography.bodyLarge
+        )
+    }
+}
+
+// ──── Subscription Item ────────────────────────────────────────────────────────
+
+@Composable
+fun SubscriptionItem(
+    subscription: Subscription,
+    onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val daysLeft = subscription.daysUntilContractExpiry()
+    val isInWindow = subscription.isWithinCancellationWindow()
+    
+    val prolongationColor = when {
+        isInWindow && daysLeft <= 1 -> Color(0xFFFF5252) // Red - urgent
+        isInWindow -> Color(0xFFFFC107) // Yellow - warning
+        else -> Color.Gray.copy(alpha = 0.7f)
+    }
+
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(
+            containerColor = SubsTrackTheme.DarkColorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                // Icon (drawable for predefined services, emoji for custom)
+                if (subscription.icon.isNotBlank()) {
+                    val context = LocalContext.current
+                    val iconResId = context.resolveIconResId(subscription.icon)
+                    if (iconResId != 0) {
+                        Image(
+                            painter = painterResource(iconResId),
+                            contentDescription = null,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    } else {
+                        Text(
+                            text = subscription.icon,
+                            fontSize = 32.sp,
+                            modifier = Modifier.width(48.dp),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                }
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = subscription.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = String.format(
+                            "%,.2f Kč / %s · %,.2f Kč/rok",
+                            subscription.paymentAmount,
+                            when (subscription.paymentFrequency) {
+                                PaymentFrequency.DAILY -> stringResource(R.string.payment_frequency_daily)
+                                PaymentFrequency.WEEKLY -> stringResource(R.string.payment_frequency_weekly)
+                                PaymentFrequency.MONTHLY -> stringResource(R.string.payment_frequency_monthly)
+                                PaymentFrequency.YEARLY -> stringResource(R.string.payment_frequency_yearly)
+                            },
+                            subscription.getAnnualCost()
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.Gray.copy(alpha = 0.7f)
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onEditClick,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = stringResource(R.string.edit),
+                            tint = SubsTrackTheme.DarkColorScheme.secondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onDeleteClick,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.delete),
+                            tint = SubsTrackTheme.DarkColorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            // Prolongation info + reminder indicator
+            if (daysLeft > 0) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.2f))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .background(prolongationColor, androidx.compose.foundation.shape.CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (daysLeft == 1) {
+                                    stringResource(R.string.prolongation_today)
+                                } else {
+                                    stringResource(R.string.prolongation_upcoming, daysLeft)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = prolongationColor,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🔔 ",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            val reminderDays = subscription.reminderType.getReminderDays(subscription.customReminderDays)
+                            Text(
+                                text = if (daysLeft <= reminderDays) {
+                                    "Připomenutí ODESLÁNO"
+                                } else {
+                                    "Připomenutí za ${daysLeft - reminderDays} dní"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (daysLeft <= reminderDays) {
+                                    Color(0xFF4CAF50)
+                                } else {
+                                    Color.Gray.copy(alpha = 0.6f)
+                                }
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text(
+                                text = subscription.formatContractExpiryDate(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.Gray.copy(alpha = 0.5f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ──── Helpers ───────────────────────────────────────────────────────────────────
+
+/**
+ * Returns the appropriate label text for contract duration value input field
+ * based on the selected contract duration type.
+ */
+@Composable
+fun getContractDurationValueLabel(contractDurationType: ContractDurationType): String {
+    return when (contractDurationType) {
+        ContractDurationType.DAYS -> stringResource(R.string.contract_duration_days)
+        ContractDurationType.MONTHS -> stringResource(R.string.contract_duration_months)
+        ContractDurationType.YEARS -> stringResource(R.string.contract_duration_years)
+        ContractDurationType.SPECIFIC_DATE -> stringResource(R.string.contract_end_date)
+        ContractDurationType.INDEFINITE -> stringResource(R.string.contract_duration_indefinite)
+    }
+}
+
+// ──── Contract Period Helpers (new UX) ────────────────────────────────────────
+
+/**
+ * Converts startDate + endDate into ContractDurationType, contractDurationValue, and contractEndDate.
+ * Used when saving to persist the old data model.
+ */
+fun endDateToContractParams(
+    startDate: Long,
+    endDate: Long?
+): Pair<Pair<ContractDurationType, Int>, Long?> {
+    if (endDate == null) {
+        return Pair(Pair(ContractDurationType.INDEFINITE, 0), null)
+    }
+
+    val startCal = java.util.Calendar.getInstance().apply { timeInMillis = startDate }
+    val endCal = java.util.Calendar.getInstance().apply { timeInMillis = endDate }
+
+    // Calculate difference in months and years (calendar-aware)
+    val yearsDiff = (endCal.get(java.util.Calendar.YEAR) - startCal.get(java.util.Calendar.YEAR))
+    val monthsDiff = (endCal.get(java.util.Calendar.MONTH) - startCal.get(java.util.Calendar.MONTH))
+    val totalMonths = yearsDiff * 12 + monthsDiff
+
+    // If exact day alignment and positive duration, use MONTHS/YEARS type
+    if (endCal.get(java.util.Calendar.DAY_OF_MONTH) == startCal.get(java.util.Calendar.DAY_OF_MONTH) && totalMonths > 0) {
+        return if (totalMonths >= 12) {
+            val years = totalMonths / 12
+            Pair(Pair(ContractDurationType.YEARS, years), endDate)
+        } else {
+            Pair(Pair(ContractDurationType.MONTHS, totalMonths), endDate)
+        }
+    }
+
+    // Otherwise fall back to SPECIFIC_DATE or DAYS
+    val daysDiff = (endDate - startDate) / 86_400_000L
+    return if (daysDiff < 30 && daysDiff > 0) {
+        Pair(Pair(ContractDurationType.DAYS, daysDiff.toInt()), endDate)
+    } else {
+        Pair(Pair(ContractDurationType.SPECIFIC_DATE, 0), endDate)
+    }
+}
+
+/**
+ * Converts contract parameters back to an end date.
+ */
+fun contractParamsToEndDate(
+    startDate: Long,
+    contractDurationType: ContractDurationType,
+    contractDurationValue: Int,
+    contractEndDate: Long?
+): Long {
+    return when (contractDurationType) {
+        ContractDurationType.SPECIFIC_DATE -> contractEndDate ?: startDate
+        ContractDurationType.INDEFINITE -> Long.MAX_VALUE
+        else -> {
+            val cal = java.util.Calendar.getInstance().apply { timeInMillis = startDate }
+            when (contractDurationType) {
+                ContractDurationType.DAYS -> cal.add(java.util.Calendar.DAY_OF_MONTH, contractDurationValue)
+                ContractDurationType.MONTHS -> cal.add(java.util.Calendar.MONTH, contractDurationValue)
+                ContractDurationType.YEARS -> cal.add(java.util.Calendar.YEAR, contractDurationValue)
+                else -> startDate
+            }
+            cal.timeInMillis
+        }
+    }
+}
+
+/**
+ * Formats duration between two dates for display.
+ * Returns plain strings like "1 den", "3 dny", "6 měsíců", "2 roky", "5 let".
+ */
+fun formatDuration(startDate: Long, endDate: Long): String {
+    if (endDate == Long.MAX_VALUE) return ""
+
+    val startCal = java.util.Calendar.getInstance().apply { timeInMillis = startDate }
+    val endCal = java.util.Calendar.getInstance().apply { timeInMillis = endDate }
+
+    val yearsDiff = endCal.get(java.util.Calendar.YEAR) - startCal.get(java.util.Calendar.YEAR)
+    val monthsDiff = endCal.get(java.util.Calendar.MONTH) - startCal.get(java.util.Calendar.MONTH)
+    val totalMonths = yearsDiff * 12 + monthsDiff
+    val daysDiff = (endDate - startDate) / 86_400_000L
+
+    return when {
+        totalMonths >= 12 -> {
+            val years = totalMonths / 12
+            val remMonths = totalMonths % 12
+            when {
+                years == 1 && remMonths == 0 -> "1 rok"
+                years == 1 -> "1 rok a $remMonths měsíců"
+                remMonths == 0 -> "$years let"
+                else -> "$years let a $remMonths měsíců"
+            }
+        }
+        totalMonths == 1 -> "1 měsíc"
+        totalMonths in 2..4 -> "$totalMonths měsíce"
+        totalMonths > 0 -> "$totalMonths měsíců"
+        daysDiff <= 1L -> "1 den"
+        daysDiff == 2L -> "2 dny"
+        daysDiff in 3L..4L -> "$daysDiff dny"
+        else -> "$daysDiff dní"
+    }
+}
+
+/**
+ * Generates quick-end-date presets appropriate for the current context.
+ * Returns list of (label, endDateMillis?) pairs where null means indefinite.
+ */
+fun generateQuickPresets(startDate: Long, currentEndDate: Long?): List<Pair<String, Long?>> {
+    return if (currentEndDate != null && currentEndDate < Long.MAX_VALUE) {
+        val currentDays = (currentEndDate - startDate) / 86_400_000L
+        listOf(
+            "3 měs." to createEndDateByMonths(startDate, 3),
+            "6 měs." to createEndDateByMonths(startDate, 6),
+            "1 rok" to createEndDateByYears(startDate, 1),
+            if (currentDays > 365 * 2) "5 let" to createEndDateByYears(startDate, 5)
+            else "2 roky" to createEndDateByYears(startDate, 2),
+            "∞" to null
+        )
+    } else {
+        listOf(
+            "3 měs." to createEndDateByMonths(startDate, 3),
+            "6 měs." to createEndDateByMonths(startDate, 6),
+            "1 rok" to createEndDateByYears(startDate, 1),
+            "2 roky" to createEndDateByYears(startDate, 2),
+            "∞" to null
+        )
+    }
+}
+
+private fun createEndDateByMonths(startDate: Long, months: Int): Long {
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = startDate }
+    cal.add(java.util.Calendar.MONTH, months)
+    return cal.timeInMillis
+}
+
+private fun createEndDateByYears(startDate: Long, years: Int): Long {
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = startDate }
+    cal.add(java.util.Calendar.YEAR, years)
+    return cal.timeInMillis
+}
+
+// ──── Contract Period Selector ─────────────────────────────────────────────────
+
+/**
+ * Main composable for selecting contract period with live summary.
+ * Replaces the old ContractDurationType selector + start date + end date fields.
+ */
+@Composable
+fun ContractPeriodSelector(
+    startDate: Long,
+    endDate: Long?,
+    isStartDateEditable: Boolean,
+    onStartDateChanged: (Long) -> Unit,
+    onEndDateChanged: (Long?) -> Unit,
+    onIndefiniteToggled: () -> Unit,
+    reminderType: ReminderType,
+    customReminderDays: Int?,
+    onReminderTypeChanged: (ReminderType, Int?) -> Unit,
+    paymentFrequency: PaymentFrequency,
+    paymentAmount: Double
+) {
+    var showStartDatePicker by remember { mutableStateOf(false) }
+    var showEndDatePicker by remember { mutableStateOf(false) }
+    val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale("cs", "CZ"))
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // ── Period row: Start date + End date ──────────────────────────────
+        Text(
+            text = stringResource(R.string.contract_duration),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.Gray.copy(alpha = 0.7f)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Start date button
+            Box(modifier = Modifier.weight(1f)) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = isStartDateEditable) { showStartDatePicker = true },
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isStartDateEditable)
+                            SubsTrackTheme.DarkColorScheme.surface
+                        else
+                            Color.DarkGray
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = stringResource(R.string.contract_period_start),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.Gray
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = dateFormat.format(Date(startDate)),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
+            // End date button
+            Box(modifier = Modifier.weight(1f)) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showEndDatePicker = true },
+                    colors = CardDefaults.cardColors(
+                        containerColor = SubsTrackTheme.DarkColorScheme.surface
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = stringResource(R.string.contract_period_end),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.Gray
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (endDate == null || endDate == Long.MAX_VALUE) {
+                                stringResource(R.string.contract_period_indefinite)
+                            } else {
+                                dateFormat.format(Date(endDate))
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (endDate != null && endDate != Long.MAX_VALUE) Color.White else Color.Gray.copy(alpha = 0.6f)
+                        )
+                    }
+                }
+            }
+        }
+
+        // ── Quick preset buttons ───────────────────────────────────────────
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.contract_quick_presets),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.Gray.copy(alpha = 0.7f)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+
+        val presets = generateQuickPresets(startDate, endDate)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            presets.forEachIndexed { index, (label, presetDate) ->
+                val isSelected = when {
+                    presetDate == null && endDate == null -> true
+                    presetDate != null && endDate == presetDate -> true
+                    else -> false
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        if (presetDate == null) {
+                            onIndefiniteToggled()
+                        } else {
+                            onEndDateChanged(presetDate)
+                        }
+                    },
+                    modifier = Modifier.weight(1f).height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = if (isSelected) Color.White else Color.Gray
+                    ),
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 10.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        // ── Live summary panel ────────────────────────────────────────────
+        Spacer(modifier = Modifier.height(12.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = Color.DarkGray.copy(alpha = 0.4f)
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            shape = MaterialTheme.shapes.small
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                val displayEndDate = if (endDate != null && endDate != Long.MAX_VALUE) endDate else startDate
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.contract_duration_label),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.Gray
+                    )
+                    Text(
+                        text = if (endDate != null && endDate != Long.MAX_VALUE) {
+                            formatDuration(startDate, displayEndDate)
+                        } else {
+                            "∞"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.contract_payments_label),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.Gray
+                    )
+                    Text(
+                        text = if (endDate != null && endDate != Long.MAX_VALUE) {
+                            val sub = Subscription(
+                                id = 0, name = "", paymentAmount = paymentAmount,
+                                paymentFrequency = paymentFrequency, startDate = startDate,
+                                contractDurationType = ContractDurationType.MONTHS,
+                                contractDurationValue = 0, contractEndDate = endDate, icon = ""
+                            )
+                            sub.calculatePaymentsInContract().toString()
+                        } else {
+                            "?"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.contract_total_label),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.Gray
+                    )
+                    Text(
+                        text = if (endDate != null && endDate != Long.MAX_VALUE) {
+                            val sub = Subscription(
+                                id = 0, name = "", paymentAmount = paymentAmount,
+                                paymentFrequency = paymentFrequency, startDate = startDate,
+                                contractDurationType = ContractDurationType.MONTHS,
+                                contractDurationValue = 0, contractEndDate = endDate, icon = ""
+                            )
+                            "${String.format("%.0f", sub.getAnnualCost() * sub.calculatePaymentsInContract().toDouble() / 12)} Kč"
+                        } else {
+                            "?"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.contract_annual_cost_label),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.Gray
+                    )
+                    Text(
+                        text = "${String.format("%.0f", paymentAmount * getAnnualMultiplier(paymentFrequency))} Kč",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White
+                    )
+                }
+
+                // Remaining days (only for finite contracts)
+                if (endDate != null && endDate != Long.MAX_VALUE) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Divider(color = Color.Gray.copy(alpha = 0.2f))
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.contract_remaining_days),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.Gray
+                        )
+                        val daysLeft = (endDate - System.currentTimeMillis()) / 86_400_000
+                        Text(
+                            text = if (daysLeft > 0) "$daysLeft dní" else "Ukončeno",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (daysLeft <= 7 && daysLeft > 0) Color(0xFFFFAB00)
+                                else if (daysLeft <= 0) Color.Red
+                                else Color.White
+                        )
+                    }
+                }
+            }
+        }
+
+        // ── Reminder settings ─────────────────────────────────────────────
+        Spacer(modifier = Modifier.height(8.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = Color.DarkGray.copy(alpha = 0.3f)
+            ),
+            shape = MaterialTheme.shapes.small
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    text = stringResource(R.string.reminder_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.Gray
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Reminder type options (row-based, same pattern as Quick Presets)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = reminderType == ReminderType.ONE_WEEK && customReminderDays == null,
+                        onClick = { onReminderTypeChanged(ReminderType.ONE_WEEK, null) },
+                        label = { Text(stringResource(R.string.reminder_one_week)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = reminderType == ReminderType.TWO_WEEKS && customReminderDays == null,
+                        onClick = { onReminderTypeChanged(ReminderType.TWO_WEEKS, null) },
+                        label = { Text(stringResource(R.string.reminder_two_weeks)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = reminderType == ReminderType.THIRTY_DAYS && customReminderDays == null,
+                        onClick = { onReminderTypeChanged(ReminderType.THIRTY_DAYS, null) },
+                        label = { Text(stringResource(R.string.reminder_thirty_days)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = reminderType == ReminderType.SIXTY_DAYS && customReminderDays == null,
+                        onClick = { onReminderTypeChanged(ReminderType.SIXTY_DAYS, null) },
+                        label = { Text(stringResource(R.string.reminder_sixty_days)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = reminderType == ReminderType.CUSTOM,
+                        onClick = {
+                            val days = customReminderDays ?: 14
+                            onReminderTypeChanged(ReminderType.CUSTOM, days)
+                        },
+                        label = { Text(stringResource(R.string.reminder_custom)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Custom days slider (only shown when CUSTOM is selected)
+                if (reminderType == ReminderType.CUSTOM) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${customReminderDays ?: 14} dní",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White
+                        )
+                        Text(
+                            text = stringResource(R.string.reminder_custom_days),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.Gray
+                        )
+                    }
+                    Slider(
+                        value = (customReminderDays ?: 14).toFloat(),
+                        onValueChange = {
+                            val days = it.toInt().coerceIn(1, 90)
+                            onReminderTypeChanged(ReminderType.CUSTOM, days)
+                        },
+                        valueRange = 1f..90f,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                // Help text (only for non-custom to avoid cluttering)
+                if (reminderType != ReminderType.CUSTOM) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.reminder_help),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.Gray.copy(alpha = 0.7f)
+                    )
+                }
+            }
+        }
+    }
+
+    // Start date picker
+    if (showStartDatePicker && isStartDateEditable) {
+        SimpleDatePickerDialog(
+            initialDate = startDate,
+            onDismiss = { showStartDatePicker = false },
+            onConfirm = { selectedDate ->
+                startDate.let { currentStart ->
+                    // Ensure end date is not before start date
+                    if (endDate != null && endDate != Long.MAX_VALUE && selectedDate > endDate) {
+                        onEndDateChanged(null) // Clear end date if it's before new start
+                    }
+                    onStartDateChanged(selectedDate)
+                }
+                showStartDatePicker = false
+            }
+        )
+    }
+
+    // End date picker
+    if (showEndDatePicker) {
+        SimpleDatePickerDialog(
+            initialDate = endDate ?: startDate,
+            onDismiss = { showEndDatePicker = false },
+            onConfirm = { selectedDate ->
+                // Don't allow end date before start date
+                if (selectedDate >= startDate) {
+                    onEndDateChanged(selectedDate)
+                }
+                showEndDatePicker = false
+            }
+        )
+    }
+}
+
+/**
+ * Returns the annual multiplier for a payment frequency.
+ */
+private fun getAnnualMultiplier(frequency: PaymentFrequency): Double = when (frequency) {
+    PaymentFrequency.DAILY -> 365.0
+    PaymentFrequency.WEEKLY -> 52.0
+    PaymentFrequency.MONTHLY -> 12.0
+    PaymentFrequency.YEARLY -> 1.0
+}
+
+// ──── Add Subscription Dialog ──────────────────────────────────────────────────
+
+@Composable
+fun AddSubscriptionDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderType: ReminderType, customReminderDays: Int?, icon: String) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var paymentAmount by remember { mutableStateOf("") }
+    var paymentFrequency by remember { mutableStateOf(PaymentFrequency.MONTHLY) }
+    var startDate by remember { mutableStateOf(Calendar.getInstance().timeInMillis) }
+    var endDate by remember { mutableStateOf<Long?>(null) }
+    var reminderType by remember { mutableStateOf(ReminderType.TWO_WEEKS) }
+    var customReminderDays by remember { mutableStateOf<Int?>(null) }
+    var nameError by remember { mutableStateOf(false) }
+    var costError by remember { mutableStateOf(false) }
+
+    // Predefined service selection — when set, auto-fills name & icon; user can still edit both
+    var selectedServiceIcon by remember { mutableStateOf("") }
+
+    val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale("cs", "CZ"))
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.add_subscription),
+                style = MaterialTheme.typography.headlineSmall
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // ── Enhanced Service Selector (Inline Editing + Icon Picker) ───────────────
+                EnhancedServiceSelector(
+                    initialIcon = selectedServiceIcon,
+                    initialName = name,
+                    onSelectionChanged = { icon, serviceName ->
+                        selectedServiceIcon = icon
+                        name = serviceName
+                        nameError = serviceName.isBlank()
+                    }
+                )
+
+                // Payment frequency selector
+                Text(
+                    text = stringResource(R.string.payment_frequency),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray.copy(alpha = 0.7f)
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    PaymentFrequency.values().forEach { freq ->
+                        OutlinedButton(
+                            onClick = { paymentFrequency = freq },
+                            modifier = Modifier.weight(1f).height(36.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = if (paymentFrequency == freq)
+                                    Color.White else Color.Gray
+                            ),
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Text(
+                                text = when (freq) {
+                                    PaymentFrequency.DAILY -> stringResource(R.string.payment_frequency_daily)
+                                    PaymentFrequency.WEEKLY -> stringResource(R.string.payment_frequency_weekly)
+                                    PaymentFrequency.MONTHLY -> stringResource(R.string.payment_frequency_monthly)
+                                    PaymentFrequency.YEARLY -> stringResource(R.string.payment_frequency_yearly)
+                                },
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = paymentAmount,
+                    onValueChange = {
+                        paymentAmount = it
+                        costError = it.isNotEmpty() && (it.toDoubleOrNull() == null || it.toDouble() <= 0)
+                    },
+                    label = { Text(stringResource(R.string.subscription_payment_amount)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    isError = costError,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                // ── Contract Period Selector (new UX) ───────────────────────
+                ContractPeriodSelector(
+                    startDate = startDate,
+                    endDate = endDate,
+                    isStartDateEditable = true,
+                    onStartDateChanged = { startDate = it },
+                    onEndDateChanged = { endDate = it },
+                    onIndefiniteToggled = { endDate = null },
+                    reminderType = reminderType,
+                    customReminderDays = customReminderDays,
+                    onReminderTypeChanged = { newType, customDays ->
+                        reminderType = newType
+                        customReminderDays = customDays
+                    },
+                    paymentFrequency = paymentFrequency,
+                    paymentAmount = paymentAmount.toDoubleOrNull() ?: 0.0
+                )
+                if (nameError) {
+                    Text(
+                        text = "Název nesmí být prázdný",
+                        color = SubsTrackTheme.DarkColorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                if (costError) {
+                    Text(
+                        text = stringResource(R.string.error_enter_valid_cost),
+                        color = SubsTrackTheme.DarkColorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (name.isNotBlank() && paymentAmount.isNotEmpty() && paymentAmount.toDoubleOrNull() != null && paymentAmount.toDouble() > 0) {
+                        val (contractParams, contractEndDate) = endDateToContractParams(startDate, endDate)
+                        onConfirm(
+                            name,
+                            paymentAmount.toDouble(),
+                            paymentFrequency,
+                            contractParams.first,
+                            contractParams.second,
+                            contractEndDate,
+                            startDate,
+                            reminderType,
+                            customReminderDays,
+                            selectedServiceIcon
+                        )
+                    }
+                }
+            ) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+// ──── Edit Subscription Dialog ─────────────────────────────────────────────────
+
+@Composable
+fun EditSubscriptionDialog(
+    subscription: Subscription,
+    onDismiss: () -> Unit,
+    onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderType: ReminderType, customReminderDays: Int?, icon: String) -> Unit
+) {
+    var name by remember { mutableStateOf(subscription.name) }
+    var paymentAmount by remember { mutableStateOf(subscription.paymentAmount.toString()) }
+    var paymentFrequency by remember { mutableStateOf(subscription.paymentFrequency) }
+    var startDate by remember { mutableStateOf(subscription.startDate) }
+    var endDate by remember { mutableStateOf(
+        contractParamsToEndDate(
+            subscription.startDate,
+            subscription.contractDurationType,
+            subscription.contractDurationValue,
+            subscription.contractEndDate
+        ).takeIf { it != Long.MAX_VALUE }
+    ) }
+    // Use the migrated reminder_type from database (set by MIGRATION_4_5)
+    var reminderType by remember { mutableStateOf(subscription.reminderType) }
+    var customReminderDays by remember { mutableStateOf(subscription.customReminderDays) }
+    var nameError by remember { mutableStateOf(false) }
+    var costError by remember { mutableStateOf(false) }
+
+    // Predefined service selection — initialized with existing icon; can be changed to any predefined or custom
+    var selectedServiceIcon by remember { mutableStateOf(subscription.icon) }
+
+    val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale("cs", "CZ"))
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.edit),
+                style = MaterialTheme.typography.headlineSmall
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // ── Enhanced Service Selector (Inline Editing + Icon Picker) ───────────────
+                EnhancedServiceSelector(
+                    initialIcon = selectedServiceIcon,
+                    initialName = name,
+                    onSelectionChanged = { icon, serviceName ->
+                        selectedServiceIcon = icon
+                        name = serviceName
+                        nameError = serviceName.isBlank()
+                    }
+                )
+
+                // Payment frequency selector
+                Text(
+                    text = stringResource(R.string.payment_frequency),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray.copy(alpha = 0.7f)
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    PaymentFrequency.values().forEach { freq ->
+                        OutlinedButton(
+                            onClick = { paymentFrequency = freq },
+                            modifier = Modifier.weight(1f).height(36.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = if (paymentFrequency == freq)
+                                    Color.White else Color.Gray
+                            ),
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Text(
+                                text = when (freq) {
+                                    PaymentFrequency.DAILY -> stringResource(R.string.payment_frequency_daily)
+                                    PaymentFrequency.WEEKLY -> stringResource(R.string.payment_frequency_weekly)
+                                    PaymentFrequency.MONTHLY -> stringResource(R.string.payment_frequency_monthly)
+                                    PaymentFrequency.YEARLY -> stringResource(R.string.payment_frequency_yearly)
+                                },
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = paymentAmount,
+                    onValueChange = {
+                        paymentAmount = it
+                        costError = it.isNotEmpty() && (it.toDoubleOrNull() == null || it.toDouble() <= 0)
+                    },
+                    label = { Text(stringResource(R.string.subscription_payment_amount)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    isError = costError,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // ── Contract Period Selector (new UX) ───────────────────────
+                ContractPeriodSelector(
+                    startDate = startDate,
+                    endDate = endDate,
+                    isStartDateEditable = false,
+                    onStartDateChanged = { /* readonly for edit */ },
+                    onEndDateChanged = { endDate = it },
+                    onIndefiniteToggled = { endDate = null },
+                    reminderType = reminderType,
+                    customReminderDays = customReminderDays,
+                    onReminderTypeChanged = { newType, customDays ->
+                        reminderType = newType
+                        customReminderDays = customDays
+                    },
+                    paymentFrequency = paymentFrequency,
+                    paymentAmount = paymentAmount.toDoubleOrNull() ?: 0.0
+                )
+                if (nameError) {
+                    Text(
+                        text = "Název nesmí být prázdný",
+                        color = SubsTrackTheme.DarkColorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                if (costError) {
+                    Text(
+                        text = stringResource(R.string.error_enter_valid_cost),
+                        color = SubsTrackTheme.DarkColorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (name.isNotBlank() && paymentAmount.isNotEmpty() && paymentAmount.toDoubleOrNull() != null && paymentAmount.toDouble() > 0) {
+                        val (contractParams, contractEndDate) = endDateToContractParams(startDate, endDate)
+                        onConfirm(
+                            name,
+                            paymentAmount.toDouble(),
+                            paymentFrequency,
+                            contractParams.first,
+                            contractParams.second,
+                            contractEndDate,
+                            startDate,
+                            reminderType,
+                            customReminderDays,
+                            selectedServiceIcon
+                        )
+                    }
+                }
+            ) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+// ──── Date Picker Dialog ───────────────────────────────────────────────────────
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SimpleDatePickerDialog(
+    initialDate: Long,
+    onDismiss: () -> Unit,
+    onConfirm: (Long) -> Unit
+) {
+    val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale("cs", "CZ"))
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = initialDate
+    )
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = Color(0xFF1E1E1E),
+            modifier = Modifier.width(420.dp)
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Text(
+                    text = "Výběr data",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                DatePicker(
+                    state = datePickerState,
+                    title = { Text("Vyberte datum") },
+                    colors = DatePickerDefaults.colors(
+                        containerColor = Color(0xFF1E1E1E),
+                        titleContentColor = Color.White,
+                        headlineContentColor = Color.White,
+                        subheadContentColor = Color.White,
+                        todayDateBorderColor = Color.Transparent,
+                        todayContentColor = SubsTrackTheme.DarkColorScheme.primary,
+                        selectedDayContainerColor = SubsTrackTheme.DarkColorScheme.primary,
+                        selectedDayContentColor = Color.White
+                    )
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Zrušit")
+                    }
+                    TextButton(
+                        onClick = {
+                            datePickerState.selectedDateMillis?.let { millis ->
+                                onConfirm(millis)
+                            } ?: onDismiss()
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("OK")
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ──── Enhanced Service Selector with Inline Editing ─────────────────────────────
+
+/**
+ * Enhanced service selector that combines:
+ * - Predefined service selection from scrollable list
+ * - Inline custom service name editing
+ * - Icon picker with emoji selection and custom icon input
+ */
+@Composable
+fun EnhancedServiceSelector(
+    initialIcon: String = "",
+    initialName: String = "",
+    onSelectionChanged: (icon: String, name: String) -> Unit
+) {
+    var showPicker by remember { mutableStateOf(false) }
+    var currentIcon by remember { mutableStateOf(initialIcon) }
+    var currentName by remember { mutableStateOf(initialName) }
+
+    LaunchedEffect(initialIcon, initialName) {
+        currentIcon = initialIcon
+        currentName = initialName
+    }
+
+    fun update(icon: String, name: String) {
+        currentIcon = icon
+        currentName = name
+        onSelectionChanged(icon, name)
+    }
+
+    if (showPicker) {
+        UnifiedServiceIconPicker(
+            initialIcon = currentIcon,
+            initialName = currentName,
+            onDismiss = { showPicker = false },
+            onApply = { icon, name ->
+                update(icon, name)
+            }
+        )
+    }
+
+    // Single clickable card showing current state
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { showPicker = true },
+        colors = CardDefaults.cardColors(
+            containerColor = SubsTrackTheme.DarkColorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(16.dp)
+        ) {
+            // Large icon
+            val iconContext = LocalContext.current
+            val resolvedIconResId = if (currentIcon.isNotBlank()) iconContext.resolveIconResId(currentIcon) else 0
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(Color.White.copy(alpha = 0.1f), CircleShape)
+                    .padding(8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (resolvedIconResId != 0) {
+                    Image(
+                        painter = painterResource(resolvedIconResId),
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp),
+                        colorFilter = ColorFilter.tint(Color.White)
+                    )
+                } else {
+                    Text(
+                        text = currentIcon.ifBlank { "📌" },
+                        fontSize = 26.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            // Name + label
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "Služba",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.Gray.copy(alpha = 0.7f)
+                )
+                Text(
+                    text = currentName.ifBlank { "Vyberte službu..." },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (currentName.isNotBlank()) Color.White else Color.Gray.copy(alpha = 0.5f),
+                    fontWeight = if (currentName.isNotBlank()) FontWeight.Medium else FontWeight.Normal
+                )
+            }
+
+            // Chevron
+            Icon(
+                Icons.Default.ArrowDropDown,
+                contentDescription = "Otevřít výběr",
+                tint = Color.Gray.copy(alpha = 0.5f),
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun UnifiedServiceIconPicker(
+    initialIcon: String,
+    initialName: String,
+    onDismiss: () -> Unit,
+    onApply: (icon: String, name: String) -> Unit
+) {
+    var selectedTab by remember { mutableStateOf(0) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedServiceIndex by remember { mutableStateOf<Int?>(null) }
+    var customIcon by remember { mutableStateOf(initialIcon) }
+
+    // Custom service state
+    var currentServiceName by remember { mutableStateOf(initialName) }
+    var currentServiceIcon by remember { mutableStateOf(initialIcon) }
+    var showCustomInput by remember { mutableStateOf(false) }
+
+    val filteredServices = remember(searchQuery) {
+        val query = searchQuery.lowercase()
+        PredefinedService.all.filter { service ->
+            service.name.lowercase().contains(query) ||
+                    service.iconResourceName.lowercase().contains(query)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Služba a ikona") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // TabRow
+                TabRow(
+                    selectedTabIndex = selectedTab,
+                    containerColor = Color.Transparent,
+                    contentColor = SubsTrackTheme.DarkColorScheme.primary
+                ) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        text = { Text("Služba") }
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        text = { Text("Ikona") }
+                    )
+                }
+
+                when (selectedTab) {
+                    0 -> {
+                        // ── Tab: Služba ──
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            // Search
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                label = { Text("Hledat službu...") },
+                                placeholder = { Text("Např. Netflix, Spotify, 🎵") },
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { searchQuery = "" }) {
+                                            Icon(Icons.Default.Close, "Vymazat")
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            // Service grid
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(2),
+                                modifier = Modifier.heightIn(max = 300.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(vertical = 4.dp)
+                            ) {
+                                items(filteredServices.size, { i -> filteredServices[i].name }) { index ->
+                                    val service = filteredServices[index]
+                                    val isSelected = selectedServiceIndex == index
+
+                                    Card(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedServiceIndex = index
+                                                currentServiceName = service.name
+                                                currentServiceIcon = service.iconResourceName
+                                                showCustomInput = false
+                                            },
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = if (isSelected)
+                                                SubsTrackTheme.DarkColorScheme.primary.copy(alpha = 0.15f)
+                                            else
+                                                SubsTrackTheme.DarkColorScheme.surface
+                                        ),
+                                        elevation = CardDefaults.cardElevation(
+                                            defaultElevation = if (isSelected) 2.dp else 0.dp
+                                        )
+                                    ) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(16.dp)
+                                        ) {
+                                            val context = LocalContext.current
+                                            val iconResId = context.resolveIconResId(service.iconResourceName)
+                                            if (iconResId != 0) {
+                                                Image(
+                                                    painter = painterResource(iconResId),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(32.dp)
+                                                )
+                                            } else if (service.iconResourceName.isNotBlank()) {
+                                                Text(
+                                                    text = service.iconResourceName,
+                                                    fontSize = 28.sp
+                                                )
+                                            }
+                                            Text(
+                                                text = service.name,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = if (isSelected)
+                                                    SubsTrackTheme.DarkColorScheme.primary
+                                                else
+                                                    Color.White,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                maxLines = 2
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Custom service button
+                            Divider(
+                                color = Color.Gray.copy(alpha = 0.3f),
+                                thickness = 1.dp,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showCustomInput = true }
+                                    .padding(horizontal = 4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = "Přidat vlastní službu",
+                                    tint = SubsTrackTheme.DarkColorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Vlastní služba",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = SubsTrackTheme.DarkColorScheme.primary
+                                )
+                            }
+
+                            // Custom service input section
+                            if (showCustomInput) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = SubsTrackTheme.DarkColorScheme.primary.copy(alpha = 0.08f)
+                                    ),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        // Name input
+                                        OutlinedTextField(
+                                            value = currentServiceName,
+                                            onValueChange = { currentServiceName = it },
+                                            label = { Text("Název služby") },
+                                            placeholder = { Text("Zadejte název vlastní služby") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true
+                                        )
+
+                                        // Icon row
+                                        val pickerContext = LocalContext.current
+                                        val pickerIconResId = if (currentServiceIcon.isNotBlank()) pickerContext.resolveIconResId(currentServiceIcon) else 0
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            if (pickerIconResId != 0) {
+                                                Image(
+                                                    painter = painterResource(pickerIconResId),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(28.dp),
+                                                    colorFilter = ColorFilter.tint(Color.White)
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = currentServiceIcon.ifBlank { "📌" },
+                                                    fontSize = 24.sp
+                                                )
+                                            }
+                                            Text(
+                                                text = "Ikona:",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = Color.Gray
+                                            )
+                                            Spacer(modifier = Modifier.weight(1f))
+                                            TextButton(onClick = { selectedTab = 1 }) {
+                                                Text("Změnit")
+                                            }
+                                        }
+
+                                        // Live preview
+                                        if (currentServiceName.isNotBlank()) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    text = "→",
+                                                    fontSize = 20.sp,
+                                                    color = SubsTrackTheme.DarkColorScheme.primary
+                                                )
+                                                if (pickerIconResId != 0) {
+                                                    Image(
+                                                        painter = painterResource(pickerIconResId),
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp),
+                                                        colorFilter = ColorFilter.tint(SubsTrackTheme.DarkColorScheme.primary)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = currentServiceName,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = SubsTrackTheme.DarkColorScheme.primary,
+                                                    fontWeight = FontWeight.Medium
+                                                )
+                                            }
+                                        }
+
+                                        // Cancel button
+                                        TextButton(
+                                            onClick = { showCustomInput = false },
+                                            modifier = Modifier.align(Alignment.End)
+                                        ) {
+                                            Text("Zrušit")
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Unified preview row (predefined or custom)
+                            val hasPredefinedSelection = selectedServiceIndex != null && filteredServices.isNotEmpty()
+                            val hasCustomSelection = showCustomInput && currentServiceName.isNotBlank()
+                            if (hasPredefinedSelection || hasCustomSelection) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp)
+                                ) {
+                                    val context = LocalContext.current
+                                    if (hasCustomSelection) {
+                                        val customResId = context.resolveIconResId(currentServiceIcon)
+                                        if (customResId != 0) {
+                                            Image(
+                                                painter = painterResource(customResId),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(28.dp),
+                                                colorFilter = ColorFilter.tint(SubsTrackTheme.DarkColorScheme.primary)
+                                            )
+                                        } else {
+                                            Text(
+                                                text = currentServiceIcon,
+                                                fontSize = 24.sp
+                                            )
+                                        }
+                                    } else if (selectedServiceIndex != null) {
+                                        val iconResId = context.resolveIconResId(filteredServices[selectedServiceIndex!!].iconResourceName)
+                                        if (iconResId != 0) {
+                                            Image(
+                                                painter = painterResource(iconResId),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(28.dp),
+                                                colorFilter = ColorFilter.tint(SubsTrackTheme.DarkColorScheme.primary)
+                                            )
+                                        } else {
+                                            Text(
+                                                text = filteredServices[selectedServiceIndex!!].iconResourceName,
+                                                fontSize = 24.sp
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "→ ${if (hasCustomSelection) currentServiceName else filteredServices[selectedServiceIndex!!].name}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = SubsTrackTheme.DarkColorScheme.primary,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    1 -> {
+                        // ── Tab: Ikona ──
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            // Custom emoji input
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = customIcon,
+                                    onValueChange = { customIcon = it },
+                                    label = { Text("Vlastní emoji") },
+                                    placeholder = { Text("Zadej emoji") },
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1
+                                )
+                                IconButton(onClick = {
+                                    if (customIcon.isNotBlank()) {
+                                        currentServiceIcon = customIcon
+                                        onApply(customIcon, currentServiceName)
+                                        onDismiss()
+                                    }
+                                }) {
+                                    Icon(Icons.Default.Check, "Použít", tint = SubsTrackTheme.DarkColorScheme.primary)
+                                }
+                            }
+
+                            // Emoji grid
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(8),
+                                modifier = Modifier.heightIn(max = 280.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                contentPadding = PaddingValues(vertical = 4.dp)
+                            ) {
+                                items(commonIconList.size) { index ->
+                                    val emoji = commonIconList[index]
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f)
+                                            .clickable {
+                                                currentServiceIcon = emoji
+                                                onApply(emoji, currentServiceName)
+                                                onDismiss()
+                                            }
+                                            .background(
+                                                if (emoji == currentServiceIcon)
+                                                    SubsTrackTheme.DarkColorScheme.primary.copy(alpha = 0.2f)
+                                                else
+                                                    Color.Transparent,
+                                                CircleShape
+                                            )
+                                            .padding(4.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(text = emoji, fontSize = 22.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            val hasPredefinedSelection = selectedTab == 0 && selectedServiceIndex != null
+            val hasCustomSelection = showCustomInput && currentServiceName.isNotBlank()
+
+            if (hasPredefinedSelection) {
+                val service = filteredServices[selectedServiceIndex!!]
+                TextButton(
+                    onClick = {
+                        onApply(service.iconResourceName, service.name)
+                        onDismiss()
+                    }
+                ) {
+                    Text("Použít službu")
+                }
+            } else if (hasCustomSelection) {
+                TextButton(
+                    onClick = {
+                        onApply(currentServiceIcon, currentServiceName)
+                        onDismiss()
+                    }
+                ) {
+                    Text("Uložit službu")
+                }
+            } else {
+                TextButton(onClick = onDismiss) {
+                    Text("Zrušit")
+                }
+            }
+        },
+        dismissButton = {
+            val dismissAllowed = (selectedTab == 0 && selectedServiceIndex != null) || (showCustomInput && currentServiceName.isNotBlank())
+            if (dismissAllowed) {
+                TextButton(onClick = onDismiss) {
+                    Text("Zrušit")
+                }
+            } else {
+                // Already handled in confirmButton for icon tab
+            }
+        }
+    )
+}
+
+// Shared emoji list used by the Icon tab
+private val commonIconList = listOf(
+    "🎵", "🎶", "🎧", "🎤", "🎹", "🎺", "🎸", "🥁",
+    "📺", "🎬", "🎭", "🎪", "🎮", "🕹️", "🎯", "🎳",
+    "☁️", "💾", "💿", "📀", "💻", "🖥️", "⌨️", "🖱️", "📱", "📲",
+    "💳", "💰", "💵", "💶", "💷", "🏦", "💼",
+    "✈️", "🚀", "🚂", "🚢", "🚲", "🏨",
+    "🍕", "🍔", "🍟", "🌮", "🍣", "🛵",
+    "📚", "📖", "🎨",
+    "⚽", "🏀", "🏋️", "💪",
+    "👾", "🎲", "♟️",
+    "🔴", "🟢", "🟡", "🟠", "🟣", "🔵", "⚫", "⚪", "🟤", "🟥", "🟧", "🟨", "🟩", "🟦", "🟪",
+    "⭐", "🌟", "✨", "💫", "💥", "🔥", "💯", "💎", "🏆",
+    "🌊", "🌈", "⚡", "❄️", "☀️", "🌙", "🌸", "🌺", "🌻"
+)
+
+
+
+// ──── Delete Confirmation Dialog ───────────────────────────────────────────────
+
+@Composable
+fun DeleteConfirmationDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.confirm_delete_title),
+                style = MaterialTheme.typography.headlineSmall
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.confirm_delete_message),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    stringResource(R.string.yes),
+                    color = SubsTrackTheme.DarkColorScheme.error
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.no))
+            }
+        }
+    )
+}

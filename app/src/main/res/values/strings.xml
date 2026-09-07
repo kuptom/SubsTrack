@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SubsTrack</string>
+    <string name="yearly_costs">Náklady za rok</string>
+    <string name="add_subscription">Přidat předplatné</string>
+    <string name="subscription_name">Název služby</string>
+    <string name="subscription_cost">Cena</string>
+    <string name="subscription_period">Období</string>
+    <string name="period_monthly">Měsíční</string>
+    <string name="period_yearly">Roční</string>
+    <string name="save">Uložit</string>
+    <string name="cancel">Zrušit</string>
+    <string name="delete">Smazat</string>
+    <string name="confirm_delete_title">Smazat předplatné?</string>
+    <string name="confirm_delete_message">Jste si jisti, že chcete smazat tuto položku?</string>
+    <string name="yes">Ano</string>
+    <string name="no">Ne</string>
+    <string name="no_subscriptions">Zatím nemáte žádná předplatná.\nPřidejte první klepnutím na tlačítko níže.</string>
+    <string name="error_enter_valid_cost">Zadejte platnou cenu</string>
+    <string name="edit">Upravit</string>
+    <string name="subscription_start_date">Datum zahájení</string>
+    <!-- Reminder settings -->
+    <string name="reminder_label">Kdy připomenout předplatné?</string>
+    <string name="reminder_one_week">1 týden</string>
+    <string name="reminder_two_weeks">2 týdny</string>
+    <string name="reminder_thirty_days">30 dní</string>
+    <string name="reminder_sixty_days">60 dní</string>
+    <string name="reminder_custom">Vlastní</string>
+    <string name="reminder_help">Volte, kolik dní před koncem kontraktu chcete dostávat upozornění.\n\n💡 Měsíční služby obvykle potřebují 14 dní, roční 30+ dnů.</string>
+    <string name="reminder_custom_days">Počet dní (1–90)</string>
+    <string name="days_before_prolongation">Dny před koncem kontraktu pro upozornění</string>
+    
+    <!-- Notification -->
+    <string name="notification_prolongation_title">Blížící se konec předplatného</string>
+    <string name="notification_prolongation_content">%1$s: Plátka za %2$d dní (%3$s). Potřebujete zrušit?</string>
+    <string name="prolongation_upcoming">Prodloužení za %d dnů</string>
+    <string name="prolongation_today">Prodloužení dnes!</string>
+    <string name="setup_notification_reminder">Nastavit upozornění na prolongaci</string>
+    <string name="notification_channel_name">Reminder of subscription prolongation</string>
+    <string name="cancel_action">Zrušit</string>
+    <!-- Payment frequency -->
+    <string name="payment_frequency">Frekvence placení</string>
+    <string name="payment_frequency_daily">Denně</string>
+    <string name="payment_frequency_weekly">Týdně</string>
+    <string name="payment_frequency_monthly">Měsíčně</string>
+    <string name="payment_frequency_yearly">Ročně</string>
+
+    <!-- Contract duration -->
+    <string name="contract_duration">Délka kontraktu</string>
+    <string name="contract_duration_days">Dnů</string>
+    <string name="contract_duration_months">Měsíců</string>
+    <string name="contract_duration_years">Let</string>
+    <string name="contract_duration_specific_date">Konkrétní datum</string>
+    <string name="contract_duration_indefinite">Neurčito</string>
+    <string name="contract_end_date">Datum ukončení</string>
+    <!-- Contract period selector (new UX) -->
+    <string name="contract_period_start">Začíná</string>
+    <string name="contract_period_end">Končí</string>
+    <string name="contract_period_indefinite">∞ Bez stanoveného konce</string>
+    <string name="contract_duration_label">Trvání</string>
+    <string name="contract_payments_label">Plateb v kontraktu</string>
+    <string name="contract_total_label">Celkem za období</string>
+    <string name="contract_annual_cost_label">Roční náklad</string>
+    <string name="contract_remaining_days">Zbývá</string>
+    <string name="contract_prolongation_title">Připomenutí prodloužení</string>
+    <string name="contract_quick_presets">Rychlé možnosti</string>
+
+    <!-- Updated labels -->
+    <string name="subscription_payment_amount">Výše platby</string>
+    <string name="select_service">Vyberte službu</string>
+</resources>
