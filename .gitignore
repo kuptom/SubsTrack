@@ -3,6 +3,7 @@ build/
 app/build/
 app/.gradle/
 .gradle/
+.gradle/
 local.properties
 
 # IDE
