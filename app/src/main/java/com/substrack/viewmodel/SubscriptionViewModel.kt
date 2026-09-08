@@ -81,4 +81,13 @@ class SubscriptionViewModel(
             dao.delete(subscription)
         }
     }
+
+    /**
+     * Get a single subscription by its ID.
+     */
+    suspend fun getSubscriptionById(id: Long): Subscription? {
+        return withContext(Dispatchers.IO) {
+            dao.getSubscriptionById(id)
+        }
+    }
 }

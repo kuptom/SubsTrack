@@ -5,12 +5,20 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.substrack.MainActivity
 import com.substrack.R
 import com.substrack.data.Subscription
 import com.substrack.data.daysUntilContractExpiry
 import com.substrack.data.formatContractExpiryDate
+
+/** PendingIntent flags compatible with API 21+ (FLAG_IMMUTABLE available since API 23). */
+private fun pendingIntentFlags(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+} else {
+    PendingIntent.FLAG_UPDATE_CURRENT
+}
 
 object NotificationHelper {
 
@@ -49,7 +57,7 @@ object NotificationHelper {
             context,
             subscription.id.toInt(),
             openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            pendingIntentFlags()
         )
 
         // Cancel action — opens MainActivity with a flag to scroll to this subscription
@@ -61,7 +69,7 @@ object NotificationHelper {
             context,
             (subscription.id.toInt() + 1000),
             cancelIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            pendingIntentFlags()
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)

@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 /**
  * Room database for subscriptions.
  */
-@Database(entities = [Subscription::class], version = 5, exportSchema = true)
+@Database(entities = [Subscription::class], version = 7, exportSchema = true)
 abstract class SubscriptionDatabase : RoomDatabase() {
 
     abstract fun subscriptionDao(): SubscriptionDao
@@ -62,15 +62,51 @@ abstract class SubscriptionDatabase : RoomDatabase() {
             }
         }
 
+        // Migration from version 5 to 6: add currency column
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN currency TEXT NOT NULL DEFAULT 'CZK'")
+            }
+        }
+
+        // Migration from version 6 to 7: add notification tracking columns
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN dismissed_until INTEGER")
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN last_notified_date INTEGER")
+            }
+        }
+
         fun getDatabase(context: Context): SubscriptionDatabase {
             return INSTANCE ?: synchronized(this) {
-                val instance = Room.databaseBuilder(
-                    context.applicationContext,
-                    SubscriptionDatabase::class.java,
-                    "subscription_database"
-                )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
-                    .build()
+                val instance = try {
+                    Room.databaseBuilder(
+                        context.applicationContext,
+                        SubscriptionDatabase::class.java,
+                        "subscription_database"
+                    )
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                        // On migration failure, fallback to fresh database (data loss) rather than crash
+                        .fallbackToDestructiveMigration()
+                        .build()
+                } catch (e: Exception) {
+                    android.util.Log.e("SubscriptionDatabase", "Failed to create database, attempting destructive rebuild", e)
+                    // Try to delete corrupted database and recreate
+                    try {
+                        context.deleteDatabase("subscription_database")
+                        Room.databaseBuilder(
+                            context.applicationContext,
+                            SubscriptionDatabase::class.java,
+                            "subscription_database"
+                        )
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                            .fallbackToDestructiveMigration()
+                            .build()
+                    } catch (e2: Exception) {
+                        android.util.Log.e("SubscriptionDatabase", "Destructive rebuild also failed", e2)
+                        throw e2 // Re-throw if all attempts fail
+                    }
+                }
                 INSTANCE = instance
                 instance
             }

@@ -40,7 +40,16 @@ data class Subscription(
     val contractEndDate: Long? = null,
     // Icon/emoji representing the service (from predefined list or custom)
     @ColumnInfo(name = "icon")
-    val icon: String = ""
+    val icon: String = "",
+    // Currency for this subscription (CZK, EUR, USD, GBP, PLN, CHF)
+    @ColumnInfo(name = "currency")
+    val currency: String = "CZK",
+    // Timestamp when the user last dismissed/snoozed the notification for this subscription
+    @ColumnInfo(name = "dismissed_until")
+    val dismissedUntil: Long? = null,
+    // Timestamp of the last notification sent for this subscription
+    @ColumnInfo(name = "last_notified_date")
+    val lastNotifiedDate: Long? = null
 )
 
 /**
@@ -211,4 +220,36 @@ fun Subscription.formatContractExpiryDate(): String {
     val expiry = getContractExpirationDate()
     val dateFormat = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale("cs", "CZ"))
     return dateFormat.format(java.util.Date(expiry))
+}
+
+/**
+ * Mark the subscription as notified — set lastNotifiedDate and clear dismissal.
+ */
+fun Subscription.markAsNotified(): Subscription {
+    val now = System.currentTimeMillis()
+    return copy(
+        lastNotifiedDate = now,
+        dismissedUntil = null
+    )
+}
+
+/**
+ * Clear dismissal — re-enable notifications by removing the dismiss timestamp.
+ */
+fun Subscription.clearDismissal(): Subscription {
+    return copy(dismissedUntil = null)
+}
+
+/**
+ * Dismiss notifications until tomorrow noon (12:00).
+ */
+fun Subscription.dismissUntilTomorrowNoon(): Subscription {
+    val calendar = java.util.Calendar.getInstance().apply {
+        add(java.util.Calendar.DAY_OF_MONTH, 1)
+        set(java.util.Calendar.HOUR_OF_DAY, 12)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }
+    return copy(dismissedUntil = calendar.timeInMillis)
 }

@@ -68,4 +68,18 @@
     <!-- Updated labels -->
     <string name="subscription_payment_amount">Výše platby</string>
     <string name="select_service">Vyberte službu</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">Vzhled</string>
+    <string name="settings_theme_label">Téma aplikace</string>
+    <string name="settings_theme_system">Systém</string>
+    <string name="settings_theme_system_desc">Použít nastavení systému</string>
+    <string name="settings_theme_light">Světlý</string>
+    <string name="settings_theme_light_desc">Vždy používat světlé téma</string>
+    <string name="settings_theme_dark">Tmavý</string>
+    <string name="settings_theme_dark_desc">Vždy používat tmavé téma</string>
+    <string name="settings_back">Zpět</string>
+
+    <!-- Currency -->
+    <string name="currency_label">Měna</string>
 </resources>

@@ -4,14 +4,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.substrack.SubsTrackApp
-import com.substrack.data.Subscription
 import com.substrack.data.clearDismissal
 import com.substrack.data.dismissUntilTomorrowNoon
 import com.substrack.data.markAsNotified
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Handles action buttons on prolongation notification.
