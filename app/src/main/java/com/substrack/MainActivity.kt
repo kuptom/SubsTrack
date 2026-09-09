@@ -1416,48 +1416,17 @@ fun AddSubscriptionDialog(
                     }
                 }
 
-                OutlinedTextField(
+                com.substrack.ui.MoneyInput(
                     value = paymentAmount,
                     onValueChange = {
                         paymentAmount = it
                         costError = it.isNotEmpty() && (it.toDoubleOrNull() == null || it.toDouble() <= 0)
                     },
-                    label = { Text(stringResource(R.string.subscription_payment_amount)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    currency = selectedCurrency,
+                    onCurrencyChange = { selectedCurrency = it },
                     isError = costError,
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                // Currency selector
-                Text(
-                    text = stringResource(R.string.currency_label),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    com.substrack.data.Currency.values().forEach { curr ->
-                        OutlinedButton(
-                            onClick = { selectedCurrency = curr.code },
-                            modifier = Modifier.weight(1f).height(36.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = if (selectedCurrency == curr.code)
-                                    MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            shape = MaterialTheme.shapes.small
-                        ) {
-                            Text(
-                                text = curr.code,
-                                fontSize = 11.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
 
                 // ── Contract Period Selector (new UX) ───────────────────────
                 ContractPeriodSelector(
@@ -1479,13 +1448,6 @@ fun AddSubscriptionDialog(
                 if (nameError) {
                     Text(
                         text = "Název nesmí být prázdný",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                if (costError) {
-                    Text(
-                        text = stringResource(R.string.error_enter_valid_cost),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -1616,48 +1578,17 @@ fun EditSubscriptionDialog(
                     }
                 }
 
-                OutlinedTextField(
+                com.substrack.ui.MoneyInput(
                     value = paymentAmount,
                     onValueChange = {
                         paymentAmount = it
                         costError = it.isNotEmpty() && (it.toDoubleOrNull() == null || it.toDouble() <= 0)
                     },
-                    label = { Text(stringResource(R.string.subscription_payment_amount)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    currency = selectedCurrency,
+                    onCurrencyChange = { selectedCurrency = it },
                     isError = costError,
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                // Currency selector
-                Text(
-                    text = stringResource(R.string.currency_label),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    com.substrack.data.Currency.values().forEach { curr ->
-                        OutlinedButton(
-                            onClick = { selectedCurrency = curr.code },
-                            modifier = Modifier.weight(1f).height(36.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = if (selectedCurrency == curr.code)
-                                    MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            shape = MaterialTheme.shapes.small
-                        ) {
-                            Text(
-                                text = curr.code,
-                                fontSize = 11.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
 
                 // ── Contract Period Selector (new UX) ───────────────────────
                 ContractPeriodSelector(
@@ -1679,13 +1610,6 @@ fun EditSubscriptionDialog(
                 if (nameError) {
                     Text(
                         text = "Název nesmí být prázdný",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                if (costError) {
-                    Text(
-                        text = stringResource(R.string.error_enter_valid_cost),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )

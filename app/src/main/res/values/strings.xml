@@ -82,4 +82,5 @@
 
     <!-- Currency -->
     <string name="currency_label">Měna</string>
+    <string name="select_currency">Vybrat měnu</string>
 </resources>
