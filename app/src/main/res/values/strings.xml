@@ -56,7 +56,7 @@
     <!-- Contract period selector (new UX) -->
     <string name="contract_period_start">Začíná</string>
     <string name="contract_period_end">Končí</string>
-    <string name="contract_period_indefinite">∞ Bez stanoveného konce</string>
+    <string name="contract_period_indefinite">∞ Neurčito</string>
     <string name="contract_duration_label">Trvání</string>
     <string name="contract_payments_label">Plateb v kontraktu</string>
     <string name="contract_total_label">Celkem za období</string>

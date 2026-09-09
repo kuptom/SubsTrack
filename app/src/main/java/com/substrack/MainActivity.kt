@@ -922,13 +922,14 @@ fun ContractPeriodSelector(
         Text(
             text = stringResource(R.string.contract_duration),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
         )
-        Spacer(modifier = Modifier.height(4.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Top
         ) {
             // Start date button
             Box(modifier = Modifier.weight(1f)) {
@@ -942,18 +943,19 @@ fun ContractPeriodSelector(
                         else
                             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                     ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    shape = MaterialTheme.shapes.small
                 ) {
                     Column(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.Start
                     ) {
                         Text(
                             text = stringResource(R.string.contract_period_start),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = dateFormat.format(Date(startDate)),
                             style = MaterialTheme.typography.titleMedium,
@@ -972,18 +974,19 @@ fun ContractPeriodSelector(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    shape = MaterialTheme.shapes.small
                 ) {
                     Column(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.Start
                     ) {
                         Text(
                             text = stringResource(R.string.contract_period_end),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = if (endDate == null || endDate == Long.MAX_VALUE) {
                                 stringResource(R.string.contract_period_indefinite)
@@ -999,45 +1002,39 @@ fun ContractPeriodSelector(
         }
 
         // ── Quick preset buttons ───────────────────────────────────────────
-        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.contract_quick_presets),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp)
         )
-        Spacer(modifier = Modifier.height(4.dp))
 
         val presets = generateQuickPresets(startDate, endDate)
+        val allPresetLabels = presets.map { it.first }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             presets.forEachIndexed { index, (label, presetDate) ->
-                val isSelected = when {
-                    presetDate == null && endDate == null -> true
-                    presetDate != null && endDate == presetDate -> true
-                    else -> false
-                }
+                val isSelected = presetDate != null && endDate == presetDate
 
                 OutlinedButton(
                     onClick = {
-                        if (presetDate == null) {
-                            onIndefiniteToggled()
-                        } else {
-                            onEndDateChanged(presetDate)
-                        }
+                        presetDate?.let { onEndDateChanged(it) } ?: onIndefiniteToggled()
                     },
-                    modifier = Modifier.weight(1f).height(32.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                    modifier = Modifier.weight(1f).height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                     ),
-                    shape = MaterialTheme.shapes.small
+                    shape = MaterialTheme.shapes.extraSmall
                 ) {
                     Text(
                         text = label,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                         maxLines = 1
                     )
                 }
@@ -1054,12 +1051,13 @@ fun ContractPeriodSelector(
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = MaterialTheme.shapes.small
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 val displayEndDate = if (endDate != null && endDate != Long.MAX_VALUE) endDate else startDate
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = stringResource(R.string.contract_duration_label),
@@ -1072,16 +1070,18 @@ fun ContractPeriodSelector(
                         } else {
                             "∞"
                         },
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = stringResource(R.string.contract_payments_label),
@@ -1098,20 +1098,22 @@ fun ContractPeriodSelector(
                             )
                             sub.calculatePaymentsInContract().toString()
                         } else {
-                            "?"
+                            "∞"
                         },
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 val previewCurrency = com.substrack.data.Currency.CZK
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = stringResource(R.string.contract_total_label),
@@ -1128,18 +1130,20 @@ fun ContractPeriodSelector(
                             )
                             previewCurrency.format(sub.getAnnualCost() * sub.calculatePaymentsInContract().toDouble() / 12)
                         } else {
-                            "?"
+                            "∞"
                         },
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = stringResource(R.string.contract_annual_cost_label),
@@ -1148,7 +1152,7 @@ fun ContractPeriodSelector(
                     )
                     Text(
                         text = previewCurrency.format(paymentAmount * getAnnualMultiplier(paymentFrequency)),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -1368,9 +1372,15 @@ fun AddSubscriptionDialog(
         },
         text = {
             Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // ── Enhanced Service Selector (Inline Editing + Icon Picker) ───────────────
+                // ── Service selector ───────────────────────────────────────
+                Text(
+                    text = "Služba",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
+                )
                 EnhancedServiceSelector(
                     initialIcon = selectedServiceIcon,
                     initialName = name,
@@ -1385,22 +1395,23 @@ fun AddSubscriptionDialog(
                 Text(
                     text = stringResource(R.string.payment_frequency),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     PaymentFrequency.values().forEach { freq ->
                         OutlinedButton(
                             onClick = { paymentFrequency = freq },
                             modifier = Modifier.weight(1f).height(36.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = if (paymentFrequency == freq)
                                     MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                             ),
-                            shape = MaterialTheme.shapes.small
+                            shape = MaterialTheme.shapes.extraSmall
                         ) {
                             Text(
                                 text = when (freq) {
@@ -1409,7 +1420,8 @@ fun AddSubscriptionDialog(
                                     PaymentFrequency.MONTHLY -> stringResource(R.string.payment_frequency_monthly)
                                     PaymentFrequency.YEARLY -> stringResource(R.string.payment_frequency_yearly)
                                 },
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
+                                fontWeight = if (paymentFrequency == freq) FontWeight.Medium else FontWeight.Normal,
                                 maxLines = 1
                             )
                         }
@@ -1428,7 +1440,7 @@ fun AddSubscriptionDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // ── Contract Period Selector (new UX) ───────────────────────
+                // ── Contract Period Selector ──────────────────────────────
                 ContractPeriodSelector(
                     startDate = startDate,
                     endDate = endDate,
@@ -1449,7 +1461,8 @@ fun AddSubscriptionDialog(
                     Text(
                         text = "Název nesmí být prázdný",
                         color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 16.dp, top = 4.dp)
                     )
                 }
             }
@@ -1530,9 +1543,15 @@ fun EditSubscriptionDialog(
         },
         text = {
             Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // ── Enhanced Service Selector (Inline Editing + Icon Picker) ───────────────
+                // ── Service selector ───────────────────────────────────────
+                Text(
+                    text = "Služba",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
+                )
                 EnhancedServiceSelector(
                     initialIcon = selectedServiceIcon,
                     initialName = name,
@@ -1547,22 +1566,23 @@ fun EditSubscriptionDialog(
                 Text(
                     text = stringResource(R.string.payment_frequency),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     PaymentFrequency.values().forEach { freq ->
                         OutlinedButton(
                             onClick = { paymentFrequency = freq },
                             modifier = Modifier.weight(1f).height(36.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = if (paymentFrequency == freq)
                                     MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                             ),
-                            shape = MaterialTheme.shapes.small
+                            shape = MaterialTheme.shapes.extraSmall
                         ) {
                             Text(
                                 text = when (freq) {
@@ -1571,7 +1591,8 @@ fun EditSubscriptionDialog(
                                     PaymentFrequency.MONTHLY -> stringResource(R.string.payment_frequency_monthly)
                                     PaymentFrequency.YEARLY -> stringResource(R.string.payment_frequency_yearly)
                                 },
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
+                                fontWeight = if (paymentFrequency == freq) FontWeight.Medium else FontWeight.Normal,
                                 maxLines = 1
                             )
                         }
@@ -1590,7 +1611,7 @@ fun EditSubscriptionDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // ── Contract Period Selector (new UX) ───────────────────────
+                // ── Contract Period Selector ──────────────────────────────
                 ContractPeriodSelector(
                     startDate = startDate,
                     endDate = endDate,
@@ -1611,7 +1632,8 @@ fun EditSubscriptionDialog(
                     Text(
                         text = "Název nesmí být prázdný",
                         color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 16.dp, top = 4.dp)
                     )
                 }
             }
@@ -1797,15 +1819,10 @@ fun EnhancedServiceSelector(
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // Name + label
+            // Name only (label provided by parent)
             Column(
                 modifier = Modifier.weight(1f)
             ) {
-                Text(
-                    text = "Služba",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 Text(
                     text = currentName.ifBlank { "Vyberte službu..." },
                     style = MaterialTheme.typography.bodyLarge,
