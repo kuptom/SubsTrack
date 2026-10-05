@@ -146,13 +146,13 @@ To add a new database version:
 1. Increment `version` in `@Database` annotation:
 
 ```kotlin
-@Database(entities = [Subscription::class], version = 8, exportSchema = true)
+@Database(entities = [Subscription::class, NotificationHistory::class], version = 14, exportSchema = true)
 ```
 
 2. Create a migration object:
 
 ```kotlin
-val MIGRATION_7_8 = object : Migration(7, 8) {
+val MIGRATION_13_14 = object : Migration(13, 14) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE subscriptions ADD COLUMN new_column TEXT DEFAULT ''")
     }
@@ -162,11 +162,58 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
 3. Add migration to `getDatabase()`:
 
 ```kotlin
-.addMigrations(MIGRATION_1_2, MIGRATION_2_3, ..., MIGRATION_7_8)
+.addMigrations(MIGRATION_1_2, MIGRATION_2_3, ..., MIGRATION_13_14)
 ```
 
 4. Update the entity data class with new field(s).
 5. Run `./gradlew assembleDebug` to verify the migration compiles.
+
+## Adding a New Worker
+
+1. Create a class extending `Worker` in `app/src/main/java/com/substrack/workers/`:
+
+```kotlin
+class MyWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+    override fun doWork(): Result {
+        // Perform background work
+        return Result.success()
+    }
+}
+```
+
+2. Configure WorkManager in `SubsTrackApp` or `MainActivity`:
+
+```kotlin
+val workRequest = PeriodicWorkRequestBuilder<MyWorker>(12, TimeUnit.HOURS)
+    .build()
+WorkManager.getInstance(context).enqueueUniqueWork(
+    "my_worker",
+    ExistingPeriodicWorkPolicy.KEEP,
+    workRequest
+)
+```
+
+## Adding a New Reminder Phase
+
+1. Update `ReminderNotificationChannels` object in `ReminderConfig.kt`:
+
+```kotlin
+const val MY_PHASE = "reminder_my_phase"
+const val MY_PHASE_NAME = "My Phase Notifications"
+const val MY_PHASE_DESC = "Description of my phase"
+```
+
+2. Add phase definition in `ReminderPhaseDef` list:
+
+```kotlin
+ReminderPhaseDef(
+    daysBeforeExpiry = 14,
+    label = "14 Days Before",
+    channelId = ReminderNotificationChannels.MY_PHASE
+)
+```
+
+3. Update `ReminderNotificationWorker` to handle the new phase.
 
 ## Notification Customization
 
@@ -279,4 +326,5 @@ TestWorkManager.initialize(context, configuration)
 | Version | Date | Changes |
 |---------|------|---------|
 | 1.0 | Initial | Base subscription tracking with Room database |
-| 1.0+ | Ongoing | Multi-migration evolution (v1 → v7) |
+| 1.0+ | Ongoing | Multi-migration evolution (v1 → v13) |
+| 1.3 | Current | Added reminder/notification system with history tracking |

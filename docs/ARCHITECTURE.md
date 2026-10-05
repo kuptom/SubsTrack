@@ -33,7 +33,8 @@ SubsTrack follows the **MVVM (Model-View-ViewModel)** architecture pattern with 
 │             │                   └────────────────────────┘ │
 │    Room Database (SQLite)                                    │
 │  ┌──────────────────────────────────────────────┐          │
-│  │ subscriptions table (version 7)              │          │
+│  │ subscriptions table (version 13)             │          │
+│  │ notification_history table                     │          │
 │  └──────────────────────────────────────────────┘          │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -91,6 +92,12 @@ Room database with 6 migrations (v1 → v7):
 | 4→5 | Replaced `days_before_prolongation` with `reminder_type` + `custom_reminder_days` (with data migration) |
 | 5→6 | Added `currency` column |
 | 6→7 | Added `last_prolongation_notified`, `prolongation_dismissed_until` |
+| 7→8 | Added `last_notified_phase` column |
+| 8→9 | Created `notification_history` table |
+| 9→10 | Added `dismiss_duration` and `channel_id` to notification_history |
+| 10→11 | Simplified reminder system — removed `reminder_type`/`custom_reminder_days`, added `reminder_config` JSON |
+| 11→12 | Replaced `reminder_config` with `preset` enum (STANDARD/MINIMAL/EXTENDED) |
+| 12→13 | Simplified further — replaced `preset` enum with `reminders_enabled` boolean toggle |
 
 ### 3. ViewModel (`SubscriptionViewModel`)
 
@@ -171,6 +178,79 @@ Sealed class hierarchy with 24 predefined services:
 
 Currently empty file — placeholder for future use.
 
+### ReminderSystem (`scheduler/`, `workers/`, `receiver/`)
+
+#### ReminderScheduler (`scheduler/`)
+
+Manages alarm-based reminders for subscriptions. Uses Android `AlarmManager` to schedule exact-time reminders based on subscription contract end dates.
+
+#### ReminderCheckWorker (`workers/`)
+
+- Runs periodically via WorkManager
+- Checks all active subscriptions for upcoming expiry dates
+- Triggers reminder notifications based on `ReminderPhaseDef` definitions (7 days, 3 days, final)
+- Records notification history in `NotificationHistory` table
+
+#### ReminderNotificationWorker (`workers/`)
+
+- Handles actual notification delivery
+- Respects `ReminderConfig` settings (enabled, sound, vibration)
+- Uses appropriate notification channels (general, urgent, final)
+- Creates notifications with action buttons
+
+#### ReminderAlarmReceiver (`receiver/`)
+
+Broadcast receiver handling reminder-specific actions:
+- Handles snooze, dismiss, and acknowledge actions
+- Updates `NotificationHistory` with acknowledgment status
+- Schedules next reminder phase if needed
+
+#### NotificationHistory (`data/`)
+
+Entity tracking all sent notifications:
+- `subscriptionId` - Foreign key to subscriptions
+- `phase` - Reminder phase (7 days, 3 days, final)
+- `sentAt` - Timestamp when notification was sent
+- `acknowledged` - Whether user acknowledged the notification
+- `userAction` - Action taken (prolong, snooze, dismiss)
+- `actionDetails` - Additional context (e.g., "prolonged by 1 month")
+- `snoozeUntil` - When snooze expires
+- `dismissDuration` - Days of dismissal
+- `channelId` - Which notification channel was used
+
+#### ReminderConfig (`data/`)
+
+Simple configuration class for reminder settings:
+- `enabled` - Master toggle for reminders
+- `soundEnabled` - Whether to play sound
+- `vibrationEnabled` - Whether to vibrate on notification
+
+**Extension functions** in `ReminderConfig.kt`:
+- `ReminderPhaseDef` - Defines reminder phases with days before expiry, label, and channel ID
+- `ReminderNotificationChannels` - Object defining notification channel constants (general, urgent, final)
+
+### 4. UI Layer (`MainActivity.kt`)
+
+Contains all Compose UI code (~2600 lines). Organized into composables:
+
+| Composable | Purpose |
+|-----------|---------|
+| `SubsTrackApp` | Root composable; manages dialog states, orchestrates CRUD operations |
+| `SubsTrackScreen` | Main scaffold with FAB, header, alert card, and subscription list |
+| `AlertCard` | Warning card shown when subscriptions are approaching expiration |
+| `CurrencyTotalsHeader` | Displays yearly costs grouped by currency |
+| `SubscriptionList` | LazyColumn of `SubscriptionItem` cards |
+| `SubscriptionItem` | Individual subscription card with icon, cost, and prolongation status |
+| `EmptyState` | Shown when no subscriptions exist |
+| `ReminderHistoryScreen` | Displays history of sent notifications with acknowledge/snooze actions |
+| `ReminderSettingsDialog` | Dialog for configuring reminder settings (enabled, sound, vibration) |
+
+**Dialogs**:
+- `AddSubscriptionDialog` - Form for creating new subscriptions
+- `EditSubscriptionDialog` - Form for editing existing subscriptions (pre-filled)
+- `DeleteConfirmationDialog` - Confirmation before deletion
+- `ReminderSettingsDialog` - Configure reminder sound/vibration settings
+
 ## Data Flow
 
 ```
@@ -219,6 +299,43 @@ NotificationManager.notify(id, notification)
     ├── User taps notification → MainActivity opens
     ├── User taps "Prolongate" → NotificationActionReceiver → markAsNotified()
     └── User taps "Snooze" → NotificationActionReceiver → dismissUntilTomorrowNoon()
+```
+
+## Reminder Notification Flow
+
+```
+WorkManager (periodic check)
+    │
+    ▼
+ReminderCheckWorker.doWork()
+    │
+    ▼
+Query active subscriptions
+    │
+    ▼
+For each subscription:
+  Check days until contract expiry
+    │
+    ├── 7 days before → Phase: 7_DAYS
+    ├── 3 days before → Phase: 3_DAYS
+    └── Final day → Phase: FINAL
+    │
+    ▼
+ReminderNotificationWorker.scheduleNotification(subscription, phase)
+    │
+    ▼
+NotificationHelper.sendReminderNotification(context, subscription, phase)
+    │
+    ▼
+NotificationManager.notify(id, notification)
+    │
+    ├── User taps notification → MainActivity opens
+    ├── User taps action → ReminderAlarmReceiver → Update history
+    ├── User taps "Snooze" → ReminderAlarmReceiver → Schedule next phase
+    └── User taps "Dismiss" → ReminderAlarmReceiver → Record dismissal
+    │
+    ▼
+Insert record into NotificationHistory table
 ```
 
 ## Key Design Decisions

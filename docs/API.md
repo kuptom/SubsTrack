@@ -21,6 +21,24 @@
 | `currency` | TEXT | `'CZK'` | ISO 4217 currency code |
 | `last_prolongation_notified` | INTEGER | `0` | Last notification timestamp (ms) |
 | `prolongation_dismissed_until` | INTEGER | `0` | Dismissal end timestamp (ms) |
+| `reminders_enabled` | INTEGER | `1` | Whether reminders are enabled for this subscription |
+
+### Table: `notification_history`
+
+| Column | Type | Default | Description |
+|--------|------|---------|-------------|
+| `id` | INTEGER | AUTOINCREMENT | Primary key |
+| `subscription_id` | INTEGER | — | Foreign key to subscriptions |
+| `phase` | TEXT | — | Reminder phase (7_DAYS, 3_DAYS, FINAL) |
+| `sent_at` | INTEGER | — | Timestamp when notification was sent (ms) |
+| `acknowledged` | INTEGER | `0` | Whether user acknowledged the notification |
+| `user_action` | TEXT | NULL | Action taken (prolong, snooze, dismiss) |
+| `snooze_until` | INTEGER | NULL | When snooze expires (ms) |
+| `action_details` | TEXT | NULL | Additional context (e.g., "prolonged by 1 month") |
+| `dismiss_duration` | INTEGER | NULL | Days of dismissal (for DISMISS_7D etc.) |
+| `channel_id` | TEXT | NULL | Which notification channel was used |
+
+**Foreign Key**: `subscription_id` references `subscriptions(id)` with `ON DELETE CASCADE`
 
 ### Enums (stored as TEXT)
 
@@ -132,6 +150,38 @@ sealed class PredefinedService(val name: String, val iconResourceName: String) {
     }
 }
 ```
+
+## Reminder Configuration
+
+### ReminderConfig Data Class
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `enabled` | Boolean | `true` | Master toggle for reminders |
+| `soundEnabled` | Boolean | `true` | Whether to play sound on notification |
+| `vibrationEnabled` | Boolean | `true` | Whether to vibrate on notification |
+
+### ReminderPhaseDef Data Class
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `daysBeforeExpiry` | Int | Days before contract expiry when this phase triggers |
+| `label` | String | Human-readable label for the phase |
+| `channelId` | String | Notification channel ID for this phase |
+
+### ReminderNotificationChannels Object
+
+| Constant | Value | Description |
+|---------|-------|-------------|
+| `GENERAL` | `"reminder_general"` | General reminder channel |
+| `GENERAL_NAME` | "Připomínky k předplatným" | Czech name for general channel |
+| `GENERAL_DESC` | "Běžné připomínky před vypršením" | Description |
+| `URGENT` | `"reminder_urgent"` | Urgent reminder channel |
+| `URGENT_NAME` | "Naléhavé připomínky" | Czech name for urgent channel |
+| `URGENT_DESC` | "Naléhavé připomínky (7 a 3 dny)" | Description |
+| `FINAL` | `"reminder_final"` | Final reminder channel |
+| `FINAL_NAME` | "Poslední šance" | Czech name for final channel |
+| `FINAL_DESC` | "Kritické připomínky — vypršení dnes nebo brzy" | Description |
 
 ## Notification System API
 
