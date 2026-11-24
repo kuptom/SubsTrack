@@ -1,10 +1,15 @@
 package com.substrack
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +42,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -44,6 +50,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Divider
 import androidx.compose.material3.HorizontalDivider
@@ -122,7 +129,11 @@ import com.substrack.data.formatContractExpiryDate
 import com.substrack.data.formatNextPaymentDate
 import com.substrack.data.calculatePaymentsInContract
 import com.substrack.data.getAnnualCost
+import com.substrack.data.getAnnualizedCost
+import com.substrack.data.getReminderConfig
 import com.substrack.data.isWithinCancellationWindow
+import com.substrack.data.ReminderConfig
+import com.substrack.ui.reminder.ReminderSettingsDialog
 import com.substrack.util.NotificationHelper
 import com.substrack.viewmodel.SubscriptionViewModel
 import com.substrack.ui.settings.SettingsScreen
@@ -217,14 +228,26 @@ fun Context.resolveIconResId(icon: String): Int {
 class MainActivity : ComponentActivity() {
     private lateinit var database: SubscriptionDatabase
 
+    private val requestPostNotifications = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* grant/deny handled silently; notifications simply won't appear if denied */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         // Initialize database directly in Activity for Waydroid compatibility
         database = SubscriptionDatabase.getDatabase(this)
-        
+
         // Use singleton ViewModel from SubsTrackApp to ensure proper Flow observation and UI updates
         val viewModel = SubsTrackApp.getApp(this).viewModel
+
+        // Request POST_NOTIFICATIONS at runtime (Android 13+). Without this,
+        // notifications are silently dropped by the system.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPostNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
 
         // Setup WorkManager for periodic prolongation checks
         setupProlongationWorker()
@@ -314,11 +337,12 @@ fun SubsTrackApp(
 ) {
     val scope = rememberCoroutineScope()
     val subscriptions by viewModel.subscriptions.collectAsState(initial = emptyList())
-    val totalCost by viewModel.totalAnnualCost.collectAsState(initial = 0.0)
+    val totalsByCurrency by viewModel.currencyGroupedTotals.collectAsState(initial = emptyMap())
 
     var showAddDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<Subscription?>(null) }
     var showEditDialog by remember { mutableStateOf<Subscription?>(null) }
+    var showReminderSettings by remember { mutableStateOf<Subscription?>(null) }
     var showSettings by remember { mutableStateOf(false) }
 
     if (showAddDialog) {
@@ -388,15 +412,35 @@ fun SubsTrackApp(
         )
     }
 
+    showReminderSettings?.let { sub ->
+        // Get the actual reminder config from the subscription
+        val initialConfig = sub.getReminderConfig()
+        
+        ReminderSettingsDialog(
+            subscriptionId = sub.id,
+            initialConfig = initialConfig,
+            viewModel = viewModel,
+            onDismiss = { showReminderSettings = null },
+            onConfirm = { config ->
+                scope.launch {
+                    // Save the updated reminder config to database
+                    viewModel.updateReminderConfig(sub.id, config)
+                }
+                showReminderSettings = null
+            }
+        )
+    }
+
     if (showSettings) {
         SettingsScreen(onBack = { showSettings = false })
     } else {
         SubsTrackScreen(
             subscriptions = subscriptions,
-            totalAnnualCost = totalCost,
+            totalsByCurrency = totalsByCurrency,
             onAddClick = { showAddDialog = true },
             onEditClick = { showEditDialog = it },
             onDeleteClick = { showDeleteDialog = it },
+            onReminderClick = { showReminderSettings = it },
             onSettingsClick = { showSettings = true },
             modifier = modifier.fillMaxSize()
         )
@@ -405,34 +449,44 @@ fun SubsTrackApp(
 
 // ──── Screen ───────────────────────────────────────────────────────────────────
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubsTrackScreen(
     subscriptions: List<Subscription>,
-    totalAnnualCost: Double,
+    totalsByCurrency: Map<String, Double>,
     onAddClick: () -> Unit,
     onEditClick: (Subscription) -> Unit,
     onDeleteClick: (Subscription) -> Unit,
+    onReminderClick: (Subscription) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.End
-            ) {
-                IconButton(onClick = onSettingsClick) {
-                    Icon(
-                        imageVector = Icons.Default.ColorLens,
-                        contentDescription = stringResource(R.string.settings_appearance),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp)
+            TopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
                     )
-                }
-            }
+                },
+                actions = {
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = stringResource(R.string.settings_appearance),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                },
+                colors = androidx.compose.material3.TopAppBarDefaults.mediumTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    actionIconContentColor = MaterialTheme.colorScheme.onSurface
+                )
+            )
         },
         floatingActionButton = {
             FloatingActionButton(
@@ -455,9 +509,8 @@ fun SubsTrackScreen(
                     .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Header: Yearly costs
-                val defaultCurrency = subscriptions.firstOrNull()?.currency ?: "CZK"
-                YearlyCostHeader(totalAnnualCost, currencyCode = defaultCurrency)
+                // Header: Yearly costs (kept per-currency to avoid misleading mixed totals)
+                YearlyCostHeader(totalsByCurrency)
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -473,7 +526,8 @@ fun SubsTrackScreen(
                 SubscriptionList(
                     subscriptions = subscriptions,
                     onEditClick = onEditClick,
-                    onDeleteClick = onDeleteClick
+                    onDeleteClick = onDeleteClick,
+                    onReminderClick = onReminderClick
                 )
             }
         }
@@ -483,8 +537,7 @@ fun SubsTrackScreen(
 // ──── Header ───────────────────────────────────────────────────────────────────
 
 @Composable
-fun YearlyCostHeader(totalCost: Double, currencyCode: String = "CZK") {
-    val currency = com.substrack.data.Currency.fromCode(currencyCode)
+fun YearlyCostHeader(totalsByCurrency: Map<String, Double>) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth()
@@ -495,13 +548,33 @@ fun YearlyCostHeader(totalCost: Double, currencyCode: String = "CZK") {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Normal
         )
-        Text(
-            text = currency.format(totalCost),
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold,
-            fontSize = 36.sp
-        )
+        if (totalsByCurrency.isEmpty()) {
+            Text(
+                text = "—",
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold,
+                fontSize = 36.sp
+            )
+        } else {
+            // Largest total first; each amount keeps its own currency and format
+            totalsByCurrency.entries
+                .sortedByDescending { it.value }
+                .forEach { (code, total) ->
+                    val currency = com.substrack.data.Currency.fromCode(code)
+                    Text(
+                        text = currency.format(total),
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = if (totalsByCurrency.size == 1) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (totalsByCurrency.size == 1) 36.sp else 28.sp
+                    )
+                }
+        }
     }
 }
 
@@ -511,7 +584,8 @@ fun YearlyCostHeader(totalCost: Double, currencyCode: String = "CZK") {
 fun SubscriptionList(
     subscriptions: List<Subscription>,
     onEditClick: (Subscription) -> Unit,
-    onDeleteClick: (Subscription) -> Unit
+    onDeleteClick: (Subscription) -> Unit,
+    onReminderClick: (Subscription) -> Unit
 ) {
     if (subscriptions.isEmpty()) {
         EmptyState()
@@ -526,6 +600,7 @@ fun SubscriptionList(
                     subscription = subscription,
                     onEditClick = { onEditClick(subscription) },
                     onDeleteClick = { onDeleteClick(subscription) },
+                    onReminderClick = { onReminderClick(subscription) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -565,6 +640,7 @@ fun SubscriptionItem(
     subscription: Subscription,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    onReminderClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val daysLeft = subscription.daysUntilContractExpiry()
@@ -633,7 +709,7 @@ fun SubscriptionItem(
                                 PaymentFrequency.MONTHLY -> stringResource(R.string.payment_frequency_monthly)
                                 PaymentFrequency.YEARLY -> stringResource(R.string.payment_frequency_yearly)
                             }
-                        } · ${curr.format(subscription.getAnnualCost())}/rok",
+                        } · ${curr.format(subscription.getAnnualizedCost())}/rok",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -702,7 +778,8 @@ fun SubscriptionItem(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable { onReminderClick() }
                         ) {
                             Text(
                                 text = "🔔 ",
@@ -1128,7 +1205,7 @@ fun ContractPeriodSelector(
                                 contractDurationType = ContractDurationType.MONTHS,
                                 contractDurationValue = 0, contractEndDate = endDate, icon = ""
                             )
-                            previewCurrency.format(sub.getAnnualCost() * sub.calculatePaymentsInContract().toDouble() / 12)
+                            previewCurrency.format(sub.getAnnualizedCost())
                         } else {
                             "∞"
                         },
@@ -1756,6 +1833,7 @@ fun EnhancedServiceSelector(
     var currentIcon by remember { mutableStateOf(initialIcon) }
     var currentName by remember { mutableStateOf(initialName) }
 
+    // Sync with parent when initial values change
     LaunchedEffect(initialIcon, initialName) {
         currentIcon = initialIcon
         currentName = initialName
