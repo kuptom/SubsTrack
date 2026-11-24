@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.substrack.R
 import com.substrack.data.Currency
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,7 +63,7 @@ fun MoneyInput(
         // Amount field with currency prefix
         OutlinedTextField(
             value = value,
-            onValueChange = onValueChange,
+            onValueChange = { raw -> onValueChange(sanitizeAmountInput(raw)) },
             prefix = {
                 Text(
                     text = currentCurrency.symbol,
@@ -73,18 +74,29 @@ fun MoneyInput(
                 )
             },
             trailingIcon = {
-                IconButton(onClick = { menuExpanded = !menuExpanded }) {
-                    Icon(
-                        imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = stringResource(R.string.select_currency),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                IconButton(
+                    onClick = { menuExpanded = !menuExpanded },
+                    contentDescription = "Změnit měnu, aktuálně ${currentCurrency.symbol} (${currentCurrency.code})"
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "${currentCurrency.symbol} (${currentCurrency.code})",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number
+                keyboardType = KeyboardType.Decimal
             ),
             isError = isError,
             modifier = Modifier.fillMaxWidth(),
@@ -97,17 +109,53 @@ fun MoneyInput(
             onDismissRequest = { menuExpanded = false }
         ) {
             Currency.values().forEach { curr ->
+                val isSelected = curr.code == currency
                 DropdownMenuItem(
                     onClick = {
                         onCurrencyChange(curr.code)
                         menuExpanded = false
                     },
                     text = {
-                        Text(
-                            text = "${curr.symbol}  ${curr.code}",
-                            fontSize = 14.sp
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            } else {
+                                Spacer(modifier = Modifier.width(26.dp))
+                            }
+                            Text(
+                                text = "${curr.symbol}  ${curr.code}",
+                                fontSize = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
                     }
+                )
+            }
+        }
+
+        // Live preview (only when the value parses to a number > 0)
+        val parsedAmount = value.toDoubleOrNull()
+        if (parsedAmount != null && parsedAmount > 0.0) {
+            val locale = Locale("cs", "CZ")
+            Text(
+                text = String.format(locale, "%.2f", parsedAmount) + " " + currentCurrency.symbol,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+            )
+            if (currentCurrency != Currency.CZK) {
+                val czkEquivalent = Currency.toCZK(parsedAmount, currentCurrency)
+                Text(
+                    text = "≈ " + String.format(locale, "%.2f", czkEquivalent) + " " + Currency.CZK.symbol,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(start = 16.dp, top = 2.dp)
                 )
             }
         }
@@ -122,4 +170,20 @@ fun MoneyInput(
             )
         }
     }
+}
+
+/**
+ * Sanitize raw input into a canonical amount string:
+ * - commas become dots
+ * - only digits and '.' are kept
+ * - a single decimal separator is enforced (everything after the 2nd '.' is dropped)
+ * - at most 2 decimal places
+ */
+private fun sanitizeAmountInput(input: String): String {
+    val cleaned = input.replace(',', '.').filter { it.isDigit() || it == '.' }
+    val firstDot = cleaned.indexOf('.')
+    if (firstDot == -1) return cleaned
+    val intPart = cleaned.substring(0, firstDot)
+    val fracPart = cleaned.substring(firstDot + 1).replace(".", "").take(2)
+    return "$intPart.$fracPart"
 }

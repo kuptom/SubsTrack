@@ -123,6 +123,7 @@ import com.substrack.data.ReminderType
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionDao
 import com.substrack.data.SubscriptionDatabase
+import com.substrack.data.CurrencyPreference
 import com.substrack.data.daysUntilContractExpiry
 import com.substrack.data.daysUntilNextPayment
 import com.substrack.data.formatContractExpiryDate
@@ -1435,7 +1436,7 @@ fun AddSubscriptionDialog(
     var selectedServiceIcon by remember { mutableStateOf("") }
 
     // Currency selection
-    var selectedCurrency by remember { mutableStateOf("CZK") }
+    var selectedCurrency by remember { mutableStateOf(CurrencyPreference.getLastCurrency(LocalContext.current)) }
 
     val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale("cs", "CZ"))
 
@@ -1512,7 +1513,10 @@ fun AddSubscriptionDialog(
                         costError = it.isNotEmpty() && (it.toDoubleOrNull() == null || it.toDouble() <= 0)
                     },
                     currency = selectedCurrency,
-                    onCurrencyChange = { selectedCurrency = it },
+                    onCurrencyChange = { newCode ->
+                        selectedCurrency = newCode
+                        CurrencyPreference.saveLastCurrency(LocalContext.current, newCode)
+                    },
                     isError = costError,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1683,7 +1687,10 @@ fun EditSubscriptionDialog(
                         costError = it.isNotEmpty() && (it.toDoubleOrNull() == null || it.toDouble() <= 0)
                     },
                     currency = selectedCurrency,
-                    onCurrencyChange = { selectedCurrency = it },
+                    onCurrencyChange = { newCode ->
+                        selectedCurrency = newCode
+                        CurrencyPreference.saveLastCurrency(LocalContext.current, newCode)
+                    },
                     isError = costError,
                     modifier = Modifier.fillMaxWidth()
                 )
