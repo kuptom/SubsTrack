@@ -56,6 +56,7 @@ import androidx.compose.material3.Divider
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -99,7 +100,6 @@ import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -281,50 +281,6 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             android.util.Log.e("MainActivity", "Failed to setup ProlongationWorker", e)
             // Worker failure is non-fatal — app continues without notifications
-        }
-    }
-}
-
-// ──── AdMob Banner Placeholder ─────────────────────────────────────────────────
-
-/**
- * AdMob banner ad placeholder.
- * Replace the body with actual AdView when integrating.
- */
-@Composable
-fun AdBannerPlaceholder() {
-    if (LocalInspectionMode.current) {
-        // Preview mode: show a placeholder
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp),
-            color = Color.Black.copy(alpha = 0.3f)
-        ) {
-            Text(
-                text = "[AdMob Banner Placeholder]",
-                color = Color.Gray,
-                fontSize = 10.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-    } else {
-        // Production: would use Google AdMob SDK
-        // Replace with: AdView(context).apply { adUnitId = "..." }
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp),
-            color = Color.Black.copy(alpha = 0.3f)
-        ) {
-            Text(
-                text = "[AdMob Banner]",
-                color = Color.Gray,
-                fontSize = 10.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxSize()
-            )
         }
     }
 }
@@ -513,14 +469,6 @@ fun SubsTrackScreen(
                 // Header: Yearly costs (kept per-currency to avoid misleading mixed totals)
                 YearlyCostHeader(totalsByCurrency)
 
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Divider
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Subscription list
@@ -528,7 +476,8 @@ fun SubsTrackScreen(
                     subscriptions = subscriptions,
                     onEditClick = onEditClick,
                     onDeleteClick = onDeleteClick,
-                    onReminderClick = onReminderClick
+                    onReminderClick = onReminderClick,
+                    onAddClick = onAddClick
                 )
             }
         }
@@ -586,17 +535,28 @@ fun SubscriptionList(
     subscriptions: List<Subscription>,
     onEditClick: (Subscription) -> Unit,
     onDeleteClick: (Subscription) -> Unit,
-    onReminderClick: (Subscription) -> Unit
+    onReminderClick: (Subscription) -> Unit,
+    onAddClick: () -> Unit
 ) {
     if (subscriptions.isEmpty()) {
-        EmptyState()
+        EmptyState(onAddClick = onAddClick)
     } else {
+        val sortedSubscriptions = subscriptions.sortedWith(
+            compareBy<Subscription> { it.contractDurationType == ContractDurationType.INDEFINITE }
+                .thenBy {
+                    if (it.contractDurationType == ContractDurationType.INDEFINITE) {
+                        Int.MAX_VALUE
+                    } else {
+                        it.daysUntilContractExpiry()
+                    }
+                }
+        )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(subscriptions, key = { it.id }) { subscription ->
+            items(sortedSubscriptions, key = { it.id }) { subscription ->
                 SubscriptionItem(
                     subscription = subscription,
                     onEditClick = { onEditClick(subscription) },
@@ -610,7 +570,7 @@ fun SubscriptionList(
 }
 
 @Composable
-fun EmptyState() {
+fun EmptyState(onAddClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -631,6 +591,16 @@ fun EmptyState() {
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
             style = MaterialTheme.typography.bodyLarge
         )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onAddClick) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(stringResource(R.string.add_first_subscription))
+        }
     }
 }
 
@@ -722,92 +692,60 @@ fun SubscriptionItem(
                 ) {
                     IconButton(
                         onClick = onEditClick,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Edit,
                             contentDescription = stringResource(R.string.edit),
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                     IconButton(
                         onClick = onDeleteClick,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = stringResource(R.string.delete),
                             tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
 
-            // Prolongation info + reminder indicator
+            // Status row: prolongation + reminder (clickable)
             if (daysLeft > 0) {
-                Box(
+                val reminderDays = subscription.reminderType.getReminderDays(subscription.customReminderDays)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                        .clickable { onReminderClick() }
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Column(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .background(prolongationColor, androidx.compose.foundation.shape.CircleShape)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (daysLeft == 1) {
-                                    stringResource(R.string.prolongation_today)
-                                } else {
-                                    stringResource(R.string.prolongation_upcoming, daysLeft)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = prolongationColor,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable { onReminderClick() }
-                        ) {
-                            Text(
-                                text = "🔔 ",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            val reminderDays = subscription.reminderType.getReminderDays(subscription.customReminderDays)
-                            Text(
-                                text = if (daysLeft <= reminderDays) {
-                                    "Připomenutí ODESLÁNO"
-                                } else {
-                                    "Připomenutí za ${daysLeft - reminderDays} dní"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (daysLeft <= reminderDays) {
-                                    Color(0xFF4CAF50)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                            Spacer(modifier = Modifier.weight(1f))
-                            Text(
-                                text = subscription.formatContractExpiryDate(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                            )
-                        }
-                    }
+                            .size(8.dp)
+                            .background(prolongationColor, androidx.compose.foundation.shape.CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "${if (daysLeft == 1) stringResource(R.string.prolongation_today) else stringResource(R.string.prolongation_upcoming, daysLeft)} · ${if (daysLeft <= reminderDays) stringResource(R.string.reminder_sent) else stringResource(R.string.reminder_in_days, daysLeft - reminderDays)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = prolongationColor,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = subscription.formatContractExpiryDate(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
                 }
             }
         }

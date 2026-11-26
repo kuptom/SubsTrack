@@ -161,4 +161,9 @@
     
     <!-- Settings Screen -->
     <string name="settings_reminder_history">Historie připomínek</string>
+
+    <!-- Reminder status / CTA -->
+    <string name="reminder_sent">Připomenutí ODESLÁNO</string>
+    <string name="reminder_in_days">Připomenutí za %1$d dní</string>
+    <string name="add_first_subscription">Přidat předplatné</string>
 </resources>
