@@ -1436,7 +1436,8 @@ fun AddSubscriptionDialog(
     var selectedServiceIcon by remember { mutableStateOf("") }
 
     // Currency selection
-    var selectedCurrency by remember { mutableStateOf(CurrencyPreference.getLastCurrency(LocalContext.current)) }
+    val currentContext = LocalContext.current
+    var selectedCurrency by remember { mutableStateOf(CurrencyPreference.getLastCurrency(currentContext)) }
 
     val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale("cs", "CZ"))
 
@@ -1515,7 +1516,7 @@ fun AddSubscriptionDialog(
                     currency = selectedCurrency,
                     onCurrencyChange = { newCode ->
                         selectedCurrency = newCode
-                        CurrencyPreference.saveLastCurrency(LocalContext.current, newCode)
+                        CurrencyPreference.saveLastCurrency(currentContext, newCode)
                     },
                     isError = costError,
                     modifier = Modifier.fillMaxWidth()
@@ -1610,6 +1611,7 @@ fun EditSubscriptionDialog(
     var selectedServiceIcon by remember { mutableStateOf(subscription.icon) }
 
     // Currency selection
+    val currentContext = LocalContext.current
     var selectedCurrency by remember { mutableStateOf(subscription.currency) }
 
     val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale("cs", "CZ"))
@@ -1689,7 +1691,7 @@ fun EditSubscriptionDialog(
                     currency = selectedCurrency,
                     onCurrencyChange = { newCode ->
                         selectedCurrency = newCode
-                        CurrencyPreference.saveLastCurrency(LocalContext.current, newCode)
+                        CurrencyPreference.saveLastCurrency(currentContext, newCode)
                     },
                     isError = costError,
                     modifier = Modifier.fillMaxWidth()

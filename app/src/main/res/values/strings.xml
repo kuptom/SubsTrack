@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">SubsTrack</string>
     <string name="yearly_costs">Náklady za rok</string>
+    <string name="overview_label">Přehled</string>
+    <string name="no_active_costs">Zatím žádné aktivní služby</string>
+    <string name="costs_summary">%1$d služeb · %2$d měn · celkem %3$s</string>
+    <string name="grand_total_annual">Roční náklad</string>
     <string name="add_subscription">Přidat předplatné</string>
     <string name="subscription_name">Název služby</string>
     <string name="subscription_cost">Cena</string>
@@ -38,6 +42,36 @@
     <string name="setup_notification_reminder">Nastavit upozornění na prolongaci</string>
     <string name="notification_channel_name">Reminder of subscription prolongation</string>
     <string name="cancel_action">Zrušit</string>
+    
+    <!-- Notification Actions -->
+    <string name="notification_action_snooze">Odkládat</string>
+    <string name="notification_action_prolongate">Prolongovat</string>
+    <string name="notification_action_terminate">Zrušit službu</string>
+    
+    <!-- Snooze Picker -->
+    <string name="snooze_picker_title">Odložit připomínku</string>
+    <string name="snooze_picker_description">Kdy chcete dostávat další připomínku?</string>
+    
+    <!-- Terminate Confirmation -->
+    <string name="terminate_confirmation_message">Jste si jisti, že chcete zrušit předplatné %s? Služba bude deaktivována a žádná další připomínka nebude zaslána.</string>
+    
+    <!-- Notification History Tab -->
+    <string name="notification_history_tab">Historie připomínek</string>
+    <string name="notification_history_empty">Zatím žádné připomínky.</string>
+    <string name="notification_history_sent_at">Odesláno</string>
+    <string name="notification_history_action">Akce</string>
+    <string name="notification_history_none">Přečteno</string>
+    <string name="notification_history_snooze">Odloženo</string>
+    <string name="notification_history_prolongate">Prodlouženo</string>
+    <string name="notification_history_terminate">Zrušeno</string>
+    <string name="notification_history_dismiss">Zahozeno</string>
+    
+    <!-- Reminder Phase Labels (used in history) -->
+    <string name="phase_warn_30">Varování (30+ dní)</string>
+    <string name="phase_warn_14">Upozornění (14 dní)</string>
+    <string name="phase_urgent">Naléhavé (7 dní)</string>
+    <string name="phase_critical">Kritické (3 dny)</string>
+    <string name="phase_final">Poslední šance</string>
     <!-- Payment frequency -->
     <string name="payment_frequency">Frekvence placení</string>
     <string name="payment_frequency_daily">Denně</string>
@@ -83,4 +117,48 @@
     <!-- Currency -->
     <string name="currency_label">Měna</string>
     <string name="select_currency">Vybrat měnu</string>
+    
+    <!-- New Reminder System Strings -->
+    <string name="notification_action_dismiss_7d">Odložit 7 dní</string>
+    <string name="notification_action_dismiss_30d">Odložit 30 dní</string>
+    <string name="notification_action_cancel">Zrušit předplatné</string>
+    
+    <!-- Reminder Settings Dialog -->
+    <string name="reminder_settings_title">Nastavení připomínek</string>
+    <string name="reminder_settings_enable">Zapnout připomínky</string>
+    <string name="reminder_settings_sound">Zvuk</string>
+    <string name="reminder_settings_vibration">Vibrace</string>
+    <string name="reminder_settings_lock_screen">Zobrazit na zámku</string>
+    <string name="reminder_settings_phases">Fáze připomínek</string>
+    <string name="reminder_settings_add_phase">Přidat vlastní fázi</string>
+    <string name="reminder_settings_auto_snooze">Automatické odložení</string>
+    <string name="reminder_settings_max_snooze">Max. odložení (dny)</string>
+    <string name="reminder_settings_repeat_on_snooze">Opakovat při snooze</string>
+    <string name="reminder_phase_days">Dnů před koncem</string>
+    <string name="reminder_phase_label">Popis fáze</string>
+    
+    <!-- Reminder History -->
+    <string name="reminder_history_title">Historie připomínek</string>
+    <string name="reminder_history_empty">Žádná historie připomínek</string>
+    <string name="reminder_history_empty_desc">Zde se zobrazí historie zaslaných připomínek.</string>
+    <string name="reminder_history_clear">Smazat historii</string>
+    <string name="reminder_history_clear_confirm">Opravdu chcete smazat historii připomínek?</string>
+    <string name="reminder_history_sent_at">Zasláno</string>
+    <string name="reminder_history_phase">Fáze</string>
+    <string name="reminder_history_action">Akce</string>
+    <string name="reminder_history_dismissed">Odloženo</string>
+    <string name="reminder_history_viewed">Zobrazeno</string>
+    
+    <!-- Notification Channels -->
+    <string name="channel_general">Připomínky k předplatným</string>
+    <string name="channel_general_desc">Běžné připomínky před vypršením (30+ a 14 dní)</string>
+    <string name="channel_urgent">Naléhavé připomínky</string>
+    <string name="channel_urgent_desc">Naléhavé připomínky (7 a 3 dny)</string>
+    <string name="channel_final">Poslední šance</string>
+    <string name="channel_final_desc">Kritické připomínky — vypršení dnes nebo brzy</string>
+    <string name="channel_action">Vyžaduje akci</string>
+    <string name="channel_action_desc">Notifikace vyžadující okamžitou akci</string>
+    
+    <!-- Settings Screen -->
+    <string name="settings_reminder_history">Historie připomínek</string>
 </resources>
