@@ -168,4 +168,24 @@
     <string name="reminder_sent">Připomenutí ODESLÁNO</string>
     <string name="reminder_in_days">Připomenutí za %1$d dní</string>
     <string name="add_first_subscription">Přidat předplatné</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_segment_year">Rok</string>
+    <string name="dashboard_segment_month">Měsíc</string>
+    <string name="dashboard_segment_week">Týden</string>
+    <string name="dashboard_year_title">Rok</string>
+    <string name="dashboard_month_title">Měsíc</string>
+    <string name="dashboard_week_title">Tento týden</string>
+    <string name="dashboard_active_subs">%1$d aktivních služeb</string>
+    <string name="dashboard_month_ending">%1$d smluv končí tento měsíc</string>
+    <string name="dashboard_weekly_ending">%1$d smluv končí do 7 dnů</string>
+    <string name="dashboard_no_weekly_ending">Žádné expirace tento týden</string>
+    <string name="dashboard_next_expiry">Nejbližší expirace</string>
+    <string name="dashboard_days_left">%1$d dní</string>
+    <string name="dashboard_year_total">Roční náklad</string>
+    <string name="dashboard_month_total">Měsíční náklad</string>
+    <string name="dashboard_active_count">%1$d aktivních</string>
+    <string name="dashboard_top_by_annual">Top služby za rok</string>
+    <string name="dashboard_top_by_monthly">Top služby za měsíc</string>
+    <string name="dashboard_empty">Zatím žádná předplatná</string>
 </resources>

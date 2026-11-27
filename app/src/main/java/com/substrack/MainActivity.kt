@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -469,8 +470,11 @@ fun SubsTrackScreen(
                     .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Header: Yearly costs (kept per-currency to avoid misleading mixed totals)
-                YearlyCostHeader(totalsByCurrency)
+                // Dashboard (year/month/week summary)
+                DashboardSection(
+                    subscriptions = subscriptions,
+                    totalsByCurrency = totalsByCurrency
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -485,50 +489,6 @@ fun SubsTrackScreen(
             }
         }
     )
-}
-
-// ──── Header ───────────────────────────────────────────────────────────────────
-
-@Composable
-fun YearlyCostHeader(totalsByCurrency: Map<String, Double>) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(
-            text = stringResource(R.string.yearly_costs),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Normal
-        )
-        if (totalsByCurrency.isEmpty()) {
-            Text(
-                text = "—",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Bold,
-                fontSize = 36.sp
-            )
-        } else {
-            // Largest total first; each amount keeps its own currency and format
-            totalsByCurrency.entries
-                .sortedByDescending { it.value }
-                .forEach { (code, total) ->
-                    val currency = com.substrack.data.Currency.fromCode(code)
-                    Text(
-                        text = currency.format(total),
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = if (totalsByCurrency.size == 1) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        fontWeight = FontWeight.Bold,
-                        fontSize = if (totalsByCurrency.size == 1) 36.sp else 28.sp
-                    )
-                }
-        }
-    }
 }
 
 // ──── Subscription List ────────────────────────────────────────────────────────
