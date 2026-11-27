@@ -47,6 +47,8 @@
     <string name="notification_action_snooze">Odkládat</string>
     <string name="notification_action_prolongate">Prolongovat</string>
     <string name="notification_action_terminate">Zrušit službu</string>
+    <string name="notification_action_restore">Obnovit</string>
+    <string name="notification_undo_title">Služba zrušena</string>
     
     <!-- Snooze Picker -->
     <string name="snooze_picker_title">Odložit připomínku</string>

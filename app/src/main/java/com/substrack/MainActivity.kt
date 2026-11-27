@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.aspectRatio
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -1353,173 +1356,281 @@ private fun getAnnualMultiplier(frequency: PaymentFrequency): Double = when (fre
     PaymentFrequency.YEARLY -> 1.0
 }
 
-// ──── Add Subscription Dialog ──────────────────────────────────────────────────
+// ──── Add/Edit Subscription Dialogs (shared fullscreen modal) ─────────────────
+
+@Composable
+private fun SubscriptionFormModal(
+    title: String,
+    startName: String,
+    startAmount: String,
+    startFrequency: PaymentFrequency,
+    startDate: Long,
+    startEndDate: Long?,
+    startReminderType: ReminderType,
+    startCustomReminderDays: Int?,
+    startSelectedServiceIcon: String,
+    startSelectedCurrency: String,
+    isStartDateEditable: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderType: ReminderType, customReminderDays: Int?, icon: String, currency: String) -> Unit
+) {
+    var step by remember { mutableStateOf(1) }
+    var name by remember { mutableStateOf(startName) }
+    var paymentAmount by remember { mutableStateOf(startAmount) }
+    var paymentFrequency by remember { mutableStateOf(startFrequency) }
+    var startDateValue by remember { mutableStateOf(startDate) }
+    var endDate by remember { mutableStateOf(startEndDate) }
+    var reminderType by remember { mutableStateOf(startReminderType) }
+    var customReminderDays by remember { mutableStateOf(startCustomReminderDays) }
+    var nameError by remember { mutableStateOf(false) }
+    var costError by remember { mutableStateOf(false) }
+    var selectedServiceIcon by remember { mutableStateOf(startSelectedServiceIcon) }
+    val currentContext = LocalContext.current
+    var selectedCurrency by remember { mutableStateOf(startSelectedCurrency) }
+
+    val priceValid = paymentAmount.isNotEmpty() && paymentAmount.toDoubleOrNull()?.let { it > 0.0 } == true
+    val isValid = name.isNotBlank() && priceValid
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // ── Top bar ─────────────────────────────────────────────
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.cancel),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (step == 1) "Krok 1/2 · Služba" else "Krok 2/2 · Období a připomenutí",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(48.dp))
+                }
+
+                // ── Scrollable content ───────────────────────────────────
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                ) {
+                    if (step == 1) {
+                        // ── Service selector ─────────────────────────────
+                        Text(
+                            text = "Služba",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
+                        )
+                        EnhancedServiceSelector(
+                            initialIcon = selectedServiceIcon,
+                            initialName = name,
+                            onSelectionChanged = { icon, serviceName ->
+                                selectedServiceIcon = icon
+                                name = serviceName
+                                nameError = serviceName.isBlank()
+                            }
+                        )
+                        if (nameError) {
+                            Text(
+                                text = "Název nesmí být prázdný",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+                            )
+                        }
+
+                        // ── Payment frequency ─────────────────────────────
+                        Text(
+                            text = stringResource(R.string.payment_frequency),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            PaymentFrequency.values().forEach { freq ->
+                                OutlinedButton(
+                                    onClick = { paymentFrequency = freq },
+                                    modifier = Modifier.weight(1f).height(36.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = if (paymentFrequency == freq)
+                                            MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    shape = MaterialTheme.shapes.extraSmall
+                                ) {
+                                    Text(
+                                        text = when (freq) {
+                                            PaymentFrequency.DAILY -> stringResource(R.string.payment_frequency_daily)
+                                            PaymentFrequency.WEEKLY -> stringResource(R.string.payment_frequency_weekly)
+                                            PaymentFrequency.MONTHLY -> stringResource(R.string.payment_frequency_monthly)
+                                            PaymentFrequency.YEARLY -> stringResource(R.string.payment_frequency_yearly)
+                                        },
+                                        fontSize = 12.sp,
+                                        fontWeight = if (paymentFrequency == freq) FontWeight.Medium else FontWeight.Normal,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        // ── Price ─────────────────────────────────────────
+                        Text(
+                            text = stringResource(R.string.subscription_cost),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+                        )
+                        com.substrack.ui.MoneyInput(
+                            value = paymentAmount,
+                            onValueChange = {
+                                paymentAmount = it
+                                costError = it.isNotEmpty() && it.toDoubleOrNull()?.let { v -> v > 0.0 } != true
+                            },
+                            currency = selectedCurrency,
+                            onCurrencyChange = { newCode ->
+                                selectedCurrency = newCode
+                                CurrencyPreference.saveLastCurrency(currentContext, newCode)
+                            },
+                            isError = costError,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        ContractPeriodSelector(
+                            startDate = startDateValue,
+                            endDate = endDate,
+                            isStartDateEditable = isStartDateEditable,
+                            onStartDateChanged = { startDateValue = it },
+                            onEndDateChanged = { endDate = it },
+                            onIndefiniteToggled = { endDate = null },
+                            reminderType = reminderType,
+                            customReminderDays = customReminderDays,
+                            onReminderTypeChanged = { newType, customDays ->
+                                reminderType = newType
+                                customReminderDays = customDays
+                            },
+                            paymentFrequency = paymentFrequency,
+                            paymentAmount = paymentAmount.toDoubleOrNull() ?: 0.0
+                        )
+                    }
+                }
+
+                // ── Bottom bar ────────────────────────────────────────────
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (step == 1) {
+                        TextButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(stringResource(R.string.cancel))
+                        }
+                        Button(
+                            onClick = {
+                                if (isValid) {
+                                    step = 2
+                                } else {
+                                    nameError = name.isBlank()
+                                    costError = !priceValid && paymentAmount.isNotEmpty()
+                                }
+                            },
+                            modifier = Modifier.weight(2f)
+                        ) {
+                            Text("Pokračovat")
+                        }
+                    } else {
+                        TextButton(
+                            onClick = { step = 1 },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Zpět")
+                        }
+                        Button(
+                            onClick = {
+                                if (isValid) {
+                                    val (contractParams, contractEndDate) = endDateToContractParams(startDateValue, endDate)
+                                    onConfirm(
+                                        name,
+                                        paymentAmount.toDouble(),
+                                        paymentFrequency,
+                                        contractParams.first,
+                                        contractParams.second,
+                                        contractEndDate,
+                                        startDateValue,
+                                        reminderType,
+                                        customReminderDays,
+                                        selectedServiceIcon,
+                                        selectedCurrency
+                                    )
+                                } else {
+                                    // Jump back to the step where the error lives
+                                    nameError = name.isBlank()
+                                    costError = !priceValid && paymentAmount.isNotEmpty()
+                                    step = 1
+                                }
+                            },
+                            modifier = Modifier.weight(2f)
+                        ) {
+                            Text(stringResource(R.string.save))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun AddSubscriptionDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderType: ReminderType, customReminderDays: Int?, icon: String, currency: String) -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var paymentAmount by remember { mutableStateOf("") }
-    var paymentFrequency by remember { mutableStateOf(PaymentFrequency.MONTHLY) }
-    var startDate by remember { mutableStateOf(Calendar.getInstance().timeInMillis) }
-    var endDate by remember { mutableStateOf<Long?>(null) }
-    var reminderType by remember { mutableStateOf(ReminderType.TWO_WEEKS) }
-    var customReminderDays by remember { mutableStateOf<Int?>(null) }
-    var nameError by remember { mutableStateOf(false) }
-    var costError by remember { mutableStateOf(false) }
-
-    // Predefined service selection — when set, auto-fills name & icon; user can still edit both
-    var selectedServiceIcon by remember { mutableStateOf("") }
-
-    // Currency selection
-    val currentContext = LocalContext.current
-    var selectedCurrency by remember { mutableStateOf(CurrencyPreference.getLastCurrency(currentContext)) }
-
-    val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale("cs", "CZ"))
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.add_subscription),
-                style = MaterialTheme.typography.headlineSmall
-            )
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // ── Service selector ───────────────────────────────────────
-                Text(
-                    text = "Služba",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
-                )
-                EnhancedServiceSelector(
-                    initialIcon = selectedServiceIcon,
-                    initialName = name,
-                    onSelectionChanged = { icon, serviceName ->
-                        selectedServiceIcon = icon
-                        name = serviceName
-                        nameError = serviceName.isBlank()
-                    }
-                )
-
-                // Payment frequency selector
-                Text(
-                    text = stringResource(R.string.payment_frequency),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    PaymentFrequency.values().forEach { freq ->
-                        OutlinedButton(
-                            onClick = { paymentFrequency = freq },
-                            modifier = Modifier.weight(1f).height(36.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = if (paymentFrequency == freq)
-                                    MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            shape = MaterialTheme.shapes.extraSmall
-                        ) {
-                            Text(
-                                text = when (freq) {
-                                    PaymentFrequency.DAILY -> stringResource(R.string.payment_frequency_daily)
-                                    PaymentFrequency.WEEKLY -> stringResource(R.string.payment_frequency_weekly)
-                                    PaymentFrequency.MONTHLY -> stringResource(R.string.payment_frequency_monthly)
-                                    PaymentFrequency.YEARLY -> stringResource(R.string.payment_frequency_yearly)
-                                },
-                                fontSize = 12.sp,
-                                fontWeight = if (paymentFrequency == freq) FontWeight.Medium else FontWeight.Normal,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-
-                com.substrack.ui.MoneyInput(
-                    value = paymentAmount,
-                    onValueChange = {
-                        paymentAmount = it
-                        costError = it.isNotEmpty() && (it.toDoubleOrNull() == null || it.toDouble() <= 0)
-                    },
-                    currency = selectedCurrency,
-                    onCurrencyChange = { newCode ->
-                        selectedCurrency = newCode
-                        CurrencyPreference.saveLastCurrency(currentContext, newCode)
-                    },
-                    isError = costError,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // ── Contract Period Selector ──────────────────────────────
-                ContractPeriodSelector(
-                    startDate = startDate,
-                    endDate = endDate,
-                    isStartDateEditable = true,
-                    onStartDateChanged = { startDate = it },
-                    onEndDateChanged = { endDate = it },
-                    onIndefiniteToggled = { endDate = null },
-                    reminderType = reminderType,
-                    customReminderDays = customReminderDays,
-                    onReminderTypeChanged = { newType, customDays ->
-                        reminderType = newType
-                        customReminderDays = customDays
-                    },
-                    paymentFrequency = paymentFrequency,
-                    paymentAmount = paymentAmount.toDoubleOrNull() ?: 0.0
-                )
-                if (nameError) {
-                    Text(
-                        text = "Název nesmí být prázdný",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = 16.dp, top = 4.dp)
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    if (name.isNotBlank() && paymentAmount.isNotEmpty() && paymentAmount.toDoubleOrNull() != null && paymentAmount.toDouble() > 0) {
-                        val (contractParams, contractEndDate) = endDateToContractParams(startDate, endDate)
-                        onConfirm(
-                            name,
-                            paymentAmount.toDouble(),
-                            paymentFrequency,
-                            contractParams.first,
-                            contractParams.second,
-                            contractEndDate,
-                            startDate,
-                            reminderType,
-                            customReminderDays,
-                            selectedServiceIcon,
-                            selectedCurrency
-                        )
-                    }
-                }
-            ) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
+    SubscriptionFormModal(
+        title = stringResource(R.string.add_subscription),
+        startName = "",
+        startAmount = "",
+        startFrequency = PaymentFrequency.MONTHLY,
+        startDate = Calendar.getInstance().timeInMillis,
+        startEndDate = null,
+        startReminderType = ReminderType.TWO_WEEKS,
+        startCustomReminderDays = null,
+        startSelectedServiceIcon = "",
+        startSelectedCurrency = CurrencyPreference.getLastCurrency(LocalContext.current),
+        isStartDateEditable = true,
+        onDismiss = onDismiss,
+        onConfirm = onConfirm
     )
 }
-
-// ──── Edit Subscription Dialog ─────────────────────────────────────────────────
 
 @Composable
 fun EditSubscriptionDialog(
@@ -1527,170 +1638,25 @@ fun EditSubscriptionDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderType: ReminderType, customReminderDays: Int?, icon: String, currency: String) -> Unit
 ) {
-    var name by remember { mutableStateOf(subscription.name) }
-    var paymentAmount by remember { mutableStateOf(subscription.paymentAmount.toString()) }
-    var paymentFrequency by remember { mutableStateOf(subscription.paymentFrequency) }
-    var startDate by remember { mutableStateOf(subscription.startDate) }
-    var endDate by remember { mutableStateOf(
-        contractParamsToEndDate(
+    SubscriptionFormModal(
+        title = stringResource(R.string.edit),
+        startName = subscription.name,
+        startAmount = subscription.paymentAmount.toString(),
+        startFrequency = subscription.paymentFrequency,
+        startDate = subscription.startDate,
+        startEndDate = contractParamsToEndDate(
             subscription.startDate,
             subscription.contractDurationType,
             subscription.contractDurationValue,
             subscription.contractEndDate
-        ).takeIf { it != Long.MAX_VALUE }
-    ) }
-    // Use the migrated reminder_type from database (set by MIGRATION_4_5)
-    var reminderType by remember { mutableStateOf(subscription.reminderType) }
-    var customReminderDays by remember { mutableStateOf(subscription.customReminderDays) }
-    var nameError by remember { mutableStateOf(false) }
-    var costError by remember { mutableStateOf(false) }
-
-    // Predefined service selection — initialized with existing icon; can be changed to any predefined or custom
-    var selectedServiceIcon by remember { mutableStateOf(subscription.icon) }
-
-    // Currency selection
-    val currentContext = LocalContext.current
-    var selectedCurrency by remember { mutableStateOf(subscription.currency) }
-
-    val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale("cs", "CZ"))
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.edit),
-                style = MaterialTheme.typography.headlineSmall
-            )
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // ── Service selector ───────────────────────────────────────
-                Text(
-                    text = "Služba",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
-                )
-                EnhancedServiceSelector(
-                    initialIcon = selectedServiceIcon,
-                    initialName = name,
-                    onSelectionChanged = { icon, serviceName ->
-                        selectedServiceIcon = icon
-                        name = serviceName
-                        nameError = serviceName.isBlank()
-                    }
-                )
-
-                // Payment frequency selector
-                Text(
-                    text = stringResource(R.string.payment_frequency),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    PaymentFrequency.values().forEach { freq ->
-                        OutlinedButton(
-                            onClick = { paymentFrequency = freq },
-                            modifier = Modifier.weight(1f).height(36.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = if (paymentFrequency == freq)
-                                    MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            shape = MaterialTheme.shapes.extraSmall
-                        ) {
-                            Text(
-                                text = when (freq) {
-                                    PaymentFrequency.DAILY -> stringResource(R.string.payment_frequency_daily)
-                                    PaymentFrequency.WEEKLY -> stringResource(R.string.payment_frequency_weekly)
-                                    PaymentFrequency.MONTHLY -> stringResource(R.string.payment_frequency_monthly)
-                                    PaymentFrequency.YEARLY -> stringResource(R.string.payment_frequency_yearly)
-                                },
-                                fontSize = 12.sp,
-                                fontWeight = if (paymentFrequency == freq) FontWeight.Medium else FontWeight.Normal,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-
-                com.substrack.ui.MoneyInput(
-                    value = paymentAmount,
-                    onValueChange = {
-                        paymentAmount = it
-                        costError = it.isNotEmpty() && (it.toDoubleOrNull() == null || it.toDouble() <= 0)
-                    },
-                    currency = selectedCurrency,
-                    onCurrencyChange = { newCode ->
-                        selectedCurrency = newCode
-                        CurrencyPreference.saveLastCurrency(currentContext, newCode)
-                    },
-                    isError = costError,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // ── Contract Period Selector ──────────────────────────────
-                ContractPeriodSelector(
-                    startDate = startDate,
-                    endDate = endDate,
-                    isStartDateEditable = false,
-                    onStartDateChanged = { /* readonly for edit */ },
-                    onEndDateChanged = { endDate = it },
-                    onIndefiniteToggled = { endDate = null },
-                    reminderType = reminderType,
-                    customReminderDays = customReminderDays,
-                    onReminderTypeChanged = { newType, customDays ->
-                        reminderType = newType
-                        customReminderDays = customDays
-                    },
-                    paymentFrequency = paymentFrequency,
-                    paymentAmount = paymentAmount.toDoubleOrNull() ?: 0.0
-                )
-                if (nameError) {
-                    Text(
-                        text = "Název nesmí být prázdný",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = 16.dp, top = 4.dp)
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    if (name.isNotBlank() && paymentAmount.isNotEmpty() && paymentAmount.toDoubleOrNull() != null && paymentAmount.toDouble() > 0) {
-                        val (contractParams, contractEndDate) = endDateToContractParams(startDate, endDate)
-                        onConfirm(
-                            name,
-                            paymentAmount.toDouble(),
-                            paymentFrequency,
-                            contractParams.first,
-                            contractParams.second,
-                            contractEndDate,
-                            startDate,
-                            reminderType,
-                            customReminderDays,
-                            selectedServiceIcon,
-                            selectedCurrency
-                        )
-                    }
-                }
-            ) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
+        ).takeIf { it != Long.MAX_VALUE },
+        startReminderType = subscription.reminderType,
+        startCustomReminderDays = subscription.customReminderDays,
+        startSelectedServiceIcon = subscription.icon,
+        startSelectedCurrency = subscription.currency,
+        isStartDateEditable = false,
+        onDismiss = onDismiss,
+        onConfirm = onConfirm
     )
 }
 
