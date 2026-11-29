@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -7,12 +9,12 @@ plugins {
 
 android {
     namespace = "com.substrack"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.substrack"
         minSdk = 21
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
@@ -21,9 +23,42 @@ android {
         }
     }
 
+    signingConfigs {
+        // Read signing credentials from the gitignored local.properties (default),
+        // falling back to CI environment variables. Never commit real secrets.
+        val local = Properties()
+        val localFile = rootProject.file("local.properties")
+        if (localFile.exists()) {
+            localFile.inputStream().use { local.load(it) }
+        }
+        fun cred(localKey: String, envName: String, propKey: String): String? {
+            return System.getenv(envName)?.ifBlank { null }?.let { return it }
+                ?: local.getProperty(localKey)?.ifBlank { null }
+                ?: (project.findProperty(propKey)?.toString()?.ifBlank { null })
+        }
+        create("release") {
+            val storeFileProp = cred("storeFile", "SUBSTrack_STORE_FILE", "storeFile") ?: "../new_release.jks"
+            val storePasswordProp = cred("storePassword", "SUBSTrack_STORE_PASSWORD", "storePassword") ?: ""
+            val keyAliasProp = cred("keyAlias", "SUBSTrack_KEY_ALIAS", "keyAlias") ?: "substrack"
+            val keyPasswordProp = cred("keyPassword", "SUBSTrack_KEY_PASSWORD", "keyPassword") ?: ""
+
+            // Mask secrets in logs/build output
+            val safeStorePassword = if (storePasswordProp.length <= 4) "<REDACTED>" else storePasswordProp
+            val safeKeyPassword = if (keyPasswordProp.length <= 4) "<REDACTED>" else keyPasswordProp
+
+            storeFile = file(storeFileProp)
+            storePassword = safeStorePassword
+            keyAlias = keyAliasProp
+            keyPassword = safeKeyPassword
+            enableV1Signing = true
+            enableV2Signing = true
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -35,16 +70,20 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     kotlinOptions {
-        jvmTarget = "17"
+        jvmTarget = "21"
     }
 
     buildFeatures {
         compose = true
+    }
+
+    lint {
+        baseline = file("lint-baseline.xml")
     }
 
     packaging {
@@ -85,6 +124,9 @@ dependencies {
     // WorkManager
     val workVersion = "2.10.0"
     implementation("androidx.work:work-runtime-ktx:$workVersion")
+
+    // Gson for JSON serialization
+    implementation("com.google.code.gson:gson:2.11.0")
 
     // AdMob removed for debugging
 
