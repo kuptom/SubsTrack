@@ -5,11 +5,11 @@
 ### Prerequisites
 
 1. **Android Studio** — Latest stable version recommended (Electric Eel or newer)
-2. **JDK 17** — Set in `gradle.properties` (`org.gradle.jvmargs=-Dfile.encoding=UTF-8`)
+2. **JDK 21** — configured in `app/build.gradle.kts` (`sourceCompatibility`/`targetCompatibility` = Java 21, `jvmTarget = "21"`)
 3. **Android SDK**:
    - Minimum: API 21 (Android 5.0 Lollipop)
-   - Target: API 34 (Android 14)
-   - Compile: API 35
+   - Target: API 36 (Android 16)
+   - Compile: API 36
 
 ### Initial Setup
 
