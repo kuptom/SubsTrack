@@ -10,24 +10,27 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 /**
  * Room database for subscriptions.
  */
-@Database(entities = [Subscription::class], version = 7, exportSchema = true)
+@Database(
+    entities = [Subscription::class, NotificationHistory::class],
+    version = 15,
+    exportSchema = true
+)
 abstract class SubscriptionDatabase : RoomDatabase() {
 
     abstract fun subscriptionDao(): SubscriptionDao
+    abstract fun notificationHistoryDao(): NotificationHistoryDao
 
     companion object {
         @Volatile
         private var INSTANCE: SubscriptionDatabase? = null
 
-        // Migration from version 1 to 2: add start_date and days_before_prolongation columns
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE subscriptions ADD COLUMN start_date INTEGER NOT NULL DEFAULT ${(System.currentTimeMillis())}")
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN start_date INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE subscriptions ADD COLUMN days_before_prolongation INTEGER NOT NULL DEFAULT 5")
             }
         }
 
-        // Migration from version 2 to 3: add payment_frequency, contract_duration_type, contract_duration_value, contract_end_date; rename cost to payment_amount
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE subscriptions ADD COLUMN payment_frequency TEXT NOT NULL DEFAULT 'MONTHLY'")
@@ -38,42 +41,159 @@ abstract class SubscriptionDatabase : RoomDatabase() {
             }
         }
 
-        // Migration from version 3 to 4: add icon column for service icons
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE subscriptions ADD COLUMN icon TEXT DEFAULT ''")
             }
         }
 
-        // Migration from version 4 to 5: replace days_before_prolongation with reminder_type + custom_reminder_days
         val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE subscriptions ADD COLUMN reminder_type TEXT NOT NULL DEFAULT 'TWO_WEEKS'")
                 db.execSQL("ALTER TABLE subscriptions ADD COLUMN custom_reminder_days INTEGER")
-
-                // Migrate old days_before_prolongation values to new enum-based system
                 db.execSQL("UPDATE subscriptions SET reminder_type = 'ONE_WEEK' WHERE days_before_prolongation <= 7")
                 db.execSQL("UPDATE subscriptions SET reminder_type = 'TWO_WEEKS' WHERE days_before_prolongation > 7 AND days_before_prolongation <= 14")
                 db.execSQL("UPDATE subscriptions SET reminder_type = 'THIRTY_DAYS' WHERE days_before_prolongation > 14 AND days_before_prolongation <= 30")
                 db.execSQL("UPDATE subscriptions SET reminder_type = 'SIXTY_DAYS' WHERE days_before_prolongation > 30 AND days_before_prolongation <= 60")
                 db.execSQL("UPDATE subscriptions SET reminder_type = 'CUSTOM', custom_reminder_days = days_before_prolongation WHERE days_before_prolongation > 60")
-
-                // Keep old column temporarily (cleaned up in migration 5->6)
             }
         }
 
-        // Migration from version 5 to 6: add currency column
         val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE subscriptions ADD COLUMN currency TEXT NOT NULL DEFAULT 'CZK'")
             }
         }
 
-        // Migration from version 6 to 7: add notification tracking columns
         val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE subscriptions ADD COLUMN dismissed_until INTEGER")
                 db.execSQL("ALTER TABLE subscriptions ADD COLUMN last_notified_date INTEGER")
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN last_notified_phase TEXT")
+            }
+        }
+
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE notification_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        subscription_id INTEGER NOT NULL,
+                        phase TEXT NOT NULL,
+                        sent_at INTEGER NOT NULL,
+                        acknowledged INTEGER NOT NULL DEFAULT 0,
+                        user_action TEXT,
+                        snooze_until INTEGER,
+                        action_details TEXT,
+                        FOREIGN KEY (subscription_id) REFERENCES subscriptions(id) ON DELETE CASCADE
+                    )
+                """.trimIndent())
+            }
+        }
+
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN reminder_config TEXT NOT NULL DEFAULT '{}'")
+                db.execSQL("ALTER TABLE notification_history ADD COLUMN dismiss_duration INTEGER")
+                db.execSQL("ALTER TABLE notification_history ADD COLUMN channel_id TEXT")
+            }
+        }
+
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE subscriptions RENAME TO subscriptions_backup")
+                db.execSQL("""
+                    CREATE TABLE subscriptions (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL DEFAULT '',
+                        payment_amount REAL NOT NULL DEFAULT 0.0,
+                        is_active INTEGER NOT NULL DEFAULT 1,
+                        start_date INTEGER NOT NULL DEFAULT 0,
+                        payment_frequency TEXT NOT NULL DEFAULT 'MONTHLY',
+                        contract_duration_type TEXT NOT NULL DEFAULT 'MONTHS',
+                        contract_duration_value INTEGER NOT NULL DEFAULT 1,
+                        contract_end_date INTEGER,
+                        icon TEXT NOT NULL DEFAULT '',
+                        currency TEXT NOT NULL DEFAULT 'CZK',
+                        dismissed_until INTEGER,
+                        last_notified_date INTEGER,
+                        last_notified_phase TEXT,
+                        reminder_config TEXT NOT NULL DEFAULT '{}'
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO subscriptions (
+                        id, name, payment_amount, is_active, start_date,
+                        payment_frequency, contract_duration_type, contract_duration_value,
+                        contract_end_date, icon, currency,
+                        dismissed_until, last_notified_date, last_notified_phase,
+                        reminder_config
+                    )
+                    SELECT
+                        id, name, payment_amount, is_active, start_date,
+                        payment_frequency, contract_duration_type, contract_duration_value,
+                        contract_end_date, icon, currency,
+                        dismissed_until, last_notified_date, last_notified_phase,
+                        reminder_config
+                    FROM subscriptions_backup
+                """.trimIndent())
+                db.execSQL("DROP TABLE subscriptions_backup")
+            }
+        }
+
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN preset TEXT NOT NULL DEFAULT 'STANDARD'")
+                db.execSQL("""
+                    UPDATE subscriptions
+                    SET preset = CASE
+                        WHEN reminder_config LIKE '%MINIMAL%' THEN 'MINIMAL'
+                        WHEN reminder_config LIKE '%EXTENDED%' THEN 'EXTENDED'
+                        ELSE 'STANDARD'
+                    END
+                """.trimIndent())
+                db.execSQL("ALTER TABLE subscriptions DROP COLUMN reminder_config")
+            }
+        }
+
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN reminders_enabled INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE subscriptions DROP COLUMN preset")
+                db.execSQL("ALTER TABLE subscriptions DROP COLUMN last_notified_phase")
+            }
+        }
+
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN reminder_type TEXT NOT NULL DEFAULT 'TWO_WEEKS'")
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN custom_reminder_days INTEGER")
+            }
+        }
+
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS notification_history")
+                db.execSQL("""
+                    CREATE TABLE notification_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        subscription_id INTEGER NOT NULL,
+                        phase TEXT NOT NULL,
+                        sent_at INTEGER NOT NULL,
+                        acknowledged INTEGER NOT NULL DEFAULT 0,
+                        user_action TEXT,
+                        snooze_until INTEGER,
+                        action_details TEXT,
+                        dismiss_duration INTEGER,
+                        channel_id TEXT,
+                        FOREIGN KEY (subscription_id) REFERENCES subscriptions(id) ON DELETE CASCADE
+                    )
+                """.trimIndent())
             }
         }
 
@@ -85,13 +205,17 @@ abstract class SubscriptionDatabase : RoomDatabase() {
                         SubscriptionDatabase::class.java,
                         "subscription_database"
                     )
-                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
-                        // On migration failure, fallback to fresh database (data loss) rather than crash
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                         .fallbackToDestructiveMigration()
+                        .addCallback(object : RoomDatabase.Callback() {
+                            override fun onDestructiveMigration(db: SupportSQLiteDatabase) {
+                                backupSubscriptions(context)
+                            }
+                        })
                         .build()
+
                 } catch (e: Exception) {
                     android.util.Log.e("SubscriptionDatabase", "Failed to create database, attempting destructive rebuild", e)
-                    // Try to delete corrupted database and recreate
                     try {
                         context.deleteDatabase("subscription_database")
                         Room.databaseBuilder(
@@ -99,16 +223,45 @@ abstract class SubscriptionDatabase : RoomDatabase() {
                             SubscriptionDatabase::class.java,
                             "subscription_database"
                         )
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                             .fallbackToDestructiveMigration()
+                            .addCallback(object : RoomDatabase.Callback() {
+                                override fun onDestructiveMigration(db: SupportSQLiteDatabase) {
+                                    backupSubscriptions(context)
+                                }
+                            })
                             .build()
                     } catch (e2: Exception) {
                         android.util.Log.e("SubscriptionDatabase", "Destructive rebuild also failed", e2)
-                        throw e2 // Re-throw if all attempts fail
+                        throw e2
                     }
                 }
+
                 INSTANCE = instance
                 instance
+            }
+        }
+
+        /**
+         * Export current subscriptions to a backup table before destructive migration.
+         */
+        fun backupSubscriptions(context: Context) {
+            try {
+                val roomDb = Room.databaseBuilder(
+                    context.applicationContext,
+                    SubscriptionDatabase::class.java,
+                    "subscription_database"
+                ).fallbackToDestructiveMigration().build()
+                val sqliteDb = roomDb.openHelper.writableDatabase
+                sqliteDb.beginTransaction()
+                try {
+                    sqliteDb.execSQL("CREATE TABLE IF NOT EXISTS subscriptions_backup AS SELECT * FROM subscriptions")
+                    sqliteDb.setTransactionSuccessful()
+                } finally {
+                    sqliteDb.endTransaction()
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("SubscriptionDatabase", "Backup before destructive migration failed", e)
             }
         }
     }

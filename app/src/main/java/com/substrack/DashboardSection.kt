@@ -30,11 +30,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,12 +73,9 @@ fun DashboardSection(
     totalsByCurrency: Map<String, Double>,
     modifier: Modifier = Modifier
 ) {
-    var selectedPage by remember { mutableStateOf(0) }
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { DashboardPage.values().size })
-
-    LaunchedEffect(selectedPage) {
-        pagerState.animateScrollToPage(selectedPage)
-    }
+    val selectedPage = pagerState.currentPage
+    val coroutineScope = rememberCoroutineScope()
 
     val activeSubs = remember(subscriptions) { subscriptions.filter { it.isActive } }
     val monthTotals = remember(activeSubs) {
@@ -107,7 +103,7 @@ fun DashboardSection(
                             DashboardPage.WEEK -> stringResource(R.string.dashboard_segment_week)
                         },
                         active = selectedPage == index,
-                        onClick = { selectedPage = index },
+                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -119,7 +115,6 @@ fun DashboardSection(
         HorizontalPager(
             state = pagerState,
             pageSpacing = 8.dp,
-            onPageChanged = { selectedPage = it },
             modifier = Modifier.fillMaxWidth().height(300.dp)
         ) { page ->
             when (page) {
@@ -303,7 +298,7 @@ private fun MonthPage(
     monthTotals: Map<String, Double>
 ) {
     val now = Calendar.getInstance()
-    val monthName = SimpleDateFormat("MMMM", Locale("cs")).format(now.time)
+    val monthName = SimpleDateFormat("MMMM", Locale.getDefault()).format(now.time)
     val year = now.get(Calendar.YEAR)
     val month = now.get(Calendar.MONTH)
 
@@ -365,7 +360,7 @@ private fun MonthPage(
                 Spacer(modifier = Modifier.height(8.dp))
                 if (earliest == null) {
                     Text(
-                        text = "Žádná expirace",
+                        text = stringResource(R.string.dashboard_no_expiry),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -452,7 +447,7 @@ private fun WeekPage(activeSubs: List<Subscription>) {
             }
             if (expiring.size > 4) {
                 Text(
-                    text = "+${expiring.size - 4} další",
+                    text = stringResource(R.string.dashboard_more, expiring.size - 4),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
@@ -465,7 +460,7 @@ private fun WeekPage(activeSubs: List<Subscription>) {
 @Composable
 private fun WeekRow(sub: Subscription, days: Int) {
     val currency = Currency.fromCode(sub.currency)
-    val whenText = if (days == 0) "Dnes" else "v $days dnech"
+    val whenText = if (days == 0) stringResource(R.string.dashboard_today) else stringResource(R.string.dashboard_in_days, days)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,

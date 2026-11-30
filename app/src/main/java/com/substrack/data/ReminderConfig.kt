@@ -3,6 +3,26 @@ package com.substrack.data
 import android.app.NotificationManager
 
 /**
+ * Reminder type presets for subscription prolongation notifications.
+ */
+enum class ReminderType {
+    ONE_WEEK,
+    TWO_WEEKS,
+    THIRTY_DAYS,
+    SIXTY_DAYS,
+    CUSTOM;
+
+    /** Returns the number of days before expiry for this reminder type. */
+    fun getReminderDays(customDays: Int?): Int = when (this) {
+        ONE_WEEK -> 7
+        TWO_WEEKS -> 14
+        THIRTY_DAYS -> 30
+        SIXTY_DAYS -> 60
+        CUSTOM -> customDays ?: 0 // require explicit custom days; 0 signals not set
+    }
+}
+
+/**
  * Simplified reminder configuration.
  * Just a toggle for reminders with basic sound/vibration options.
  */
@@ -18,18 +38,21 @@ data class ReminderConfig(
 }
 
 /**
+ * Definition of a single reminder phase (days before expiry).
+ */
+data class ReminderPhaseDef(
+    val daysBeforeExpiry: Int,
+    val label: String,
+    val channelId: String
+)
+
+/**
  * Notification channels for reminders.
  */
 object ReminderNotificationChannels {
     const val GENERAL = "reminder_general"
-    const val GENERAL_NAME = "Připomínky k předplatným"
-    const val GENERAL_DESC = "Běžné připomínky před vypršením"
 
     const val URGENT = "reminder_urgent"
-    const val URGENT_NAME = "Naléhavé připomínky"
-    const val URGENT_DESC = "Naléhavé připomínky (7 a 3 dny)"
 
     const val FINAL = "reminder_final"
-    const val FINAL_NAME = "Poslední šance"
-    const val FINAL_DESC = "Kritické připomínky — vypršení dnes nebo brzy"
 }

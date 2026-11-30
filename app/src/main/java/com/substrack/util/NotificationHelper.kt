@@ -6,16 +6,16 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import com.substrack.MainActivity
 import com.substrack.R
-import com.substrack.data.DismissDuration
 import com.substrack.data.ReminderNotificationChannels
 import com.substrack.data.ReminderPhaseDef
-import com.substrack.data.SnoozeDuration
 import com.substrack.data.Subscription
 import com.substrack.data.daysUntilContractExpiry
 import com.substrack.data.formatContractExpiryDate
+import java.util.Calendar
 
 /** PendingIntent flags compatible with API 21+ (FLAG_IMMUTABLE available since API 23). */
 private fun pendingIntentFlags(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -33,6 +33,7 @@ object NotificationHelper {
     const val ACTION_DISMISS_30D = "ACTION_DISMISS_30D"
     const val ACTION_PROLONGATE = "ACTION_PROLONGATE"
     const val ACTION_TERMINATE = "ACTION_TERMINATE"
+    const val ACTION_RESTORE = "ACTION_RESTORE"
 
     private const val OPEN_REQUEST_CODE = 0
     private const val SNOOZE_REQUEST_CODE = 1
@@ -40,7 +41,12 @@ object NotificationHelper {
     private const val DISMISS_30D_REQUEST_CODE = 3
     private const val PROLONGATE_REQUEST_CODE = 4
     private const val TERMINATE_REQUEST_CODE = 5
+    private const val RESTORE_REQUEST_CODE = 6
     private const val SUMMARY_NOTIFICATION_ID = 9999
+    private const val UNDO_TERMINATION_REQUEST_BASE = 2000
+
+    /** Stable notification id for the termination undo notification. */
+    fun undoNotificationId(subscriptionId: Long): Int = UNDO_TERMINATION_REQUEST_BASE + (subscriptionId % 1000).toInt()
 
     // ==================== Channel Management ====================
 
@@ -51,10 +57,10 @@ object NotificationHelper {
         manager?.createNotificationChannel(
             NotificationChannel(
                 ReminderNotificationChannels.GENERAL,
-                ReminderNotificationChannels.GENERAL_NAME,
+                context.getString(R.string.channel_general),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = ReminderNotificationChannels.GENERAL_DESC
+                description = context.getString(R.string.channel_general_desc)
                 enableVibration(true)
                 enableLights(true)
             }
@@ -63,10 +69,10 @@ object NotificationHelper {
         manager?.createNotificationChannel(
             NotificationChannel(
                 ReminderNotificationChannels.URGENT,
-                ReminderNotificationChannels.URGENT_NAME,
+                context.getString(R.string.channel_urgent),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = ReminderNotificationChannels.URGENT_DESC
+                description = context.getString(R.string.channel_urgent_desc)
                 enableVibration(true)
                 enableLights(true)
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
@@ -76,10 +82,10 @@ object NotificationHelper {
         manager?.createNotificationChannel(
             NotificationChannel(
                 ReminderNotificationChannels.FINAL,
-                ReminderNotificationChannels.FINAL_NAME,
+                context.getString(R.string.channel_final),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = ReminderNotificationChannels.FINAL_DESC
+                description = context.getString(R.string.channel_final_desc)
                 enableVibration(true)
                 enableLights(true)
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
@@ -90,7 +96,8 @@ object NotificationHelper {
     // ==================== Notification Sending ====================
 
     /**
-     * Send a simplified reminder notification for a given phase definition.
+     * Send a reminder notification with full system integration.
+     * Uses broadcast PendingIntents for action buttons and full-screen intent for critical notifications.
      */
     fun sendReminder(
         context: Context,
@@ -105,10 +112,11 @@ object NotificationHelper {
         val name = subscription.name
 
         // Build title and content based on phase
-        val (title, contentText) = buildPhaseMessage(subscription, phase, daysLeft)
+        val (title, contentText) = buildPhaseMessage(context, subscription, phase, daysLeft)
         val channelId = phase.channelId
+        val isFinal = daysLeft < 3
 
-        // Open action — opens the app to the subscription
+        // === Open action (content intent) — opens the app to the subscription ===
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             putExtra("OPEN_SUBSCRIPTION_ID", subscription.id)
@@ -117,43 +125,34 @@ object NotificationHelper {
             context, OPEN_REQUEST_CODE, openIntent, pendingIntentFlags()
         )
 
-        // Snooze action
-        val snoozeIntent = Intent(context, MainActivity::class.java).apply {
-            this.action = ACTION_SNOOZE
-            putExtra("SUBSCRIPTION_ID", subscription.id)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        // === Action button PendingIntents — use getBroadcast for BroadcastReceiver ===
+        fun buildBroadcastIntent(action: String): PendingIntent {
+            val intent = Intent(context, com.substrack.receiver.NotificationActionReceiver::class.java).apply {
+                this.action = action
+                putExtra("SUBSCRIPTION_ID", subscription.id)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                action.hashCode() and 0xFFFF,
+                intent,
+                pendingIntentFlags()
+            )
         }
-        val snoozePendingIntent = PendingIntent.getActivity(
-            context, SNOOZE_REQUEST_CODE, snoozeIntent, pendingIntentFlags()
-        )
 
-        // Prolongate action
-        val prolongateIntent = Intent(context, MainActivity::class.java).apply {
-            this.action = ACTION_PROLONGATE
-            putExtra("SUBSCRIPTION_ID", subscription.id)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val prolongatePendingIntent = PendingIntent.getActivity(
-            context, PROLONGATE_REQUEST_CODE, prolongateIntent, pendingIntentFlags()
-        )
+        val snoozePendingIntent = buildBroadcastIntent(ACTION_SNOOZE)
+        val dismiss7DPendingIntent = buildBroadcastIntent(ACTION_DISMISS_7D)
+        val dismiss30DPendingIntent = buildBroadcastIntent(ACTION_DISMISS_30D)
+        val prolongatePendingIntent = buildBroadcastIntent(ACTION_PROLONGATE)
+        val terminatePendingIntent = buildBroadcastIntent(ACTION_TERMINATE)
 
-        // Terminate action
-        val terminateIntent = Intent(context, MainActivity::class.java).apply {
-            this.action = ACTION_TERMINATE
-            putExtra("SUBSCRIPTION_ID", subscription.id)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val terminatePendingIntent = PendingIntent.getActivity(
-            context, TERMINATE_REQUEST_CODE, terminateIntent, pendingIntentFlags()
-        )
-
-        // Determine priority based on days remaining
+        // === Priority and sound/vibration based on urgency ===
         val priority = when {
-            phase.daysBeforeExpiry >= 14 -> NotificationManager.IMPORTANCE_DEFAULT
-            phase.daysBeforeExpiry >= 3 -> NotificationManager.IMPORTANCE_HIGH
-            else -> NotificationManager.IMPORTANCE_HIGH
+            daysLeft >= 14 -> NotificationManager.IMPORTANCE_DEFAULT
+            daysLeft >= 3 -> NotificationManager.IMPORTANCE_HIGH
+            else -> NotificationManager.IMPORTANCE_MAX
         }
 
+        // === Build the notification ===
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("$icon$title")
@@ -165,13 +164,30 @@ object NotificationHelper {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(true)
-            .setGroup("subscription_reminders_${subscription.id}")
+            .setGroup("subscription_reminders")
             .setGroupSummary(false)
+            .setWhen(System.currentTimeMillis())
 
-        // Add actions based on urgency
+        // Add sound and vibration for non-general channels
+        if (channelId != ReminderNotificationChannels.GENERAL) {
+            builder.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
+            builder.setVibrate(longArrayOf(0, 250, 100, 250))
+        }
+
+        // Full-screen intent for FINAL phase (missed call behavior)
+        if (isFinal) {
+            val fullScreenIntent = PendingIntent.getActivity(
+                context,
+                (subscription.id + 1000).toInt(),
+                openIntent,
+                pendingIntentFlags()
+            )
+            builder.setFullScreenIntent(fullScreenIntent, true)
+        }
+
+        // === Add actions based on urgency ===
         when {
-            phase.daysBeforeExpiry >= 14 -> {
-                // Low urgency: snooze + dismiss 30d
+            daysLeft >= 14 -> {
                 builder.addAction(
                     android.R.drawable.ic_menu_send,
                     context.getString(R.string.notification_action_snooze),
@@ -180,15 +196,10 @@ object NotificationHelper {
                 builder.addAction(
                     android.R.drawable.ic_menu_slideshow,
                     context.getString(R.string.notification_action_dismiss_30d),
-                    PendingIntent.getActivity(
-                        context, DISMISS_30D_REQUEST_CODE,
-                        buildDismissIntent(context, subscription.id, ACTION_DISMISS_30D),
-                        pendingIntentFlags()
-                    )
+                    dismiss30DPendingIntent
                 )
             }
-            phase.daysBeforeExpiry >= 3 -> {
-                // Medium urgency: snooze + dismiss 7d
+            daysLeft >= 7 -> {
                 builder.addAction(
                     android.R.drawable.ic_menu_send,
                     context.getString(R.string.notification_action_snooze),
@@ -197,15 +208,10 @@ object NotificationHelper {
                 builder.addAction(
                     android.R.drawable.ic_menu_slideshow,
                     context.getString(R.string.notification_action_dismiss_7d),
-                    PendingIntent.getActivity(
-                        context, DISMISS_7D_REQUEST_CODE,
-                        buildDismissIntent(context, subscription.id, ACTION_DISMISS_7D),
-                        pendingIntentFlags()
-                    )
+                    dismiss7DPendingIntent
                 )
             }
             else -> {
-                // High urgency: snooze + prolongate + terminate
                 builder.addAction(
                     android.R.drawable.ic_menu_send,
                     context.getString(R.string.notification_action_snooze),
@@ -233,14 +239,10 @@ object NotificationHelper {
     fun sendGroupSummaryNotification(context: Context, count: Int, subs: List<Subscription>) {
         createAllNotificationChannels(context)
 
-        val title = if (count == 1) {
-            "1 připomínka k předplatnému"
-        } else {
-            "Připomínky k $count předplatným"
-        }
+        val title = context.resources.getQuantityString(R.plurals.notification_group_title, count, count)
 
         val summaryText = subs.take(3).joinToString("\n") { "${it.icon} ${it.name}" } +
-            if (subs.size > 3) "\n+${subs.size - 3} další" else ""
+            if (subs.size > 3) "\n" + context.resources.getString(R.string.notification_more_count, subs.size - 3) else ""
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -266,6 +268,7 @@ object NotificationHelper {
 
     /** Build title and content text for a given phase. */
     private fun buildPhaseMessage(
+        context: Context,
         sub: Subscription,
         phase: ReminderPhaseDef,
         daysLeft: Int
@@ -273,27 +276,28 @@ object NotificationHelper {
         val icon = if (sub.icon.isNotBlank()) "${sub.icon} " else ""
         val name = sub.name
         val nextDate = sub.formatContractExpiryDate()
+        val resources = context.resources
 
         return when {
             daysLeft >= 30 -> Pair(
                 "$icon$name: ${phase.label}",
-                "$name končí za $daysLeft dní ($nextDate).\nMáte čas na zrušení nebo prodloužení."
+                resources.getString(R.string.notification_message_general, name, daysLeft, nextDate)
             )
             daysLeft >= 14 -> Pair(
                 "$icon$name: ${phase.label}",
-                "$name: zbývá $daysLeft dní. Zvažte zrušení nebo prodloužení."
+                resources.getString(R.string.notification_message_14, name, daysLeft)
             )
             daysLeft >= 7 -> Pair(
                 "$icon$name: ${phase.label}!",
-                "$name končí za $daysLeft dní! Poslední šance na výpověď."
+                resources.getString(R.string.notification_message_7, name, daysLeft)
             )
             daysLeft >= 3 -> Pair(
                 "$icon$name: ${phase.label}!",
-                "Zbývají pouze $daysLeft dny! Okamžitě zvažte prodloužení nebo ukončení."
+                resources.getString(R.string.notification_message_3, daysLeft)
             )
             else -> Pair(
                 "$icon$name: ${phase.label}!",
-                "$name končí dnes ($nextDate)!\nSlužba se automaticky prodlouží, pokud nezasáhnete."
+                resources.getString(R.string.notification_message_final, name, nextDate)
             )
         }
     }
@@ -305,5 +309,38 @@ object NotificationHelper {
             putExtra("SUBSCRIPTION_ID", subscriptionId)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
+    }
+
+    /**
+     * Send a 5-minute undo notification confirming the cancellation of a service.
+     * The user can tap "Obnovit" to reactivate the subscription.
+     */
+    fun sendTerminationUndoNotification(context: Context, subscription: Subscription) {
+        val id = undoNotificationId(subscription.id)
+        val intent = Intent(context, com.substrack.receiver.NotificationActionReceiver::class.java).apply {
+            this.action = ACTION_RESTORE
+            putExtra("SUBSCRIPTION_ID", subscription.id)
+        }
+        val restorePendingIntent = PendingIntent.getBroadcast(
+            context, RESTORE_REQUEST_CODE, intent, pendingIntentFlags()
+        )
+
+        val name = subscription.name
+        val icon = if (subscription.icon.isNotBlank()) "${subscription.icon} " else ""
+
+        val notification = NotificationCompat.Builder(context, ReminderNotificationChannels.GENERAL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("$icon${context.getString(R.string.notification_undo_title)}")
+            .setContentText(name)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .addAction(
+                android.R.drawable.ic_menu_recent_history,
+                context.getString(R.string.notification_action_restore),
+                restorePendingIntent
+            )
+            .build()
+
+        context.getSystemService(NotificationManager::class.java)?.notify(id, notification)
     }
 }

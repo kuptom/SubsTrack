@@ -17,16 +17,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.stringResource
+import com.substrack.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.substrack.data.ReminderConfig
+import com.substrack.viewmodel.SubscriptionViewModel
+import kotlinx.coroutines.launch
 
 /**
  * Simplified dialog for configuring reminder settings for a subscription.
@@ -36,11 +41,13 @@ import com.substrack.data.ReminderConfig
 fun ReminderSettingsDialog(
     subscriptionId: Long,
     initialConfig: ReminderConfig,
+    viewModel: SubscriptionViewModel,
     onDismiss: () -> Unit,
     onConfirm: (ReminderConfig) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var config by remember { mutableStateOf(initialConfig) }
+    val scope = rememberCoroutineScope()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -51,7 +58,7 @@ fun ReminderSettingsDialog(
             ) {
                 Icon(Icons.Default.Settings, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Nastavení připomínek")
+                Text(stringResource(R.string.reminder_settings_title))
             }
         },
         text = {
@@ -61,13 +68,13 @@ fun ReminderSettingsDialog(
             ) {
                 // Enable/disable reminders toggle
                 item {
-                    ConfigSection(title = "Připomínky") {
+                    ConfigSection(title = stringResource(R.string.reminder_settings_section_reminders)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Zapnout připomínky")
+                            Text(stringResource(R.string.reminder_settings_enable))
                             Switch(
                                 checked = config.enabled,
                                 onCheckedChange = { config = config.copy(enabled = it) }
@@ -79,13 +86,13 @@ fun ReminderSettingsDialog(
                 // Sound & vibration (only if enabled)
                 if (config.enabled) {
                     item {
-                        ConfigSection(title = "Zvuk a vibrace") {
+                        ConfigSection(title = stringResource(R.string.reminder_settings_sound_vibration)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Zvuk")
+                                Text(stringResource(R.string.reminder_settings_sound))
                                 Switch(
                                     checked = config.soundEnabled,
                                     onCheckedChange = { config = config.copy(soundEnabled = it) }
@@ -97,7 +104,7 @@ fun ReminderSettingsDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Vibrace")
+                                Text(stringResource(R.string.reminder_settings_vibration))
                                 Switch(
                                     checked = config.vibrationEnabled,
                                     onCheckedChange = { config = config.copy(vibrationEnabled = it) }
@@ -109,13 +116,21 @@ fun ReminderSettingsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(config) }) {
-                Text("Uložit")
+            TextButton(
+                onClick = {
+                    // Persist the updated reminder config (sound/vibration enabled flags) in a coroutine
+                    scope.launch {
+                        viewModel.updateReminderConfig(subscriptionId, config)
+                    }
+                    onConfirm(config)
+                }
+            ) {
+                Text(stringResource(R.string.save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Zrušit")
+                Text(stringResource(R.string.cancel))
             }
         }
     )

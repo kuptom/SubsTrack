@@ -51,7 +51,7 @@ sealed class PredefinedService(
     /**
      * The "Other" entry lets the user pick any name (and optionally a custom icon).
      */
-    object Other : PredefinedService("Ostatní", "")
+    object Other : PredefinedService("Other", "")
 
     companion object {
         val all: List<PredefinedService> = listOf(

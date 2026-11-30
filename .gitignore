@@ -22,4 +22,16 @@ local.properties
 # OS
 .DS_Store
 Thumbs.db
+
+# AiderDesk local state (keep agents/extensions source tracked)
+.aider.input.history
+.aider.tags.cache.v4/
+.aider-desk/tasks/
+.aider-desk/extensions/*/node_modules/
+.aider-desk/extensions/*/.bin/
+.codegraph/
+
+# Gradle/Kotlin caches
+.kotlin/
+.gradle/
 .aider*

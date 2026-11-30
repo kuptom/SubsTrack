@@ -3,27 +3,28 @@ package com.substrack.receiver
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import com.substrack.SubsTrackApp
+import com.substrack.data.ReminderPhase
+import com.substrack.data.daysUntilContractExpiry
 import com.substrack.data.dismissForDays
 import com.substrack.data.dismissUntilTomorrowNoon
 import com.substrack.data.markAsNotified
 import com.substrack.util.NotificationHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
- * Handles action buttons on reminder notifications.
- * 
- * PROLONGATE_{id} — marks as notified, clears dismissal
- * SNOOZE_{id} — dismisses until tomorrow noon
- * DISMISS_7D_{id} — dismisses for 7 days
- * DISMISS_30D_{id} — dismisses for 30 days
- * TERMINATE_{id} — terminates the subscription
+ * Handles action buttons on reminder notifications via BroadcastReceiver.
+ *
+ * ACTION_PROLONGATE — extends the contract (1 month) via viewModel
+ * ACTION_SNOOZE — dismisses until tomorrow noon
+ * ACTION_DISMISS_7D — dismisses for 7 days
+ * ACTION_DISMISS_30D — dismisses for 30 days
+ * ACTION_TERMINATE — terminates the subscription and sends an undo notification
+ * ACTION_RESTORE — reactivates a terminated subscription (undo)
  */
 class NotificationActionReceiver : BroadcastReceiver() {
-
-    companion object {
-        private const val TAG = "NotificationActionReceiver"
-    }
 
     override fun onReceive(context: Context, intent: Intent) {
         val subscriptionId = intent.getLongExtra("SUBSCRIPTION_ID", -1)
@@ -32,63 +33,64 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val app = SubsTrackApp.getApp(context)
         val action = intent.action ?: return
 
-        android.util.Log.d(TAG, "Action received: $action for subscription $subscriptionId")
+        // Open action: launch the app directly (no coroutine needed)
+        if (action == NotificationHelper.ACTION_OPEN) {
+            val openIntent = Intent(context, com.substrack.MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                putExtra("OPEN_SUBSCRIPTION_ID", subscriptionId)
+            }
+            context.startActivity(openIntent)
+            return
+        }
 
-        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        CoroutineScope(Dispatchers.IO).launch {
             val subscription = app.viewModel.getSubscriptionById(subscriptionId) ?: return@launch
-            
-            when {
-                action.startsWith("PROLONGATE_") -> {
-                    val updated = subscription.markAsNotified().copy(dismissedUntil = null)
-                    app.viewModel.update(updated)
-                    app.viewModel.recordNotificationHistory(
-                        subscriptionId = subscriptionId,
-                        phase = subscription.lastNotifiedPhase ?: com.substrack.data.ReminderPhase.WARN_30,
-                        action = com.substrack.data.NotificationAction.PROLONGATE,
-                        actionDetails = "Prodlouženo"
-                    )
+
+            when (action) {
+                NotificationHelper.ACTION_PROLONGATE -> {
+                    app.viewModel.prolongateSubscription(subscriptionId, 1)
                 }
-                action.startsWith("SNOOZE_") -> {
+                NotificationHelper.ACTION_SNOOZE -> {
                     val updated = subscription.dismissUntilTomorrowNoon()
                     app.viewModel.update(updated)
                     app.viewModel.recordNotificationHistory(
                         subscriptionId = subscriptionId,
-                        phase = subscription.lastNotifiedPhase ?: com.substrack.data.ReminderPhase.WARN_30,
+                        phase = ReminderPhase.fromDaysLeft(subscription.daysUntilContractExpiry()) ?: ReminderPhase.WARN_14,
                         action = com.substrack.data.NotificationAction.SNOOZE,
-                        actionDetails = "Odloženo do zítra"
+                        actionDetails = context.getString(com.substrack.R.string.action_details_snooze_tomorrow)
                     )
                 }
-                action == NotificationHelper.ACTION_DISMISS_7D -> {
+                NotificationHelper.ACTION_DISMISS_7D -> {
                     val updated = subscription.dismissForDays(7)
                     app.viewModel.update(updated)
                     app.viewModel.recordNotificationHistory(
                         subscriptionId = subscriptionId,
-                        phase = subscription.lastNotifiedPhase ?: com.substrack.data.ReminderPhase.WARN_30,
+                        phase = ReminderPhase.fromDaysLeft(subscription.daysUntilContractExpiry()) ?: ReminderPhase.WARN_14,
                         action = com.substrack.data.NotificationAction.DISMISS,
-                        actionDetails = "Odloženo na 7 dní",
+                        actionDetails = context.getString(com.substrack.R.string.action_details_snooze_7d),
                         dismissDuration = 7
                     )
                 }
-                action == NotificationHelper.ACTION_DISMISS_30D -> {
+                NotificationHelper.ACTION_DISMISS_30D -> {
                     val updated = subscription.dismissForDays(30)
                     app.viewModel.update(updated)
                     app.viewModel.recordNotificationHistory(
                         subscriptionId = subscriptionId,
-                        phase = subscription.lastNotifiedPhase ?: com.substrack.data.ReminderPhase.WARN_30,
+                        phase = ReminderPhase.fromDaysLeft(subscription.daysUntilContractExpiry()) ?: ReminderPhase.WARN_14,
                         action = com.substrack.data.NotificationAction.DISMISS,
-                        actionDetails = "Odloženo na 30 dní",
+                        actionDetails = context.getString(com.substrack.R.string.action_details_snooze_30d),
                         dismissDuration = 30
                     )
                 }
-                action == NotificationHelper.ACTION_TERMINATE -> {
-                    val updated = subscription.copy(isActive = false)
-                    app.viewModel.update(updated)
-                    app.viewModel.recordNotificationHistory(
-                        subscriptionId = subscriptionId,
-                        phase = subscription.lastNotifiedPhase ?: com.substrack.data.ReminderPhase.WARN_30,
-                        action = com.substrack.data.NotificationAction.TERMINATE,
-                        actionDetails = "Služba zrušena"
-                    )
+                NotificationHelper.ACTION_TERMINATE -> {
+                    app.viewModel.terminateSubscription(subscriptionId)
+                    NotificationHelper.sendTerminationUndoNotification(context, subscription)
+                }
+                NotificationHelper.ACTION_RESTORE -> {
+                    app.viewModel.restoreSubscription(subscriptionId)
+                    val id = NotificationHelper.undoNotificationId(subscriptionId)
+                    context.getSystemService(android.app.NotificationManager::class.java)
+                        ?.cancel(id)
                 }
                 else -> {
                     // Unknown action, just mark as notified

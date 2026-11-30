@@ -5,14 +5,13 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,9 +76,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowDropUp
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.foundation.isSystemInDarkTheme
 import com.substrack.data.ThemePreference
 import com.substrack.data.ThemeSetting
+import com.substrack.data.SortDirection
+import com.substrack.data.SortKey
+import com.substrack.data.SortOption
+import com.substrack.data.sortSubscriptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -142,6 +150,7 @@ import com.substrack.ui.reminder.ReminderSettingsDialog
 import com.substrack.util.NotificationHelper
 import com.substrack.viewmodel.SubscriptionViewModel
 import com.substrack.ui.settings.SettingsScreen
+import com.substrack.ui.settings.BackupScreen
 import com.substrack.workers.ProlongationCheckWorker
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -230,7 +239,7 @@ fun Context.resolveIconResId(icon: String): Int {
 
 // ──── Main Activity ────────────────────────────────────────────────────────────
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private lateinit var database: SubscriptionDatabase
 
     private val requestPostNotifications = registerForActivityResult(
@@ -299,12 +308,14 @@ fun SubsTrackApp(
     val scope = rememberCoroutineScope()
     val subscriptions by viewModel.subscriptions.collectAsState(initial = emptyList())
     val totalsByCurrency by viewModel.currencyGroupedTotals.collectAsState(initial = emptyMap())
+    val sortOption by viewModel.sortOption.collectAsState()
 
     var showAddDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<Subscription?>(null) }
     var showEditDialog by remember { mutableStateOf<Subscription?>(null) }
     var showReminderSettings by remember { mutableStateOf<Subscription?>(null) }
     var showSettings by remember { mutableStateOf(false) }
+    var showBackupScreen by remember { mutableStateOf(false) }
 
     if (showAddDialog) {
         AddSubscriptionDialog(
@@ -392,12 +403,20 @@ fun SubsTrackApp(
         )
     }
 
-    if (showSettings) {
-        SettingsScreen(onBack = { showSettings = false })
+    if (showBackupScreen) {
+        BackupScreen(onBack = { showBackupScreen = false }, viewModel = viewModel)
+    } else if (showSettings) {
+        SettingsScreen(
+            onBack = { showSettings = false },
+            onBackupClick = { showBackupScreen = true }
+        )
     } else {
         SubsTrackScreen(
             subscriptions = subscriptions,
             totalsByCurrency = totalsByCurrency,
+            sortOption = sortOption,
+            onSortKeyClick = { viewModel.setSortKey(it) },
+            onSortDirectionChange = { viewModel.setSortDirection(it) },
             onAddClick = { showAddDialog = true },
             onEditClick = { showEditDialog = it },
             onDeleteClick = { showDeleteDialog = it },
@@ -415,6 +434,9 @@ fun SubsTrackApp(
 fun SubsTrackScreen(
     subscriptions: List<Subscription>,
     totalsByCurrency: Map<String, Double>,
+    sortOption: SortOption,
+    onSortKeyClick: (SortKey) -> Unit,
+    onSortDirectionChange: (SortDirection) -> Unit,
     onAddClick: () -> Unit,
     onEditClick: (Subscription) -> Unit,
     onDeleteClick: (Subscription) -> Unit,
@@ -422,6 +444,8 @@ fun SubsTrackScreen(
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showSortSheet by remember { mutableStateOf(false) }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -434,6 +458,13 @@ fun SubsTrackScreen(
                     )
                 },
                 actions = {
+                    IconButton(onClick = { showSortSheet = true }) {
+                        Icon(
+                            imageVector = Icons.Default.FilterList,
+                            contentDescription = stringResource(R.string.sort_title),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     IconButton(onClick = onSettingsClick) {
                         Icon(
                             imageVector = Icons.Default.Settings,
@@ -481,6 +512,7 @@ fun SubsTrackScreen(
                 // Subscription list
                 SubscriptionList(
                     subscriptions = subscriptions,
+                    sortOption = sortOption,
                     onEditClick = onEditClick,
                     onDeleteClick = onDeleteClick,
                     onReminderClick = onReminderClick,
@@ -489,6 +521,15 @@ fun SubsTrackScreen(
             }
         }
     )
+
+    if (showSortSheet) {
+        SortBottomSheet(
+            sortOption = sortOption,
+            onSortKeyClick = onSortKeyClick,
+            onSortDirectionChange = onSortDirectionChange,
+            onDismiss = { showSortSheet = false }
+        )
+    }
 }
 
 // ──── Subscription List ────────────────────────────────────────────────────────
@@ -496,6 +537,7 @@ fun SubsTrackScreen(
 @Composable
 fun SubscriptionList(
     subscriptions: List<Subscription>,
+    sortOption: SortOption,
     onEditClick: (Subscription) -> Unit,
     onDeleteClick: (Subscription) -> Unit,
     onReminderClick: (Subscription) -> Unit,
@@ -504,16 +546,7 @@ fun SubscriptionList(
     if (subscriptions.isEmpty()) {
         EmptyState(onAddClick = onAddClick)
     } else {
-        val sortedSubscriptions = subscriptions.sortedWith(
-            compareBy<Subscription> { it.contractDurationType == ContractDurationType.INDEFINITE }
-                .thenBy {
-                    if (it.contractDurationType == ContractDurationType.INDEFINITE) {
-                        Int.MAX_VALUE
-                    } else {
-                        it.daysUntilContractExpiry()
-                    }
-                }
-        )
+        val sortedSubscriptions = sortSubscriptions(subscriptions, sortOption)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(vertical = 8.dp),
@@ -802,9 +835,10 @@ fun contractParamsToEndDate(
  * Formats duration between two dates for display.
  * Returns plain strings like "1 den", "3 dny", "6 měsíců", "2 roky", "5 let".
  */
-fun formatDuration(startDate: Long, endDate: Long): String {
+fun formatDuration(context: Context, startDate: Long, endDate: Long): String {
     if (endDate == Long.MAX_VALUE) return ""
 
+    val resources = context.resources
     val startCal = java.util.Calendar.getInstance().apply { timeInMillis = startDate }
     val endCal = java.util.Calendar.getInstance().apply { timeInMillis = endDate }
 
@@ -813,24 +847,21 @@ fun formatDuration(startDate: Long, endDate: Long): String {
     val totalMonths = yearsDiff * 12 + monthsDiff
     val daysDiff = (endDate - startDate) / 86_400_000L
 
+    fun yearsText(count: Int): String = resources.getQuantityString(R.plurals.duration_years, count, count)
+    fun monthsText(count: Int): String = resources.getQuantityString(R.plurals.duration_months, count, count)
+    fun daysText(count: Int): String = resources.getQuantityString(R.plurals.duration_days, count, count)
+
     return when {
         totalMonths >= 12 -> {
             val years = totalMonths / 12
             val remMonths = totalMonths % 12
             when {
-                years == 1 && remMonths == 0 -> "1 rok"
-                years == 1 -> "1 rok a $remMonths měsíců"
-                remMonths == 0 -> "$years let"
-                else -> "$years let a $remMonths měsíců"
+                remMonths == 0 -> yearsText(years)
+                else -> resources.getString(R.string.duration_years_months, yearsText(years), monthsText(remMonths))
             }
         }
-        totalMonths == 1 -> "1 měsíc"
-        totalMonths in 2..4 -> "$totalMonths měsíce"
-        totalMonths > 0 -> "$totalMonths měsíců"
-        daysDiff <= 1L -> "1 den"
-        daysDiff == 2L -> "2 dny"
-        daysDiff in 3L..4L -> "$daysDiff dny"
-        else -> "$daysDiff dní"
+        totalMonths > 0 -> monthsText(totalMonths)
+        else -> daysText(daysDiff.toInt().coerceAtLeast(1))
     }
 }
 
@@ -838,23 +869,27 @@ fun formatDuration(startDate: Long, endDate: Long): String {
  * Generates quick-end-date presets appropriate for the current context.
  * Returns list of (label, endDateMillis?) pairs where null means indefinite.
  */
-fun generateQuickPresets(startDate: Long, currentEndDate: Long?): List<Pair<String, Long?>> {
+fun generateQuickPresets(context: Context, startDate: Long, currentEndDate: Long?): List<Pair<String, Long?>> {
+    val resources = context.resources
+    fun monthsText(count: Int): String = resources.getString(R.string.preset_months, count)
+    fun yearsText(count: Int): String = resources.getQuantityString(R.plurals.duration_years, count, count)
+
     return if (currentEndDate != null && currentEndDate < Long.MAX_VALUE) {
         val currentDays = (currentEndDate - startDate) / 86_400_000L
         listOf(
-            "3 měs." to createEndDateByMonths(startDate, 3),
-            "6 měs." to createEndDateByMonths(startDate, 6),
-            "1 rok" to createEndDateByYears(startDate, 1),
-            if (currentDays > 365 * 2) "5 let" to createEndDateByYears(startDate, 5)
-            else "2 roky" to createEndDateByYears(startDate, 2),
+            monthsText(3) to createEndDateByMonths(startDate, 3),
+            monthsText(6) to createEndDateByMonths(startDate, 6),
+            yearsText(1) to createEndDateByYears(startDate, 1),
+            if (currentDays > 365 * 2) yearsText(5) to createEndDateByYears(startDate, 5)
+            else yearsText(2) to createEndDateByYears(startDate, 2),
             "∞" to null
         )
     } else {
         listOf(
-            "3 měs." to createEndDateByMonths(startDate, 3),
-            "6 měs." to createEndDateByMonths(startDate, 6),
-            "1 rok" to createEndDateByYears(startDate, 1),
-            "2 roky" to createEndDateByYears(startDate, 2),
+            monthsText(3) to createEndDateByMonths(startDate, 3),
+            monthsText(6) to createEndDateByMonths(startDate, 6),
+            yearsText(1) to createEndDateByYears(startDate, 1),
+            yearsText(2) to createEndDateByYears(startDate, 2),
             "∞" to null
         )
     }
@@ -894,7 +929,8 @@ fun ContractPeriodSelector(
 ) {
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker by remember { mutableStateOf(false) }
-    val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale("cs", "CZ"))
+    val context = LocalContext.current
+    val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
 
     Column(modifier = Modifier.fillMaxWidth()) {
         // ── Period row: Start date + End date ──────────────────────────────
@@ -988,7 +1024,7 @@ fun ContractPeriodSelector(
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp)
         )
 
-        val presets = generateQuickPresets(startDate, endDate)
+        val presets = generateQuickPresets(context, startDate, endDate)
         val allPresetLabels = presets.map { it.first }
 
         Row(
@@ -1045,7 +1081,7 @@ fun ContractPeriodSelector(
                     )
                     Text(
                         text = if (endDate != null && endDate != Long.MAX_VALUE) {
-                            formatDuration(startDate, displayEndDate)
+                            formatDuration(context, startDate, displayEndDate)
                         } else {
                             "∞"
                         },
@@ -1153,7 +1189,7 @@ fun ContractPeriodSelector(
                         )
                         val daysLeft = (endDate - System.currentTimeMillis()) / 86_400_000
                         Text(
-                            text = if (daysLeft > 0) "$daysLeft dní" else "Ukončeno",
+                            text = if (daysLeft > 0) context.resources.getQuantityString(R.plurals.duration_days, daysLeft.toInt(), daysLeft) else stringResource(R.string.ended),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (daysLeft <= 7 && daysLeft > 0) Color(0xFFFFAB00)
                                 else if (daysLeft <= 0) Color.Red
@@ -1238,7 +1274,7 @@ fun ContractPeriodSelector(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${customReminderDays ?: 14} dní",
+                            text = context.resources.getQuantityString(R.plurals.duration_days, customReminderDays ?: 14, customReminderDays ?: 14),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -1382,7 +1418,7 @@ private fun SubscriptionFormModal(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (step == 1) "Krok 1/2 · Služba" else "Krok 2/2 · Období a připomenutí",
+                            text = if (step == 1) stringResource(R.string.step_1) else stringResource(R.string.step_2),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1400,7 +1436,7 @@ private fun SubscriptionFormModal(
                     if (step == 1) {
                         // ── Service selector ─────────────────────────────
                         Text(
-                            text = "Služba",
+                            text = stringResource(R.string.service_tab),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
@@ -1416,7 +1452,7 @@ private fun SubscriptionFormModal(
                         )
                         if (nameError) {
                             Text(
-                                text = "Název nesmí být prázdný",
+                                text = stringResource(R.string.error_service_name_empty),
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(start = 16.dp, top = 4.dp)
@@ -1526,14 +1562,14 @@ private fun SubscriptionFormModal(
                             },
                             modifier = Modifier.weight(2f)
                         ) {
-                            Text("Pokračovat")
+                            Text(stringResource(R.string.next_button))
                         }
                     } else {
                         TextButton(
                             onClick = { step = 1 },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Zpět")
+                            Text(stringResource(R.string.back_button))
                         }
                         Button(
                             onClick = {
@@ -1629,7 +1665,7 @@ fun SimpleDatePickerDialog(
     onDismiss: () -> Unit,
     onConfirm: (Long) -> Unit
 ) {
-    val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale("cs", "CZ"))
+    val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = initialDate
     )
@@ -1642,14 +1678,14 @@ fun SimpleDatePickerDialog(
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Text(
-                    text = "Výběr data",
+                    text = stringResource(R.string.date_selection_title),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 DatePicker(
                     state = datePickerState,
-                    title = { Text("Vyberte datum") },
+                    title = { Text(stringResource(R.string.date_picker_title)) },
                     colors = DatePickerDefaults.colors(
                         containerColor = MaterialTheme.colorScheme.surface,
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
@@ -1670,7 +1706,7 @@ fun SimpleDatePickerDialog(
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Zrušit")
+                        Text(stringResource(R.string.cancel))
                     }
                     TextButton(
                         onClick = {
@@ -1775,7 +1811,7 @@ fun EnhancedServiceSelector(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = currentName.ifBlank { "Vyberte službu..." },
+                    text = currentName.ifBlank { stringResource(R.string.service_selected_placeholder) },
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (currentName.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     fontWeight = if (currentName.isNotBlank()) FontWeight.Medium else FontWeight.Normal
@@ -1785,7 +1821,7 @@ fun EnhancedServiceSelector(
             // Chevron
             Icon(
                 Icons.Default.ArrowDropDown,
-                contentDescription = "Otevřít výběr",
+                contentDescription = stringResource(R.string.open_picker),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp)
             )
@@ -1820,7 +1856,7 @@ fun UnifiedServiceIconPicker(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Služba a ikona") },
+        title = { Text(stringResource(R.string.service_and_icon)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -1835,12 +1871,12 @@ fun UnifiedServiceIconPicker(
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        text = { Text("Služba") }
+                        text = { Text(stringResource(R.string.service_tab)) }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        text = { Text("Ikona") }
+                        text = { Text(stringResource(R.string.icon_tab)) }
                     )
                 }
 
@@ -1855,12 +1891,12 @@ fun UnifiedServiceIconPicker(
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
-                                label = { Text("Hledat službu...") },
-                                placeholder = { Text("Např. Netflix, Spotify, 🎵") },
+                                label = { Text(stringResource(R.string.search_hint)) },
+                                placeholder = { Text(stringResource(R.string.search_placeholder)) },
                                 trailingIcon = {
                                     if (searchQuery.isNotEmpty()) {
                                         IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(Icons.Default.Close, "Vymazat")
+                                            Icon(Icons.Default.Close, stringResource(R.string.clear_search))
                                         }
                                     }
                                 },
@@ -1918,7 +1954,7 @@ fun UnifiedServiceIconPicker(
                                                 )
                                             }
                                             Text(
-                                                text = service.name,
+                                                text = if (service === PredefinedService.Other) stringResource(R.string.service_other) else service.name,
                                                 style = MaterialTheme.typography.bodyLarge,
                                                 color = if (isSelected)
                                                     MaterialTheme.colorScheme.primary
@@ -1948,12 +1984,12 @@ fun UnifiedServiceIconPicker(
                             ) {
                                 Icon(
                                     Icons.Default.Add,
-                                    contentDescription = "Přidat vlastní službu",
+                                    contentDescription = stringResource(R.string.add_custom_service),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
-                                    text = "Vlastní služba",
+                                    text = stringResource(R.string.custom_service),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -1976,8 +2012,8 @@ fun UnifiedServiceIconPicker(
                                         OutlinedTextField(
                                             value = currentServiceName,
                                             onValueChange = { currentServiceName = it },
-                                            label = { Text("Název služby") },
-                                            placeholder = { Text("Zadejte název vlastní služby") },
+                                            label = { Text(stringResource(R.string.subscription_name)) },
+                                            placeholder = { Text(stringResource(R.string.custom_service_name_hint)) },
                                             modifier = Modifier.fillMaxWidth(),
                                             singleLine = true
                                         )
@@ -2004,13 +2040,13 @@ fun UnifiedServiceIconPicker(
                                                 )
                                             }
                                             Text(
-                                                text = "Ikona:",
+                                                text = stringResource(R.string.icon_label),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = Color.Gray
                                             )
                                             Spacer(modifier = Modifier.weight(1f))
                                             TextButton(onClick = { selectedTab = 1 }) {
-                                                Text("Změnit")
+                                                Text(stringResource(R.string.change))
                                             }
                                         }
 
@@ -2048,7 +2084,7 @@ fun UnifiedServiceIconPicker(
                                             onClick = { showCustomInput = false },
                                             modifier = Modifier.align(Alignment.End)
                                         ) {
-                                            Text("Zrušit")
+                                            Text(stringResource(R.string.cancel))
                                         }
                                     }
                                 }
@@ -2098,7 +2134,7 @@ fun UnifiedServiceIconPicker(
                                         }
                                     }
                                     Text(
-                                        text = "→ ${if (hasCustomSelection) currentServiceName else filteredServices[selectedServiceIndex!!].name}",
+                                        text = "→ ${if (hasCustomSelection) currentServiceName else filteredServices[selectedServiceIndex!!].let { if (it === PredefinedService.Other) stringResource(R.string.service_other) else it.name } }",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Medium
@@ -2122,8 +2158,8 @@ fun UnifiedServiceIconPicker(
                                 OutlinedTextField(
                                     value = customIcon,
                                     onValueChange = { customIcon = it },
-                                    label = { Text("Vlastní emoji") },
-                                    placeholder = { Text("Zadej emoji") },
+                                    label = { Text(stringResource(R.string.custom_emoji)) },
+                                    placeholder = { Text(stringResource(R.string.custom_emoji_placeholder)) },
                                     modifier = Modifier.weight(1f),
                                     maxLines = 1
                                 )
@@ -2134,7 +2170,7 @@ fun UnifiedServiceIconPicker(
                                         onDismiss()
                                     }
                                 }) {
-                                    Icon(Icons.Default.Check, "Použít", tint = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Default.Check, stringResource(R.string.apply_icon), tint = MaterialTheme.colorScheme.primary)
                                 }
                             }
 
@@ -2188,7 +2224,7 @@ fun UnifiedServiceIconPicker(
                         onDismiss()
                     }
                 ) {
-                    Text("Použít službu")
+                    Text(stringResource(R.string.apply_service))
                 }
             } else if (hasCustomSelection) {
                 TextButton(
@@ -2197,11 +2233,11 @@ fun UnifiedServiceIconPicker(
                         onDismiss()
                     }
                 ) {
-                    Text("Uložit službu")
+                    Text(stringResource(R.string.save_service))
                 }
             } else {
                 TextButton(onClick = onDismiss) {
-                    Text("Zrušit")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         },
@@ -2209,7 +2245,7 @@ fun UnifiedServiceIconPicker(
             val dismissAllowed = (selectedTab == 0 && selectedServiceIndex != null) || (showCustomInput && currentServiceName.isNotBlank())
             if (dismissAllowed) {
                 TextButton(onClick = onDismiss) {
-                    Text("Zrušit")
+                    Text(stringResource(R.string.cancel))
                 }
             } else {
                 // Already handled in confirmButton for icon tab
@@ -2271,4 +2307,96 @@ fun DeleteConfirmationDialog(
             }
         }
     )
+}
+
+// ──── Sort Bottom Sheet ───────────────────────────────────────────────────────
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SortBottomSheet(
+    sortOption: SortOption,
+    onSortKeyClick: (SortKey) -> Unit,
+    onSortDirectionChange: (SortDirection) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            text = stringResource(R.string.sort_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 8.dp)
+        )
+
+        SortKey.values().forEach { key ->
+            SortKeyRow(
+                label = stringResource(sortKeyLabelRes(key)),
+                selected = sortOption.key == key,
+                onClick = { onSortKeyClick(key) }
+            )
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SortDirection.values().forEach { direction ->
+                val selected = sortOption.direction == direction
+                OutlinedButton(
+                    onClick = { onSortDirectionChange(direction) },
+                    modifier = Modifier.weight(1f),
+                    colors = if (selected) ButtonDefaults.buttonColors() else ButtonDefaults.outlinedButtonColors()
+                ) {
+                    Icon(
+                        imageVector = if (direction == SortDirection.ASCENDING) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(if (direction == SortDirection.ASCENDING) R.string.sort_ascending else R.string.sort_descending))
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun SortKeyRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = MaterialTheme.colorScheme.primary,
+                unselectedColor = MaterialTheme.colorScheme.outline
+            )
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+        )
+    }
+}
+
+private fun sortKeyLabelRes(key: SortKey): Int = when (key) {
+    SortKey.EXPIRY_DATE -> R.string.sort_expiry_date
+    SortKey.NAME -> R.string.sort_name
+    SortKey.PRICE -> R.string.sort_price
+    SortKey.FREQUENCY -> R.string.sort_frequency
 }

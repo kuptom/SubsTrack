@@ -5,11 +5,16 @@
 ### Prerequisites
 
 1. **Android Studio** — Latest stable version recommended (Electric Eel or newer)
-2. **JDK 21** — configured in `app/build.gradle.kts` (`sourceCompatibility`/`targetCompatibility` = Java 21, `jvmTarget = "21"`)
+2. **JDK 21** — `sourceCompatibility`/`targetCompatibility` = Java 21, `jvmTarget = "21"`.
+   The project does **not** pin a JDK in `gradle.properties` (machine-specific). Set it per machine in `~/.gradle/gradle.properties` (e.g. `org.gradle.java.home=/path/to/jdk-21`) or export `JAVA_HOME`.
 3. **Android SDK**:
    - Minimum: API 21 (Android 5.0 Lollipop)
    - Target: API 36 (Android 16)
    - Compile: API 36
+
+### Build Speed
+
+`gradle.properties` enables: Gradle daemon, parallel builds, build cache, incremental Kotlin compilation, 4 GB JVM heap. Local build works with any machine that has JDK 21 configured via `~/.gradle/gradle.properties` or `JAVA_HOME`. CI uses `actions/setup-java` with Temurin 21 (see `.github/workflows/ci.yml`).
 
 ### Initial Setup
 
@@ -80,6 +85,23 @@ SubsTrack/
 # Connected device tests
 ./gradlew connectedAndroidTest
 ```
+
+> Note: `local.properties` (Android SDK path + signing config) is required for local builds but must never be committed — keep it out of git. CI injects the SDK automatically; do not commit `local.properties`, `*.jks`, or signing passwords.
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on push to `main`/`master` and on PRs:
+1. `assembleDebug`
+2. `./gradlew test` (all JVM unit tests)
+3. `./gradlew lintDebug` (non-blocking, reported only)
+
+The CI job uses JDK 21 (Temurin) and `gradle/actions/setup-gradle` with build caching.
+
+## AiderDesk (AI assistant setup)
+
+Project-level agents live in `.aider-desk/agents/` (orchestrator, dev, reviewer, tester) and share rules from `.aider-desk/rules/`. CodeGraph is configured for the dev/reviewer/tester agents as the preferred way to locate code — agents should call `codegraph-explore`/`codegraph-search` before grep.
+
+Project commands in `.aider-desk/commands/`: `/build` (assembleDebug), `/review` (git status + diff). The built-in `/test` command runs `./gradlew test`.
 
 ### Test Locations
 

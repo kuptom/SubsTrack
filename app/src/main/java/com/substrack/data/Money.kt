@@ -11,7 +11,7 @@ data class Money(
 ) {
     /** Format as "1 234,56 Kč" (locale-aware number format + currency symbol). */
     fun format(): String {
-        val formattedAmount = String.format(java.util.Locale("cs", "CZ"), "%.2f", amount)
+        val formattedAmount = String.format(java.util.Locale.getDefault(), "%.2f", amount)
         return "$formattedAmount ${currency.symbol}"
     }
 

@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     >
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
 
 
     <application
@@ -20,6 +22,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".receiver.NotificationActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="ACTION_OPEN" />
+                <action android:name="ACTION_SNOOZE" />
+                <action android:name="ACTION_PROLONGATE" />
+                <action android:name="ACTION_DISMISS_7D" />
+                <action android:name="ACTION_DISMISS_30D" />
+                <action android:name="ACTION_TERMINATE" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

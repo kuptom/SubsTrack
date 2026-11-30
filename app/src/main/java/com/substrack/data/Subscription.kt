@@ -44,9 +44,15 @@ data class Subscription(
     // Timestamp of the last notification sent for this subscription
     @ColumnInfo(name = "last_notified_date")
     val lastNotifiedDate: Long? = null,
-    // JSON-serialized ReminderConfig for this subscription
-    @ColumnInfo(name = "reminder_config")
-    val reminderConfig: String = ReminderConfig.toJson(ReminderConfig.defaultConfig())
+    // Whether reminders are enabled for this subscription
+    @ColumnInfo(name = "reminders_enabled")
+    val remindersEnabled: Boolean = true,
+    // Reminder type preset (ONE_WEEK, TWO_WEEKS, etc.)
+    @ColumnInfo(name = "reminder_type")
+    val reminderType: ReminderType = ReminderType.TWO_WEEKS,
+    // Custom reminder days (used when reminderType == CUSTOM)
+    @ColumnInfo(name = "custom_reminder_days")
+    val customReminderDays: Int? = null
 )
 
 // ==================== Enums ====================
@@ -73,6 +79,56 @@ enum class ContractDurationType {
 }
 
 /**
+ * Notification phases for multi-stage reminders (used for history tracking).
+ */
+enum class ReminderPhase {
+    WARN_30,    // First warning (30+ days)
+    WARN_14,    // Second warning (14-29 days)
+    URGENT,     // Urgent (7-13 days)
+    CRITICAL,   // Critical (3-6 days)
+    FINAL;      // Final (0-2 days)
+
+    fun daysThreshold(): Int = when(this) {
+        WARN_30 -> 30
+        WARN_14 -> 14
+        URGENT -> 7
+        CRITICAL -> 3
+        FINAL -> 0
+    }
+
+    companion object {
+        fun fromDaysLeft(daysLeft: Int): ReminderPhase? {
+            return when {
+                daysLeft >= 30 -> WARN_30
+                daysLeft >= 14 -> WARN_14
+                daysLeft >= 7  -> URGENT
+                daysLeft >= 3  -> CRITICAL
+                daysLeft >= 0  -> FINAL
+                else -> null
+            }
+        }
+
+        fun getNextPhase(current: ReminderPhase?): ReminderPhase? {
+            return when(current) {
+                null, WARN_30 -> WARN_14
+                WARN_14 -> URGENT
+                URGENT -> CRITICAL
+                CRITICAL -> FINAL
+                FINAL -> null
+            }
+        }
+
+        fun getLabel(context: android.content.Context, phase: ReminderPhase): String = when(phase) {
+            WARN_30 -> context.getString(com.substrack.R.string.phase_warn_30)
+            WARN_14 -> context.getString(com.substrack.R.string.phase_warn_14)
+            URGENT -> context.getString(com.substrack.R.string.phase_urgent)
+            CRITICAL -> context.getString(com.substrack.R.string.phase_critical)
+            FINAL -> context.getString(com.substrack.R.string.phase_final)
+        }
+    }
+}
+
+/**
  * Actions user can take from a notification.
  */
 enum class NotificationAction {
@@ -80,21 +136,75 @@ enum class NotificationAction {
     SNOOZE,     // Snoozed
     PROLONGATE, // Prolongated the service
     TERMINATE,  // Terminated the service
+    REACTIVATE, // Reactivated (undo of a termination)
     DISMISS     // Temporarily dismissed
 }
 
 // ==================== Date Calculations ====================
 
 /**
- * Calculate annual cost for this subscription.
+ * Calculate annual cost for this subscription, accounting for contract duration.
+ * Annual cost = real monthly cost over the contract period scaled to a full year (12 months).
  */
 fun Subscription.getAnnualCost(): Double {
-    return when (paymentFrequency) {
-        PaymentFrequency.DAILY -> paymentAmount * 365
-        PaymentFrequency.WEEKLY -> paymentAmount * 52
-        PaymentFrequency.MONTHLY -> paymentAmount * 12
-        PaymentFrequency.YEARLY -> paymentAmount
+    val months = getContractDurationMonths()
+    if (months == Int.MAX_VALUE) return getRealMonthlyCost() // indefinite: just one month's cost per year
+    return getRealMonthlyCost() * (12.0 / months.coerceAtLeast(1))
+}
+
+/**
+ * Calculate the contract duration in months based on contract duration type.
+ */
+fun Subscription.getContractDurationMonths(): Int {
+    return when (contractDurationType) {
+        ContractDurationType.DAYS -> (contractDurationValue / 30).coerceAtLeast(1)
+        ContractDurationType.MONTHS -> contractDurationValue.coerceAtLeast(1)
+        ContractDurationType.YEARS -> (contractDurationValue * 12).coerceAtLeast(1)
+        ContractDurationType.SPECIFIC_DATE -> {
+            val start = java.util.Calendar.getInstance().apply { timeInMillis = startDate }
+            val end = java.util.Calendar.getInstance().apply { timeInMillis = contractEndDate ?: startDate }
+            // Use milliseconds difference for accuracy (avoids Calendar month boundary issues)
+            val diffMs = end.timeInMillis - start.timeInMillis
+            if (diffMs <= 0) return 1
+            val diffDays = diffMs / 86_400_000L
+            (diffDays / 30.0).toInt().coerceAtLeast(1)
+        }
+        ContractDurationType.INDEFINITE -> Int.MAX_VALUE
     }
+}
+
+/**
+ * Calculate the real monthly cost during the contract period, accounting for payment frequency.
+ */
+fun Subscription.getRealMonthlyCost(): Double {
+    val months = getContractDurationMonths()
+    if (months == Int.MAX_VALUE) return paymentAmount
+    return when (paymentFrequency) {
+        PaymentFrequency.DAILY -> paymentAmount * 30.0
+        PaymentFrequency.WEEKLY -> paymentAmount * 4.33
+        PaymentFrequency.MONTHLY -> paymentAmount
+        PaymentFrequency.YEARLY -> paymentAmount / 12.0
+    }
+}
+
+/**
+ * Calculate the total cost for the entire contract period.
+ */
+fun Subscription.getContractTotalCost(): Double {
+    val months = getContractDurationMonths()
+    // Sanity check: cap at reasonable value to prevent overflow
+    if (months > 1000) return paymentAmount * 12.0 // fallback to 1 year cost
+    return getRealMonthlyCost() * months
+}
+
+/**
+ * Calculate the annualized cost (cost converted to 12 months).
+ * For indefinite contracts, returns the legacy annual cost.
+ */
+fun Subscription.getAnnualizedCost(): Double {
+    val months = getContractDurationMonths()
+    if (months == Int.MAX_VALUE) return getAnnualCost()
+    return getContractTotalCost() * (12.0 / months)
 }
 
 /**
@@ -122,13 +232,13 @@ fun Subscription.getContractExpirationDate(): Long {
  * Calculate how many payments occur within one contract period.
  */
 fun Subscription.calculatePaymentsInContract(): Int {
-    val expiration = getContractExpirationDate()
-    val contractDays = (expiration - startDate) / 86_400_000L
+    val contractMonths = getContractDurationMonths()
+    if (contractMonths == Int.MAX_VALUE) return Int.MAX_VALUE
     return when (paymentFrequency) {
-        PaymentFrequency.DAILY -> contractDays.toInt().coerceAtLeast(1)
-        PaymentFrequency.WEEKLY -> (contractDays / 7).toInt().coerceAtLeast(1)
-        PaymentFrequency.MONTHLY -> (contractDays / 30).toInt().coerceAtLeast(1)
-        PaymentFrequency.YEARLY -> (contractDays / 365).toInt().coerceAtLeast(1)
+        PaymentFrequency.DAILY -> (contractMonths * 30).coerceAtLeast(1)
+        PaymentFrequency.WEEKLY -> (contractMonths * 4.33).toInt().coerceAtLeast(1)
+        PaymentFrequency.MONTHLY -> contractMonths
+        PaymentFrequency.YEARLY -> (contractMonths / 12).coerceAtLeast(1)
     }
 }
 
@@ -176,11 +286,9 @@ fun Subscription.daysUntilContractExpiry(): Int {
  */
 fun Subscription.isWithinCancellationWindow(): Boolean {
     if (contractDurationType == ContractDurationType.INDEFINITE) return false
-    val config = getReminderConfig()
-    if (!config.enabled) return false
-    val highestPhase = config.phases.maxByOrNull { it.daysBeforeExpiry } ?: return false
+    if (!isRemindersEnabled()) return false
     val daysLeft = daysUntilContractExpiry()
-    return daysLeft >= 0 && daysLeft <= highestPhase.daysBeforeExpiry
+    return daysLeft >= 0 && daysLeft <= 30
 }
 
 /**
@@ -188,7 +296,7 @@ fun Subscription.isWithinCancellationWindow(): Boolean {
  */
 fun Subscription.formatNextPaymentDate(): String {
     val nextPayment = getNextPaymentDate()
-    val dateFormat = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale("cs", "CZ"))
+    val dateFormat = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault())
     return dateFormat.format(java.util.Date(nextPayment))
 }
 
@@ -197,11 +305,45 @@ fun Subscription.formatNextPaymentDate(): String {
  */
 fun Subscription.formatContractExpiryDate(): String {
     val expiry = getContractExpirationDate()
-    val dateFormat = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale("cs", "CZ"))
+    val dateFormat = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault())
     return dateFormat.format(java.util.Date(expiry))
 }
 
 // ==================== Notification Tracking ====================
+
+/** Shift a contract end date by the given number of months. */
+private fun shiftMonths(millis: Long, months: Int): Long {
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+    cal.add(java.util.Calendar.MONTH, months)
+    return cal.timeInMillis
+}
+
+/**
+ * Prolong (extend) the contract by the given number of months.
+ * Handles every contract duration type:
+ *  - DAYS  -> +30 days per month
+ *  - MONTHS -> +1 month per month
+ *  - YEARS -> +1 year per 12 months (granularity of a year)
+ *  - SPECIFIC_DATE -> contract end date shifted by months
+ *  - INDEFINITE -> no change (no end date)
+ * Also clears dismissal and the last-notified marker so a fresh reminder cycle starts.
+ */
+fun Subscription.prolongedContract(extraMonths: Int): Subscription {
+    if (extraMonths <= 0 || contractDurationType == ContractDurationType.INDEFINITE) return this
+    val updated = when (contractDurationType) {
+        ContractDurationType.DAYS -> copy(contractDurationValue = contractDurationValue + extraMonths * 30)
+        ContractDurationType.MONTHS -> copy(contractDurationValue = contractDurationValue + extraMonths)
+        ContractDurationType.YEARS -> copy(contractDurationValue = contractDurationValue + (extraMonths / 12).coerceAtLeast(1))
+        ContractDurationType.SPECIFIC_DATE -> {
+            val now = System.currentTimeMillis()
+            val currentEnd = contractEndDate ?: getContractExpirationDate()
+            val base = if (currentEnd > now) currentEnd else now
+            copy(contractEndDate = shiftMonths(base, extraMonths))
+        }
+        ContractDurationType.INDEFINITE -> this
+    }
+    return updated.copy(lastNotifiedDate = null, dismissedUntil = null)
+}
 
 /**
  * Mark the subscription as notified — set lastNotifiedDate and clear dismissal.
@@ -253,38 +395,17 @@ fun Subscription.dismissUntil(dateMillis: Long): Subscription {
 // ==================== ReminderConfig Extensions ====================
 
 /**
- * Deserialize the reminder config JSON into a ReminderConfig object.
+ * Get the reminder config for a subscription.
  */
 fun Subscription.getReminderConfig(): ReminderConfig {
-    return ReminderConfig.fromJson(reminderConfig)
+    return ReminderConfig(enabled = remindersEnabled)
 }
 
 /**
  * Check if reminders are enabled for this subscription.
  */
 fun Subscription.isRemindersEnabled(): Boolean {
-    return getReminderConfig().enabled
-}
-
-/**
- * Get all reminder phases whose trigger time is still in the future.
- * Sorted by daysBeforeExpiry descending (most urgent first).
- */
-fun Subscription.getActiveReminderPhases(): List<ReminderPhaseDef> {
-    if (contractDurationType == ContractDurationType.INDEFINITE) return emptyList()
-    val daysLeft = daysUntilContractExpiry()
-    if (daysLeft < 0) return emptyList()
-    return getReminderConfig()
-        .phases
-        .filter { it.daysBeforeExpiry <= daysLeft }
-        .sortedByDescending { it.daysBeforeExpiry }
-}
-
-/**
- * Get the highest priority reminder phase (first in the sorted list).
- */
-fun Subscription.getHighestPriorityPhase(): ReminderPhaseDef? {
-    return getActiveReminderPhases().firstOrNull()
+    return remindersEnabled && contractDurationType != ContractDurationType.INDEFINITE
 }
 
 /**
@@ -292,16 +413,8 @@ fun Subscription.getHighestPriorityPhase(): ReminderPhaseDef? {
  */
 fun Subscription.needsReminderCheck(): Boolean {
     if (!isRemindersEnabled()) return false
-    if (contractDurationType == ContractDurationType.INDEFINITE) return false
     if (daysUntilContractExpiry() < 0) return false
     val dismissedUntil = dismissedUntil
     if (dismissedUntil != null && System.currentTimeMillis() < dismissedUntil) return false
     return true
-}
-
-/**
- * Get total number of active phases (for UI display).
- */
-fun Subscription.getActivePhaseCount(): Int {
-    return getActiveReminderPhases().size
 }

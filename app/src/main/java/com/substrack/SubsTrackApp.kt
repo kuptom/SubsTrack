@@ -1,47 +1,38 @@
 package com.substrack
 
 import android.app.Application
+import android.os.Build
 import android.util.Log
-import com.substrack.data.SubscriptionDao
+
+import com.substrack.data.LanguagePreference
 import com.substrack.data.SubscriptionDatabase
+import com.substrack.util.NotificationHelper
 import com.substrack.viewmodel.SubscriptionViewModel
 
 private const val TAG = "SubsTrackApp"
 
 /**
  * Application class for SubsTrack.
- * Initializes the Room database singleton and ViewModel for background work.
+ * Initializes the Room database singleton, ViewModel, and notification channels.
  */
 class SubsTrackApp : Application() {
 
-    init {
-        // Set uncaught exception handler to catch crashes early
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            Log.e(TAG, "Uncaught exception on thread ${thread.name}", throwable)
-            // Let the default handler take over for crash reporting
-            android.os.Process.killProcess(android.os.Process.myPid())
-            System.exit(10)
-        }
-
-        // ThemePreference is now lazily loaded on first access via getThemeSettingFlow(context).
-        // No explicit initialization needed here.
-    }
-
-    val database: SubscriptionDatabase by lazy {
+    override fun onCreate() {
+        super.onCreate()
+        INSTANCE = this
+        // Apply the persisted language before any activity is created
+        LanguagePreference.applyPersistedLocale(this)
+        // Initialize notification channels early so Android recognizes this app
+        // in notification settings
         try {
-            SubscriptionDatabase.getDatabase(this)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationHelper.createAllNotificationChannels(this)
+                Log.d(TAG, "Notification channels initialized")
+            } else {
+                Log.w(TAG, "Notification channels skipped (API < O)")
+            }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to initialize Room database", e)
-            throw e // Let it crash — database is essential
-        }
-    }
-
-    val viewModel: SubscriptionViewModel by lazy {
-        try {
-            SubscriptionViewModel(database.subscriptionDao())
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to initialize ViewModel", e)
-            throw e
+            Log.e(TAG, "Failed to initialize notification channels", e)
         }
     }
 
@@ -55,6 +46,27 @@ class SubsTrackApp : Application() {
                 INSTANCE = app
                 app
             }
+        }
+    }
+
+    // ThemePreference is now lazily loaded on first access via getThemeSettingFlow(context).
+    // No explicit initialization needed here.
+
+    val database: SubscriptionDatabase by lazy {
+        try {
+            SubscriptionDatabase.getDatabase(this)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to initialize Room database", e)
+            throw e // Let it crash — database is essential
+        }
+    }
+
+    val viewModel: SubscriptionViewModel by lazy {
+        try {
+            SubscriptionViewModel(database.subscriptionDao(), database.notificationHistoryDao(), this)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to initialize ViewModel", e)
+            throw e
         }
     }
 }

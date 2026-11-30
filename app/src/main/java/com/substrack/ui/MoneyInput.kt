@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -74,9 +76,12 @@ fun MoneyInput(
                 )
             },
             trailingIcon = {
+                val changeCurrencyDesc = stringResource(R.string.money_change_currency, currentCurrency.symbol, currentCurrency.code)
                 IconButton(
                     onClick = { menuExpanded = !menuExpanded },
-                    contentDescription = "Změnit měnu, aktuálně ${currentCurrency.symbol} (${currentCurrency.code})"
+                    modifier = Modifier.semantics {
+                        contentDescription = changeCurrencyDesc
+                    }
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -142,7 +147,7 @@ fun MoneyInput(
         // Live preview (only when the value parses to a number > 0)
         val parsedAmount = value.toDoubleOrNull()
         if (parsedAmount != null && parsedAmount > 0.0) {
-            val locale = Locale("cs", "CZ")
+            val locale = java.util.Locale.getDefault()
             Text(
                 text = String.format(locale, "%.2f", parsedAmount) + " " + currentCurrency.symbol,
                 style = MaterialTheme.typography.bodySmall,
@@ -185,5 +190,5 @@ private fun sanitizeAmountInput(input: String): String {
     if (firstDot == -1) return cleaned
     val intPart = cleaned.substring(0, firstDot)
     val fracPart = cleaned.substring(firstDot + 1).replace(".", "").take(2)
-    return "$intPart.$fracPart"
+    return if (intPart.isEmpty() && fracPart.isEmpty()) "" else "$intPart.$fracPart"
 }

@@ -304,4 +304,49 @@ Služba se automaticky prodlouží, pokud nezasáhnete.</string>
     <string name="custom_emoji">Vlastní emoji</string>
     <string name="custom_emoji_placeholder">Zadej emoji</string>
     <string name="apply_icon">Použít</string>
+    <!-- Backup & restore -->
+    <string name="backup_title">Zálohování a obnova</string>
+    <string name="backup_description">Vytvořte zálohu svých předplatných nebo obnovte předchozí zálohu.</string>
+    <string name="backup_card_title">Export</string>
+    <string name="backup_card_desc">Zálohování předplatných a nastavení</string>
+    <string name="backup_import_title">Import</string>
+    <string name="backup_export_desc">Vytvořte JSON zálohu svých předplatných, historie a nastavení.</string>
+    <string name="backup_export_button">Zálohovat</string>
+    <string name="backup_export_confirm_title">Zálohovat data?</string>
+    <string name="backup_export_confirm_message">Vaše předplatná, historie notifikací a nastavení se uloží do souboru JSON.
+
+Tento soubor obsahuje osobní údaje. Uchovávejte ho bezpečně.</string>
+    <string name="backup_export_saved">Záloha uložena: %1$d předplatných, %2$d položek historie</string>
+    <string name="backup_export_failed">Export selhal: %1$s</string>
+    <string name="backup_never_exported">Zatím nebylo exportováno</string>
+    <string name="backup_never_exported_desc">Vytvořte nyní zálohu pro bezpečné uložení svých dat.</string>
+    <string name="backup_export_last">Naposledy exportováno</string>
+    <string name="backup_last_export_prefix">Poslední export: %1$s</string>
+    <string name="backup_import_button">Obnovit</string>
+    <string name="backup_import_desc">Obnovte předplatná, historii a nastavení ze zálohového souboru.</string>
+    <string name="backup_import_preview_title">Obnovit ze zálohy?</string>
+    <string name="backup_import_replace_button">Nahradit všechna data</string>
+    <string name="backup_import_merge_button">Sloučit data</string>
+    <string name="backup_import_confirm_title">Nahradit všechna data?</string>
+    <string name="backup_import_confirm_message">Tím se trvale smažou %1$d aktuálních předplatných a %2$d položek historie. Následně dojde k importu zálohy.</string>
+    <string name="backup_import_delete_warning">Odstranit a obnovit</string>
+    <string name="backup_import_success">Obnoveno: %1$d předplatných, %2$d položek historie</string>
+    <string name="backup_import_error_title">Obnova selhala</string>
+    <string name="backup_import_error_desc">Import selhal. Lokální data mohou být nezměněná nebo částečně obnovená — podívejte se na varování níže.</string>
+    <string name="backup_merge_confirm_title">Sloučit data?</string>
+    <string name="backup_merge_confirm_message">Záloha bude importována a sloučena s vašimi aktuálními daty. Záznamy se shodujícími se id budou přeskočeny.</string>
+    <string name="backup_cannot_read">Nepodařilo se přečíst vybraný soubor.</string>
+    <string name="backup_invalid_message">Neplatná záloha</string>
+    <string name="backup_info_title">O zálohách</string>
+    <string name="backup_info_1">Záloha obsahuje předplatná, historii notifikací a nastavení (motiv, jazyk, měna, řazení).</string>
+    <string name="backup_info_2">Zálohovaný soubor se ukládá lokálně — tato aplikace jej neposílá nikam.</string>
+    <string name="backup_info_3">Uchovávejte zálohu bezpečně: obsahuje osobní údaje.</string>
+    <string name="backup_counts_line">Předplatná: %1$d · Historie: %2$d</string>
+    <string name="backup_app_version_line">Verze aplikace: %1$s</string>
+    <string name="backup_created_at_line">Vytvořeno: %1$s</string>
+    <string name="backup_prefs_line">Motiv: %1$s · Jazyk: %2$s · Měna: %3$s · Řazení: %4$s</string>
+    <string name="backup_ok">OK</string>
+    <string name="backup_loading">Načítání…</string>
+    <string name="backup_import_warnings_summary">%1$d upozornění — některé položky byly přeskočeny</string>
+    <string name="backup_import_skipped_summary">Přeskočeno položek: %1$d</string>
 </resources>
