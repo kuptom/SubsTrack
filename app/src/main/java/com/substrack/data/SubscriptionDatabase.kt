@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import java.io.File
 
 /**
  * Room database for subscriptions.
@@ -197,53 +198,89 @@ abstract class SubscriptionDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATIONS = arrayOf(
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+            MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
+            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            MIGRATION_13_14, MIGRATION_14_15
+        )
+
         fun getDatabase(context: Context): SubscriptionDatabase {
             return INSTANCE ?: synchronized(this) {
-                val instance = try {
-                    Room.databaseBuilder(
-                        context.applicationContext,
-                        SubscriptionDatabase::class.java,
-                        "subscription_database"
-                    )
-                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
-                        .fallbackToDestructiveMigration()
-                        .addCallback(object : RoomDatabase.Callback() {
-                            override fun onDestructiveMigration(db: SupportSQLiteDatabase) {
-                                backupSubscriptions(context)
-                            }
-                        })
-                        .build()
+                INSTANCE ?: buildWithRecovery(context).also { INSTANCE = it }
+            }
+        }
 
-                } catch (e: Exception) {
-                    android.util.Log.e("SubscriptionDatabase", "Failed to create database, attempting destructive rebuild", e)
-                    try {
-                        context.deleteDatabase("subscription_database")
-                        Room.databaseBuilder(
-                            context.applicationContext,
-                            SubscriptionDatabase::class.java,
-                            "subscription_database"
-                        )
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
-                            .fallbackToDestructiveMigration()
-                            .addCallback(object : RoomDatabase.Callback() {
-                                override fun onDestructiveMigration(db: SupportSQLiteDatabase) {
-                                    backupSubscriptions(context)
-                                }
-                            })
-                            .build()
-                    } catch (e2: Exception) {
-                        android.util.Log.e("SubscriptionDatabase", "Destructive rebuild also failed", e2)
-                        throw e2
-                    }
+        /**
+         * Build the database and force-open it so that Room's schema validation
+         * (identity hash check, migration validation) runs inside the try/catch here.
+         * Note: build() alone is lazy and never throws, so the old try/catch around
+         * build() was dead code. On identity-hash mismatch, Room throws regardless of
+         * fallbackToDestructiveMigration(), so recovery is: best-effort file backup,
+         * deleteDatabase, rebuild.
+         */
+        private fun buildWithRecovery(context: Context): SubscriptionDatabase {
+            return try {
+                createAndOpen(context)
+            } catch (e: Exception) {
+                android.util.Log.e("SubscriptionDatabase", "First attempt failed, attempting destructive rebuild", e)
+                backupDatabaseFile(context)
+                val deleted = context.deleteDatabase("subscription_database")
+                android.util.Log.w("SubscriptionDatabase", "deleteDatabase after failed open returned: $deleted")
+                try {
+                    createAndOpen(context)
+                } catch (e2: Exception) {
+                    android.util.Log.e("SubscriptionDatabase", "Database unrecoverable", e2)
+                    val fatal = IllegalStateException("SubsTrack database is corrupted and could not be rebuilt", e2)
+                    fatal.addSuppressed(e)
+                    throw fatal
                 }
+            }
+        }
 
-                INSTANCE = instance
-                instance
+        private fun createAndOpen(context: Context): SubscriptionDatabase {
+            val db = Room.databaseBuilder(
+                context.applicationContext,
+                SubscriptionDatabase::class.java,
+                "subscription_database"
+            )
+                .addMigrations(*MIGRATIONS)
+                .fallbackToDestructiveMigration()
+                .build()
+            // Force the DB open so schema validation happens before we return. If the
+            // force-open throws (e.g. identity-hash mismatch), close the instance we already
+            // built so we don't leak a half-opened handle, then rethrow for buildWithRecovery.
+            try {
+                db.openHelper.writableDatabase
+            } catch (openError: Exception) {
+                runCatching { db.close() }
+                throw openError
+            }
+            return db
+        }
+
+        /**
+         * Best-effort copy of the raw database file before a destructive rebuild.
+         *
+         * NOTE: .bak is a forensics baseline only — it is NOT a restorable backup because
+         * WAL (-wal/-shm) files are not copied; restoring it would be inconsistent.
+         */
+        private fun backupDatabaseFile(context: Context) {
+            runCatching {
+                val dbFile = context.getDatabasePath("subscription_database")
+                val backupFile = File(dbFile.parentFile, dbFile.name + ".bak")
+                dbFile.copyTo(backupFile, overwrite = true)
+            }.onFailure {
+                android.util.Log.w("SubscriptionDatabase", "Best-effort file backup before rebuild failed", it)
             }
         }
 
         /**
          * Export current subscriptions to a backup table before destructive migration.
+         *
+         * NOTE: currently unused — the onDestructiveMigration callback that called it was
+         * removed because at that point the tables are already dropped (backup would be
+         * empty) and opening a DB inside the callback is risky. Kept for potential future use.
          */
         fun backupSubscriptions(context: Context) {
             try {

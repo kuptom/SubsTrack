@@ -86,6 +86,14 @@ android {
         baseline = file("lint-baseline.xml")
     }
 
+    testOptions {
+        unitTests {
+            // Let unmocked android.jar methods (e.g. final Context.getString) return
+            // default values (null/0) instead of throwing "not mocked" in JVM unit tests.
+            isReturnDefaultValues = true
+        }
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -141,4 +149,9 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     testImplementation("app.cash.turbine:turbine:1.1.0")
     testImplementation("androidx.test:core:1.6.1")
+}
+
+// Export Room schemas to app/schemas for migration validation
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }

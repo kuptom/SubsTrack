@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,9 +30,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
@@ -43,10 +46,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Subscriptions
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -79,34 +81,39 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import com.substrack.data.ThemePreference
 import com.substrack.data.ThemeSetting
 import com.substrack.data.SortDirection
 import com.substrack.data.SortKey
 import com.substrack.data.SortOption
 import com.substrack.data.sortSubscriptions
+import com.substrack.viewmodel.DashboardAggregates
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import com.substrack.scheduler.ReminderScheduler
 
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
@@ -168,7 +175,7 @@ object SubsTrackTheme {
         surface = Color(0xFF1E1E1E),
         onPrimary = Color.White,
         onSecondary = Color.White,
-        onError = Color(0xFFCF667A),
+        onError = Color(0xFF690005),
         error = Color(0xFFCF667A),
     )
 
@@ -179,7 +186,7 @@ object SubsTrackTheme {
         surface = Color(0xFFFFFBFE),
         onPrimary = Color.White,
         onSecondary = Color.White,
-        onError = Color(0xFFAB4543),
+        onError = Color.White,
         error = Color(0xFFAB4543),
         surfaceVariant = Color(0xFFE7E0EC),
     )
@@ -199,6 +206,18 @@ fun SubsTrackTheme(
         ThemeSetting.LIGHT -> false
         ThemeSetting.SYSTEM -> isSystemInDarkTheme()
     }
+
+    // Keep the status bar icon appearance in sync with the app's theme setting
+    // (enableEdgeToEdge() follows the system dark mode, not our own preference).
+    val view = LocalView.current
+    DisposableEffect(isDark) {
+        val window = (view.context as? ComponentActivity)?.window
+        if (window != null) {
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !isDark
+        }
+        onDispose { }
+    }
+
     MaterialTheme(
         colorScheme = if (isDark) SubsTrackTheme.DarkColorScheme else SubsTrackTheme.LightColorScheme,
         content = content
@@ -252,6 +271,9 @@ class MainActivity : AppCompatActivity() {
         // Initialize database directly in Activity for Waydroid compatibility
         database = SubscriptionDatabase.getDatabase(this)
 
+        // Read the pending subscription id passed via notification intent (if any)
+        val openSubscriptionId = intent.getLongExtra("OPEN_SUBSCRIPTION_ID", -1L)
+
         // Use singleton ViewModel from SubsTrackApp to ensure proper Flow observation and UI updates
         val viewModel = SubsTrackApp.getApp(this).viewModel
 
@@ -269,7 +291,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContent {
             SubsTrackTheme {
-                SubsTrackApp(viewModel = viewModel)
+                SubsTrackApp(viewModel = viewModel, initialOpenSubscriptionId = openSubscriptionId)
             }
         }
     }
@@ -303,19 +325,66 @@ class MainActivity : AppCompatActivity() {
 @Composable
 fun SubsTrackApp(
     viewModel: SubscriptionViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialOpenSubscriptionId: Long = -1L
 ) {
     val scope = rememberCoroutineScope()
     val subscriptions by viewModel.subscriptions.collectAsState(initial = emptyList())
     val totalsByCurrency by viewModel.currencyGroupedTotals.collectAsState(initial = emptyMap())
+    val dashboardAggregates by viewModel.dashboardAggregates.collectAsState()
     val sortOption by viewModel.sortOption.collectAsState()
 
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf<Subscription?>(null) }
-    var showEditDialog by remember { mutableStateOf<Subscription?>(null) }
+    // Saveable identity (not the entity) so the edit dialog survives process death
+    var editingSubscriptionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showReminderSettings by remember { mutableStateOf<Subscription?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showBackupScreen by remember { mutableStateOf(false) }
+
+    var pendingOpenSubscriptionId by remember { mutableStateOf(initialOpenSubscriptionId) }
+
+    // Inline card actions: snooze until tomorrow noon / prolong by one period, with Snackbar feedback
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val onSnoozeClick: (Subscription) -> Unit = { subscription ->
+        scope.launch {
+            viewModel.snoozeUntilTomorrowNoon(subscription.id)
+            ReminderScheduler.cancelReminder(context, subscription.id)
+            NotificationHelper.cancelReminderNotification(context, subscription.id)
+            snackbarHostState.showSnackbar(context.getString(R.string.snackbar_snoozed_tomorrow))
+        }
+    }
+    val onProlongClick: (Subscription) -> Unit = { subscription ->
+        scope.launch {
+            val prolonged = viewModel.prolongateSubscription(subscription.id, 1)
+            if (prolonged) {
+                ReminderScheduler.cancelReminder(context, subscription.id)
+                ReminderScheduler.scheduleAllReminders(context, viewModel)
+                snackbarHostState.showSnackbar(context.getString(R.string.snackbar_prolonged))
+            }
+            // INDEFINITE contracts: prolong is a no-op — show no snackbar
+        }
+    }
+
+    LaunchedEffect(subscriptions, pendingOpenSubscriptionId) {
+        if (pendingOpenSubscriptionId == -1L) return@LaunchedEffect
+        val match = subscriptions.firstOrNull { it.id == pendingOpenSubscriptionId }
+        if (match != null) {
+            editingSubscriptionId = match.id
+            pendingOpenSubscriptionId = -1L
+        }
+    }
+
+    // Clear a stale editingSubscriptionId once the list is loaded (non-empty) if
+    // the referenced subscription no longer exists (deleted, or DB replaced/reset
+    // during process death) — otherwise the id would linger non-null forever.
+    LaunchedEffect(subscriptions, editingSubscriptionId) {
+        val id = editingSubscriptionId ?: return@LaunchedEffect
+        if (subscriptions.isNotEmpty() && subscriptions.none { it.id == id }) {
+            editingSubscriptionId = null
+        }
+    }
 
     if (showAddDialog) {
         AddSubscriptionDialog(
@@ -355,10 +424,10 @@ fun SubsTrackApp(
         )
     }
 
-    showEditDialog?.let { sub ->
+    subscriptions.firstOrNull { it.id == editingSubscriptionId }?.let { sub ->
         EditSubscriptionDialog(
             subscription = sub,
-            onDismiss = { showEditDialog = null },
+            onDismiss = { editingSubscriptionId = null },
             onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, icon, currency ->
                 scope.launch {
                     viewModel.update(
@@ -379,7 +448,7 @@ fun SubsTrackApp(
                         )
                     )
                 }
-                showEditDialog = null
+                editingSubscriptionId = null
             }
         )
     }
@@ -414,14 +483,18 @@ fun SubsTrackApp(
         SubsTrackScreen(
             subscriptions = subscriptions,
             totalsByCurrency = totalsByCurrency,
+            dashboardAggregates = dashboardAggregates,
             sortOption = sortOption,
             onSortKeyClick = { viewModel.setSortKey(it) },
             onSortDirectionChange = { viewModel.setSortDirection(it) },
             onAddClick = { showAddDialog = true },
-            onEditClick = { showEditDialog = it },
+            onEditClick = { editingSubscriptionId = it.id },
             onDeleteClick = { showDeleteDialog = it },
             onReminderClick = { showReminderSettings = it },
+            onSnoozeClick = onSnoozeClick,
+            onProlongClick = onProlongClick,
             onSettingsClick = { showSettings = true },
+            snackbarHostState = snackbarHostState,
             modifier = modifier.fillMaxSize()
         )
     }
@@ -434,6 +507,7 @@ fun SubsTrackApp(
 fun SubsTrackScreen(
     subscriptions: List<Subscription>,
     totalsByCurrency: Map<String, Double>,
+    dashboardAggregates: DashboardAggregates,
     sortOption: SortOption,
     onSortKeyClick: (SortKey) -> Unit,
     onSortDirectionChange: (SortDirection) -> Unit,
@@ -441,13 +515,17 @@ fun SubsTrackScreen(
     onEditClick: (Subscription) -> Unit,
     onDeleteClick: (Subscription) -> Unit,
     onReminderClick: (Subscription) -> Unit,
+    onSnoozeClick: (Subscription) -> Unit,
+    onProlongClick: (Subscription) -> Unit,
     onSettingsClick: () -> Unit,
+    snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier
 ) {
     var showSortSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -501,13 +579,15 @@ fun SubsTrackScreen(
                     .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Dashboard (year/month/week summary)
-                DashboardSection(
-                    subscriptions = subscriptions,
-                    totalsByCurrency = totalsByCurrency
-                )
+                // Dashboard (year/month/week summary) — hidden when there are no subscriptions
+                if (subscriptions.isNotEmpty()) {
+                    DashboardSection(
+                        aggregates = dashboardAggregates,
+                        totalsByCurrency = totalsByCurrency
+                    )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
 
                 // Subscription list
                 SubscriptionList(
@@ -516,7 +596,8 @@ fun SubsTrackScreen(
                     onEditClick = onEditClick,
                     onDeleteClick = onDeleteClick,
                     onReminderClick = onReminderClick,
-                    onAddClick = onAddClick
+                    onSnoozeClick = onSnoozeClick,
+                    onProlongClick = onProlongClick
                 )
             }
         }
@@ -541,10 +622,11 @@ fun SubscriptionList(
     onEditClick: (Subscription) -> Unit,
     onDeleteClick: (Subscription) -> Unit,
     onReminderClick: (Subscription) -> Unit,
-    onAddClick: () -> Unit
+    onSnoozeClick: (Subscription) -> Unit,
+    onProlongClick: (Subscription) -> Unit
 ) {
     if (subscriptions.isEmpty()) {
-        EmptyState(onAddClick = onAddClick)
+        EmptyState()
     } else {
         val sortedSubscriptions = sortSubscriptions(subscriptions, sortOption)
         LazyColumn(
@@ -558,6 +640,8 @@ fun SubscriptionList(
                     onEditClick = { onEditClick(subscription) },
                     onDeleteClick = { onDeleteClick(subscription) },
                     onReminderClick = { onReminderClick(subscription) },
+                    onSnoozeClick = { onSnoozeClick(subscription) },
+                    onProlongClick = { onProlongClick(subscription) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -566,7 +650,7 @@ fun SubscriptionList(
 }
 
 @Composable
-fun EmptyState(onAddClick: () -> Unit) {
+fun EmptyState() {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -575,7 +659,7 @@ fun EmptyState(onAddClick: () -> Unit) {
             .padding(32.dp)
     ) {
         Icon(
-            imageVector = Icons.Default.Subscriptions,
+            imageVector = Icons.Default.CalendarMonth,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
@@ -587,16 +671,6 @@ fun EmptyState(onAddClick: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
             style = MaterialTheme.typography.bodyLarge
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = onAddClick) {
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(stringResource(R.string.add_first_subscription))
-        }
     }
 }
 
@@ -608,6 +682,8 @@ fun SubscriptionItem(
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onReminderClick: () -> Unit,
+    onSnoozeClick: () -> Unit,
+    onProlongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val daysLeft = subscription.daysUntilContractExpiry()
@@ -676,7 +752,7 @@ fun SubscriptionItem(
                                 PaymentFrequency.MONTHLY -> stringResource(R.string.payment_frequency_monthly)
                                 PaymentFrequency.YEARLY -> stringResource(R.string.payment_frequency_yearly)
                             }
-                        } · ${curr.format(subscription.getAnnualizedCost())}/rok",
+                        } · ${curr.format(subscription.getAnnualizedCost())}${stringResource(R.string.per_year_suffix)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -686,6 +762,28 @@ fun SubscriptionItem(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(
+                        onClick = onSnoozeClick,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = stringResource(R.string.action_snooze_tomorrow),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onProlongClick,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.EventAvailable,
+                            contentDescription = stringResource(R.string.action_prolong_period),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     IconButton(
                         onClick = onEditClick,
                         modifier = Modifier.size(44.dp)
@@ -1370,19 +1468,21 @@ private fun SubscriptionFormModal(
     onDismiss: () -> Unit,
     onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderType: ReminderType, customReminderDays: Int?, icon: String, currency: String) -> Unit
 ) {
-    var step by remember { mutableStateOf(1) }
-    var name by remember { mutableStateOf(startName) }
-    var paymentAmount by remember { mutableStateOf(startAmount) }
-    var paymentFrequency by remember { mutableStateOf(startFrequency) }
-    var startDateValue by remember { mutableStateOf(startDate) }
-    var endDate by remember { mutableStateOf(startEndDate) }
-    var reminderType by remember { mutableStateOf(startReminderType) }
-    var customReminderDays by remember { mutableStateOf(startCustomReminderDays) }
-    var nameError by remember { mutableStateOf(false) }
-    var costError by remember { mutableStateOf(false) }
-    var selectedServiceIcon by remember { mutableStateOf(startSelectedServiceIcon) }
+    // rememberSaveable keeps the whole draft across configuration changes and
+    // process death (all value types below are auto-savable, enums included).
+    var step by rememberSaveable { mutableStateOf(1) }
+    var name by rememberSaveable { mutableStateOf(startName) }
+    var paymentAmount by rememberSaveable { mutableStateOf(startAmount) }
+    var paymentFrequency by rememberSaveable { mutableStateOf(startFrequency) }
+    var startDateValue by rememberSaveable { mutableStateOf(startDate) }
+    var endDate by rememberSaveable { mutableStateOf(startEndDate) }
+    var reminderType by rememberSaveable { mutableStateOf(startReminderType) }
+    var customReminderDays by rememberSaveable { mutableStateOf(startCustomReminderDays) }
+    var nameError by rememberSaveable { mutableStateOf(false) }
+    var costError by rememberSaveable { mutableStateOf(false) }
+    var selectedServiceIcon by rememberSaveable { mutableStateOf(startSelectedServiceIcon) }
     val currentContext = LocalContext.current
-    var selectedCurrency by remember { mutableStateOf(startSelectedCurrency) }
+    var selectedCurrency by rememberSaveable { mutableStateOf(startSelectedCurrency) }
 
     val priceValid = paymentAmount.isNotEmpty() && paymentAmount.toDoubleOrNull()?.let { it > 0.0 } == true
     val isValid = name.isNotBlank() && priceValid
@@ -1431,6 +1531,7 @@ private fun SubscriptionFormModal(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
+                        .imePadding()
                         .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                 ) {
                     if (step == 1) {
@@ -1439,7 +1540,7 @@ private fun SubscriptionFormModal(
                             text = stringResource(R.string.service_tab),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                         )
                         EnhancedServiceSelector(
                             initialIcon = selectedServiceIcon,
@@ -1464,13 +1565,13 @@ private fun SubscriptionFormModal(
                             text = stringResource(R.string.payment_frequency),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+                            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            PaymentFrequency.values().forEach { freq ->
+                            PaymentFrequency.entries.forEach { freq ->
                                 OutlinedButton(
                                     onClick = { paymentFrequency = freq },
                                     modifier = Modifier.weight(1f).height(36.dp),
@@ -1497,18 +1598,13 @@ private fun SubscriptionFormModal(
                         }
 
                         // ── Price ─────────────────────────────────────────
-                        Text(
-                            text = stringResource(R.string.subscription_cost),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
-                        )
                         com.substrack.ui.MoneyInput(
                             value = paymentAmount,
                             onValueChange = {
                                 paymentAmount = it
                                 costError = it.isNotEmpty() && it.toDoubleOrNull()?.let { v -> v > 0.0 } != true
                             },
+                            label = stringResource(R.string.subscription_cost),
                             currency = selectedCurrency,
                             onCurrencyChange = { newCode ->
                                 selectedCurrency = newCode
@@ -1557,7 +1653,7 @@ private fun SubscriptionFormModal(
                                     step = 2
                                 } else {
                                     nameError = name.isBlank()
-                                    costError = !priceValid && paymentAmount.isNotEmpty()
+                                    costError = !priceValid
                                 }
                             },
                             modifier = Modifier.weight(2f)
@@ -1591,7 +1687,7 @@ private fun SubscriptionFormModal(
                                 } else {
                                     // Jump back to the step where the error lives
                                     nameError = name.isBlank()
-                                    costError = !priceValid && paymentAmount.isNotEmpty()
+                                    costError = !priceValid
                                     step = 1
                                 }
                             },
@@ -1716,7 +1812,7 @@ fun SimpleDatePickerDialog(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("OK")
+                        Text(stringResource(R.string.ok))
                     }
                 }
             }
@@ -1738,9 +1834,9 @@ fun EnhancedServiceSelector(
     initialName: String = "",
     onSelectionChanged: (icon: String, name: String) -> Unit
 ) {
-    var showPicker by remember { mutableStateOf(false) }
-    var currentIcon by remember { mutableStateOf(initialIcon) }
-    var currentName by remember { mutableStateOf(initialName) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    var currentIcon by rememberSaveable { mutableStateOf(initialIcon) }
+    var currentName by rememberSaveable { mutableStateOf(initialName) }
 
     // Sync with parent when initial values change
     LaunchedEffect(initialIcon, initialName) {
@@ -1836,15 +1932,22 @@ fun UnifiedServiceIconPicker(
     onDismiss: () -> Unit,
     onApply: (icon: String, name: String) -> Unit
 ) {
-    var selectedTab by remember { mutableStateOf(0) }
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedServiceIndex by remember { mutableStateOf<Int?>(null) }
-    var customIcon by remember { mutableStateOf(initialIcon) }
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    // Selection is stored by service identity (name), never by index into the
+    // filtered list — the index would point at a different service after a search change.
+    var selectedServiceName by rememberSaveable { mutableStateOf<String?>(null) }
+    var customIcon by rememberSaveable { mutableStateOf(initialIcon) }
 
     // Custom service state
-    var currentServiceName by remember { mutableStateOf(initialName) }
-    var currentServiceIcon by remember { mutableStateOf(initialIcon) }
-    var showCustomInput by remember { mutableStateOf(false) }
+    var currentServiceName by rememberSaveable { mutableStateOf(initialName) }
+    var currentServiceIcon by rememberSaveable { mutableStateOf(initialIcon) }
+    var showCustomInput by rememberSaveable { mutableStateOf(false) }
+
+    // Resolve the selected service from the full (unfiltered) list by identity
+    val selectedService = remember(selectedServiceName) {
+        selectedServiceName?.let { sel -> PredefinedService.all.firstOrNull { it.name == sel } }
+    }
 
     val filteredServices = remember(searchQuery) {
         val query = searchQuery.lowercase()
@@ -1859,7 +1962,9 @@ fun UnifiedServiceIconPicker(
         title = { Text(stringResource(R.string.service_and_icon)) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // TabRow
@@ -1913,13 +2018,13 @@ fun UnifiedServiceIconPicker(
                             ) {
                                 items(filteredServices.size, { i -> filteredServices[i].name }) { index ->
                                     val service = filteredServices[index]
-                                    val isSelected = selectedServiceIndex == index
+                                    val isSelected = selectedServiceName == service.name
 
                                     Card(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable {
-                                                selectedServiceIndex = index
+                                                selectedServiceName = service.name
                                                 currentServiceName = service.name
                                                 currentServiceIcon = service.iconResourceName
                                                 showCustomInput = false
@@ -1935,9 +2040,11 @@ fun UnifiedServiceIconPicker(
                                         )
                                     ) {
                                         Row(
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(16.dp)
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(12.dp)
                                         ) {
                                             val context = LocalContext.current
                                             val iconResId = context.resolveIconResId(service.iconResourceName)
@@ -1955,13 +2062,14 @@ fun UnifiedServiceIconPicker(
                                             }
                                             Text(
                                                 text = if (service === PredefinedService.Other) stringResource(R.string.service_other) else service.name,
-                                                style = MaterialTheme.typography.bodyLarge,
+                                                style = MaterialTheme.typography.bodyMedium,
                                                 color = if (isSelected)
                                                     MaterialTheme.colorScheme.primary
                                                 else
                                                     MaterialTheme.colorScheme.onSurface,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                                maxLines = 2
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -2091,7 +2199,7 @@ fun UnifiedServiceIconPicker(
                             }
 
                             // Unified preview row (predefined or custom)
-                            val hasPredefinedSelection = selectedServiceIndex != null && filteredServices.isNotEmpty()
+                            val hasPredefinedSelection = selectedService != null
                             val hasCustomSelection = showCustomInput && currentServiceName.isNotBlank()
                             if (hasPredefinedSelection || hasCustomSelection) {
                                 Row(
@@ -2117,8 +2225,8 @@ fun UnifiedServiceIconPicker(
                                                 fontSize = 24.sp
                                             )
                                         }
-                                    } else if (selectedServiceIndex != null) {
-                                        val iconResId = context.resolveIconResId(filteredServices[selectedServiceIndex!!].iconResourceName)
+                                    } else if (selectedService != null) {
+                                        val iconResId = context.resolveIconResId(selectedService.iconResourceName)
                                         if (iconResId != 0) {
                                             Image(
                                                 painter = painterResource(iconResId),
@@ -2128,13 +2236,13 @@ fun UnifiedServiceIconPicker(
                                             )
                                         } else {
                                             Text(
-                                                text = filteredServices[selectedServiceIndex!!].iconResourceName,
+                                                text = selectedService.iconResourceName,
                                                 fontSize = 24.sp
                                             )
                                         }
                                     }
                                     Text(
-                                        text = "→ ${if (hasCustomSelection) currentServiceName else filteredServices[selectedServiceIndex!!].let { if (it === PredefinedService.Other) stringResource(R.string.service_other) else it.name } }",
+                                        text = "→ ${if (hasCustomSelection) currentServiceName else selectedService?.let { if (it === PredefinedService.Other) stringResource(R.string.service_other) else it.name } }",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Medium
@@ -2213,11 +2321,11 @@ fun UnifiedServiceIconPicker(
             }
         },
         confirmButton = {
-            val hasPredefinedSelection = selectedTab == 0 && selectedServiceIndex != null
+            val hasPredefinedSelection = selectedTab == 0 && selectedService != null
             val hasCustomSelection = showCustomInput && currentServiceName.isNotBlank()
 
             if (hasPredefinedSelection) {
-                val service = filteredServices[selectedServiceIndex!!]
+                val service = selectedService
                 TextButton(
                     onClick = {
                         onApply(service.iconResourceName, service.name)
@@ -2242,7 +2350,7 @@ fun UnifiedServiceIconPicker(
             }
         },
         dismissButton = {
-            val dismissAllowed = (selectedTab == 0 && selectedServiceIndex != null) || (showCustomInput && currentServiceName.isNotBlank())
+            val dismissAllowed = (selectedTab == 0 && selectedService != null) || (showCustomInput && currentServiceName.isNotBlank())
             if (dismissAllowed) {
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.cancel))
@@ -2319,7 +2427,14 @@ private fun SortBottomSheet(
     onSortDirectionChange: (SortDirection) -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        // skipPartiallyExpanded: without this the sheet rests at the PartiallyExpanded anchor
+        // (fullHeight / 2) instead of sizing to its content, which pushed the direction buttons
+        // under the system navigation bar. With it, the sheet expands to wrap its content and
+        // Material3's default bottom safe-area inset (safeDrawing, Bottom) keeps it above the navbar.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
         Text(
             text = stringResource(R.string.sort_title),
             style = MaterialTheme.typography.titleMedium,
@@ -2327,7 +2442,7 @@ private fun SortBottomSheet(
             modifier = Modifier.padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 8.dp)
         )
 
-        SortKey.values().forEach { key ->
+        SortKey.entries.forEach { key ->
             SortKeyRow(
                 label = stringResource(sortKeyLabelRes(key)),
                 selected = sortOption.key == key,
@@ -2338,10 +2453,13 @@ private fun SortBottomSheet(
         HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            // Explicit navigation-bar inset so the direction buttons stay above the system
+            // navbar regardless of ModalBottomSheet's default contentWindowInsets behavior.
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+                .navigationBarsPadding(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SortDirection.values().forEach { direction ->
+            SortDirection.entries.forEach { direction ->
                 val selected = sortOption.direction == direction
                 OutlinedButton(
                     onClick = { onSortDirectionChange(direction) },

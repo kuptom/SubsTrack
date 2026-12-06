@@ -11,7 +11,7 @@ import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionDao
 import com.substrack.data.clearDismissal
 import com.substrack.data.daysUntilContractExpiry
-import com.substrack.data.dismissForDays
+
 import com.substrack.data.dismissUntilTomorrowNoon
 import com.substrack.data.getAnnualizedCost
 import com.substrack.data.getContractExpirationDate
@@ -25,6 +25,7 @@ import com.substrack.data.SortOption
 import com.substrack.data.SortDirection
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -94,6 +95,19 @@ class SubscriptionViewModel(
 
     /** Number of distinct currencies with active subscriptions. */
     val activeCurrencyCount: Flow<Int> = currencyGroupedTotals.map { it.size }
+
+    /**
+     * Pre-computed dashboard aggregates (year/month/week summaries).
+     * Derived from [subscriptions]; all filtering/sorting/summing happens here,
+     * so the dashboard composables only render.
+     */
+    val dashboardAggregates: StateFlow<DashboardAggregates> = _subscriptions
+        .map { DashboardAggregation.compute(it) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = DashboardAggregates()
+        )
 
     /**
      * Get subscriptions approaching prolongation (within cancellation window).
@@ -191,21 +205,20 @@ class SubscriptionViewModel(
     // ==================== Snooze ====================
 
     /**
-     * Snooze notifications for a subscription.
+     * Snooze notifications for a subscription until tomorrow 12:00 local time.
+     * Uses [dismissUntilTomorrowNoon] so dismissedUntil is set to the next noon boundary.
      * @param subscriptionId ID of the subscription to snooze
-     * @param durationMs Duration in milliseconds to snooze (e.g., 24h = 86400000)
      */
-    suspend fun snoozeSubscription(subscriptionId: Long, durationMs: Long) {
+    suspend fun snoozeUntilTomorrowNoon(subscriptionId: Long) {
         withContext(Dispatchers.IO) {
             val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
             val updated = sub.dismissUntilTomorrowNoon()
-                .copy(dismissedUntil = System.currentTimeMillis() + durationMs)
             dao.update(updated)
             recordNotificationHistory(
                 subscriptionId = subscriptionId,
-                phase = ReminderPhase.WARN_14,
+                phase = ReminderPhase.fromDaysLeft(sub.daysUntilContractExpiry()) ?: ReminderPhase.WARN_14,
                 action = NotificationAction.SNOOZE,
-                actionDetails = context.getString(com.substrack.R.string.action_details_snoozed_hours, (durationMs / 3600000))
+                actionDetails = context.getString(com.substrack.R.string.action_details_snooze_tomorrow)
             )
         }
     }
@@ -226,11 +239,13 @@ class SubscriptionViewModel(
      * Prolong (extend) a subscription by specified months.
      * @param subscriptionId ID of the subscription to prolongate
      * @param extraMonths Number of months to add
+     * @return true if the subscription was updated; false for a missing id or
+     *         INDEFINITE contract type (no-op).
      */
-    suspend fun prolongateSubscription(subscriptionId: Long, extraMonths: Int = 1) {
+    suspend fun prolongateSubscription(subscriptionId: Long, extraMonths: Int = 1): Boolean =
         withContext(Dispatchers.IO) {
-            val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
-            if (sub.contractDurationType == com.substrack.data.ContractDurationType.INDEFINITE) return@withContext
+            val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext false
+            if (sub.contractDurationType == com.substrack.data.ContractDurationType.INDEFINITE) return@withContext false
             val currentPhase = ReminderPhase.fromDaysLeft(sub.daysUntilContractExpiry()) ?: ReminderPhase.WARN_14
             val updated = sub.prolongedContract(extraMonths)
             dao.update(updated)
@@ -240,8 +255,8 @@ class SubscriptionViewModel(
                 action = NotificationAction.PROLONGATE,
                 actionDetails = context.getString(com.substrack.R.string.action_details_prolongated, context.resources.getQuantityString(com.substrack.R.plurals.duration_months, extraMonths, extraMonths))
             )
+            true
         }
-    }
 
     // ==================== Terminate ====================
 

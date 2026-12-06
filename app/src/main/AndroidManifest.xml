@@ -33,6 +33,7 @@
                 <action android:name="ACTION_DISMISS_7D" />
                 <action android:name="ACTION_DISMISS_30D" />
                 <action android:name="ACTION_TERMINATE" />
+                <action android:name="ACTION_RESTORE" />
             </intent-filter>
         </receiver>
 

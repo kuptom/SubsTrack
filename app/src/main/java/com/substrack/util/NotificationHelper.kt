@@ -11,11 +11,13 @@ import androidx.core.app.NotificationCompat
 import com.substrack.MainActivity
 import com.substrack.R
 import com.substrack.data.ReminderNotificationChannels
+import com.substrack.data.PredefinedService
 import com.substrack.data.ReminderPhaseDef
 import com.substrack.data.Subscription
 import com.substrack.data.daysUntilContractExpiry
 import com.substrack.data.formatContractExpiryDate
 import java.util.Calendar
+import java.util.concurrent.TimeUnit
 
 /** PendingIntent flags compatible with API 21+ (FLAG_IMMUTABLE available since API 23). */
 private fun pendingIntentFlags(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -35,18 +37,57 @@ object NotificationHelper {
     const val ACTION_TERMINATE = "ACTION_TERMINATE"
     const val ACTION_RESTORE = "ACTION_RESTORE"
 
-    private const val OPEN_REQUEST_CODE = 0
-    private const val SNOOZE_REQUEST_CODE = 1
-    private const val DISMISS_7D_REQUEST_CODE = 2
-    private const val DISMISS_30D_REQUEST_CODE = 3
-    private const val PROLONGATE_REQUEST_CODE = 4
-    private const val TERMINATE_REQUEST_CODE = 5
-    private const val RESTORE_REQUEST_CODE = 6
-    private const val SUMMARY_NOTIFICATION_ID = 9999
-    private const val UNDO_TERMINATION_REQUEST_BASE = 2000
+    // Per-(subscription, action) PendingIntent request-code bases. request code =
+    // base + subscriptionId.toInt() * 16 + actionIndex for broadcast actions,
+    // base + subscriptionId.toInt() for single-intent cases.
+    private const val BROADCAST_REQUEST_CODE_BASE = 10_000_000
+    private const val OPEN_REQUEST_CODE_BASE = 20_000_000
+    private const val RESTORE_REQUEST_CODE_BASE = 30_000_000
+
+    /** Stable action index per action constant (must stay < 16). */
+    private fun actionIndex(action: String): Int = when (action) {
+        ACTION_OPEN -> 0
+        ACTION_SNOOZE -> 1
+        ACTION_DISMISS_7D -> 2
+        ACTION_DISMISS_30D -> 3
+        ACTION_PROLONGATE -> 4
+        ACTION_TERMINATE -> 5
+        ACTION_RESTORE -> 6
+        else -> 15
+    }
+
+    // Group key for all reminder notifications (and their summary).
+    private const val REMINDER_GROUP_KEY = "subscription_reminders"
+
+    // Summary notification id: no subscription id (as reminder id) can collide with it.
+    private const val SUMMARY_NOTIFICATION_ID = 100_000_000
+
+    // Undo notification id base: never equals a reminder id (< 100_000_000), the
+    // summary id (100_000_000), or any open pending-intent request-code range.
+    private const val UNDO_NOTIFICATION_ID_BASE = 200_000_000
 
     /** Stable notification id for the termination undo notification. */
-    fun undoNotificationId(subscriptionId: Long): Int = UNDO_TERMINATION_REQUEST_BASE + (subscriptionId % 1000).toInt()
+    fun undoNotificationId(subscriptionId: Long): Int = UNDO_NOTIFICATION_ID_BASE + subscriptionId.toInt()
+
+    /**
+     * Cancel the reminder notification for a subscription.
+     * Also cancels the group summary if no other reminders remain in the group.
+     * The termination undo notification is NOT part of the group and is not affected.
+     */
+    fun cancelReminderNotification(context: Context, subscriptionId: Long) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        manager.cancel(subscriptionId.toInt())
+
+        val reminderId = subscriptionId.toInt()
+        val groupSummaryStillNeeded = manager.activeNotifications.any {
+            it.notification?.group == REMINDER_GROUP_KEY &&
+                it.id != SUMMARY_NOTIFICATION_ID &&
+                it.id != reminderId
+        }
+        if (!groupSummaryStillNeeded) {
+            manager.cancel(SUMMARY_NOTIFICATION_ID)
+        }
+    }
 
     // ==================== Channel Management ====================
 
@@ -107,14 +148,10 @@ object NotificationHelper {
         createAllNotificationChannels(context)
 
         val daysLeft = subscription.daysUntilContractExpiry()
-        val nextDate = subscription.formatContractExpiryDate()
-        val icon = if (subscription.icon.isNotBlank()) "${subscription.icon} " else ""
-        val name = subscription.name
 
         // Build title and content based on phase
         val (title, contentText) = buildPhaseMessage(context, subscription, phase, daysLeft)
         val channelId = phase.channelId
-        val isFinal = daysLeft < 3
 
         // === Open action (content intent) — opens the app to the subscription ===
         val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -122,7 +159,7 @@ object NotificationHelper {
             putExtra("OPEN_SUBSCRIPTION_ID", subscription.id)
         }
         val openPendingIntent = PendingIntent.getActivity(
-            context, OPEN_REQUEST_CODE, openIntent, pendingIntentFlags()
+            context, OPEN_REQUEST_CODE_BASE + subscription.id.toInt(), openIntent, pendingIntentFlags()
         )
 
         // === Action button PendingIntents — use getBroadcast for BroadcastReceiver ===
@@ -133,7 +170,7 @@ object NotificationHelper {
             }
             return PendingIntent.getBroadcast(
                 context,
-                action.hashCode() and 0xFFFF,
+                BROADCAST_REQUEST_CODE_BASE + subscription.id.toInt() * 16 + actionIndex(action),
                 intent,
                 pendingIntentFlags()
             )
@@ -155,7 +192,7 @@ object NotificationHelper {
         // === Build the notification ===
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("$icon$title")
+            .setContentTitle(title)
             .setContentText(contentText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
             .setAutoCancel(true)
@@ -164,7 +201,7 @@ object NotificationHelper {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(true)
-            .setGroup("subscription_reminders")
+            .setGroup(REMINDER_GROUP_KEY)
             .setGroupSummary(false)
             .setWhen(System.currentTimeMillis())
 
@@ -172,17 +209,6 @@ object NotificationHelper {
         if (channelId != ReminderNotificationChannels.GENERAL) {
             builder.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
             builder.setVibrate(longArrayOf(0, 250, 100, 250))
-        }
-
-        // Full-screen intent for FINAL phase (missed call behavior)
-        if (isFinal) {
-            val fullScreenIntent = PendingIntent.getActivity(
-                context,
-                (subscription.id + 1000).toInt(),
-                openIntent,
-                pendingIntentFlags()
-            )
-            builder.setFullScreenIntent(fullScreenIntent, true)
         }
 
         // === Add actions based on urgency ===
@@ -237,11 +263,15 @@ object NotificationHelper {
 
     /** Build a group summary notification showing count of pending reminders. */
     fun sendGroupSummaryNotification(context: Context, count: Int, subs: List<Subscription>) {
+        if (count <= 1) return
         createAllNotificationChannels(context)
 
         val title = context.resources.getQuantityString(R.plurals.notification_group_title, count, count)
 
-        val summaryText = subs.take(3).joinToString("\n") { "${it.icon} ${it.name}" } +
+        val summaryText = subs.take(3).joinToString("\n") {
+            val prefix = PredefinedService.notificationIcon(it.icon)
+            if (prefix.isNotEmpty()) "$prefix ${it.name}" else it.name
+        } +
             if (subs.size > 3) "\n" + context.resources.getString(R.string.notification_more_count, subs.size - 3) else ""
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -258,7 +288,7 @@ object NotificationHelper {
             .setStyle(NotificationCompat.BigTextStyle().bigText(summaryText))
             .setAutoCancel(true)
             .setContentIntent(openPendingIntent)
-            .setGroup("subscription_reminders")
+            .setGroup(REMINDER_GROUP_KEY)
             .setGroupSummary(true)
             .setPriority(NotificationManager.IMPORTANCE_HIGH)
             .build()
@@ -273,7 +303,8 @@ object NotificationHelper {
         phase: ReminderPhaseDef,
         daysLeft: Int
     ): Pair<String, String> {
-        val icon = if (sub.icon.isNotBlank()) "${sub.icon} " else ""
+        val mapped = PredefinedService.notificationIcon(sub.icon)
+        val icon = if (mapped.isNotBlank()) "$mapped " else ""
         val name = sub.name
         val nextDate = sub.formatContractExpiryDate()
         val resources = context.resources
@@ -302,18 +333,11 @@ object NotificationHelper {
         }
     }
 
-    /** Build an intent for dismiss actions. */
-    private fun buildDismissIntent(context: Context, subscriptionId: Long, action: String): Intent {
-        return Intent(context, MainActivity::class.java).apply {
-            this.action = action
-            putExtra("SUBSCRIPTION_ID", subscriptionId)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-    }
-
     /**
-     * Send a 5-minute undo notification confirming the cancellation of a service.
-     * The user can tap "Obnovit" to reactivate the subscription.
+     * Send an undo notification confirming the cancellation of a service.
+     * The user can tap "Obnovit" to reactivate the subscription, or tap the
+     * notification body to open the app. The notification auto-dismisses
+     * after 5 minutes.
      */
     fun sendTerminationUndoNotification(context: Context, subscription: Subscription) {
         val id = undoNotificationId(subscription.id)
@@ -322,18 +346,31 @@ object NotificationHelper {
             putExtra("SUBSCRIPTION_ID", subscription.id)
         }
         val restorePendingIntent = PendingIntent.getBroadcast(
-            context, RESTORE_REQUEST_CODE, intent, pendingIntentFlags()
+            context, RESTORE_REQUEST_CODE_BASE + subscription.id.toInt(), intent, pendingIntentFlags()
+        )
+
+        // Content intent: tapping the notification body opens the app and cancels
+        // the notification (autoCancel). Request code uses OPEN_REQUEST_CODE_BASE
+        // (no collision with broadcast/restore codes or the summary's hardcoded 100).
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+        val openPendingIntent = PendingIntent.getActivity(
+            context, OPEN_REQUEST_CODE_BASE + subscription.id.toInt(), openIntent, pendingIntentFlags()
         )
 
         val name = subscription.name
-        val icon = if (subscription.icon.isNotBlank()) "${subscription.icon} " else ""
+        val mapped = PredefinedService.notificationIcon(subscription.icon)
+        val icon = if (mapped.isNotBlank()) "$mapped " else ""
 
         val notification = NotificationCompat.Builder(context, ReminderNotificationChannels.GENERAL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("$icon${context.getString(R.string.notification_undo_title)}")
             .setContentText(name)
             .setAutoCancel(true)
+            .setContentIntent(openPendingIntent)
             .setOnlyAlertOnce(true)
+            .setTimeoutAfter(TimeUnit.MINUTES.toMillis(5))
             .addAction(
                 android.R.drawable.ic_menu_recent_history,
                 context.getString(R.string.notification_action_restore),

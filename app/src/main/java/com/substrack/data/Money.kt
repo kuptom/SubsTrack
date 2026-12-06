@@ -1,6 +1,7 @@
 package com.substrack.data
 
 import androidx.room.TypeConverter
+import com.google.gson.Gson
 
 /**
  * Unified monetary value combining amount and currency.
@@ -9,10 +10,13 @@ data class Money(
     val amount: Double = 0.0,
     val currency: Currency = Currency.CZK
 ) {
-    /** Format as "1 234,56 Kč" (locale-aware number format + currency symbol). */
+    /** Format as "1 234,56 Kč" (locale-aware grouping, always 2 decimals + currency symbol). */
     fun format(): String {
-        val formattedAmount = String.format(java.util.Locale.getDefault(), "%.2f", amount)
-        return "$formattedAmount ${currency.symbol}"
+        val formatter = java.text.NumberFormat.getInstance(java.util.Locale.getDefault()).apply {
+            minimumFractionDigits = 2
+            maximumFractionDigits = 2
+        }
+        return "${formatter.format(amount)} ${currency.symbol}"
     }
 
     companion object {
@@ -24,36 +28,25 @@ data class Money(
             )
         }
 
-        private val QUOTE = "\""
+        private val GSON = Gson()
+
+        /** DTO matching the stored JSON shape: {"amount":..., "currency":"CODE"}. */
+        private data class MoneyDto(
+            val amount: Double? = null,
+            val currency: String? = null
+        )
 
         /** Create Money from JSON string stored in the database. */
         fun fromJson(json: String): Money {
             if (json.isBlank() || json == "{}") return Money()
 
-            val amountKey = QUOTE + "amount" + QUOTE
-            val amountStart = json.indexOf(amountKey)
-            if (amountStart == -1) return Money()
-
-            val amountColon = json.indexOf(':', amountStart + amountKey.length)
-            var amountEnd = json.indexOf(',', amountColon + 1)
-            if (amountEnd == -1) amountEnd = json.length
-            val amountStr = json.substring(amountColon + 1, amountEnd).trim()
-            val amount = amountStr.toDoubleOrNull() ?: 0.0
-
-            val currencyKey = QUOTE + "currency" + QUOTE
-            val currencyStart = json.indexOf(currencyKey)
-            if (currencyStart == -1) return Money(amount = amount)
-
-            val currencyColon = json.indexOf(':', currencyStart + currencyKey.length)
-            val currencyQuoteStart = json.indexOf(QUOTE, currencyColon + 1)
-            val currencyQuoteEnd = json.indexOf(QUOTE, currencyQuoteStart + 1)
-            if (currencyQuoteStart == -1 || currencyQuoteEnd == -1) return Money(amount = amount)
-
-            val code = json.substring(currencyQuoteStart + 1, currencyQuoteEnd)
-            return Money(
-                amount = amount,
-                currency = Currency.fromCode(code)
-            )
+            return runCatching {
+                val dto = GSON.fromJson(json, MoneyDto::class.java)
+                Money(
+                    amount = dto?.amount ?: 0.0,
+                    currency = dto?.currency?.let { Currency.fromCode(it) } ?: Currency.CZK
+                )
+            }.getOrDefault(Money())
         }
 
         /** Convert Money to JSON string for database storage. */

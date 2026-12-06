@@ -77,5 +77,50 @@ sealed class PredefinedService(
         fun isPredefinedIcon(icon: String): Boolean {
             return icon.startsWith("ic_service_")
         }
+
+        private const val ICON_KEY_PREFIX = "ic_service_"
+        private const val FALLBACK_EMOJI = "🔔"
+
+        /**
+         * Emoji for predefined service icon keys. Some keys are shared between services
+         * (e.g. ic_service_apple for Disney+ and iCloud+), so the mapping is approximate.
+         */
+        private val iconEmojis: Map<String, String> = mapOf(
+            "ic_service_netflix" to "🎬",
+            "ic_service_spotify" to "🎵",
+            "ic_service_youtube" to "▶️",
+            "ic_service_amazonprimevideo" to "📦",
+            "ic_service_apple" to "🏰",
+            "ic_service_hbo" to "📺",
+            "ic_service_paramountplus" to "🏔️",
+            "ic_service_hulu" to "📺",
+            "ic_service_applepodcasts" to "🎧",
+            "ic_service_deezer" to "🎵",
+            "ic_service_tidal" to "🎵",
+            "ic_service_youtubemusic" to "🎶",
+            "ic_service_telegram" to "✈️",
+            "ic_service_discord" to "💬",
+            "ic_service_twitch" to "🎮",
+            "ic_service_steam" to "🎮",
+            "ic_service_xboxgamepass" to "🟢",
+            "ic_service_playstation" to "🎮",
+            "ic_service_googleone" to "☁️",
+            "ic_service_microsoft365" to "📄",
+            "ic_service_adobecreativecloud" to "🎨",
+            "ic_service_appletv" to "📺"
+        )
+
+        /**
+         * Convert an icon field value into a human-friendly emoji prefix for notifications.
+         * - blank input → "" (no prefix)
+         * - custom emoji (not an ic_service_* key) → unchanged passthrough
+         * - known ic_service_* key → its emoji
+         * - unknown ic_service_* key → generic fallback emoji
+         */
+        fun notificationIcon(icon: String): String {
+            if (icon.isBlank()) return ""
+            if (!icon.startsWith(ICON_KEY_PREFIX)) return icon
+            return iconEmojis[icon] ?: FALLBACK_EMOJI
+        }
     }
 }

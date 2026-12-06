@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.substrack.R
 import com.substrack.data.Currency
-import java.util.Locale
+import com.substrack.data.Money
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,7 +59,7 @@ fun MoneyInput(
             text = label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp)
+            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
         )
 
         // Amount field with currency prefix
@@ -85,10 +85,12 @@ fun MoneyInput(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "${currentCurrency.symbol} (${currentCurrency.code})",
+                            text = currentCurrency.symbol,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
                         )
                         Icon(
                             imageVector = Icons.Default.ArrowDropDown,
@@ -113,7 +115,7 @@ fun MoneyInput(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false }
         ) {
-            Currency.values().forEach { curr ->
+            Currency.entries.forEach { curr ->
                 val isSelected = curr.code == currency
                 DropdownMenuItem(
                     onClick = {
@@ -147,20 +149,19 @@ fun MoneyInput(
         // Live preview (only when the value parses to a number > 0)
         val parsedAmount = value.toDoubleOrNull()
         if (parsedAmount != null && parsedAmount > 0.0) {
-            val locale = java.util.Locale.getDefault()
             Text(
-                text = String.format(locale, "%.2f", parsedAmount) + " " + currentCurrency.symbol,
+                text = Money(parsedAmount, currentCurrency).format(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+                modifier = Modifier.padding(top = 4.dp)
             )
             if (currentCurrency != Currency.CZK) {
                 val czkEquivalent = Currency.toCZK(parsedAmount, currentCurrency)
                 Text(
-                    text = "≈ " + String.format(locale, "%.2f", czkEquivalent) + " " + Currency.CZK.symbol,
+                    text = "≈ " + Money(czkEquivalent, Currency.CZK).format(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(start = 16.dp, top = 2.dp)
+                    modifier = Modifier.padding(top = 2.dp)
                 )
             }
         }
@@ -171,7 +172,7 @@ fun MoneyInput(
                 text = stringResource(R.string.error_enter_valid_cost),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(start = 16.dp, top = 2.dp)
+                modifier = Modifier.padding(top = 2.dp)
             )
         }
     }

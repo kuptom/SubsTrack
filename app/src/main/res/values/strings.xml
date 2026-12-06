@@ -22,6 +22,8 @@
     <string name="no_subscriptions">You don\'t have any subscriptions yet.
 Add your first one by tapping the button below.</string>
     <string name="error_enter_valid_cost">Enter a valid price</string>
+    <string name="per_year_suffix">/year</string>
+    <string name="ok">OK</string>
     <string name="error_service_name_empty">Service name must not be empty</string>
     <string name="edit">Edit</string>
     <string name="subscription_start_date">Start date</string>
@@ -199,7 +201,10 @@ Add your first one by tapping the button below.</string>
     <string name="dashboard_year_title">Year</string>
     <string name="dashboard_month_title">Month</string>
     <string name="dashboard_week_title">This week</string>
-    <string name="dashboard_active_subs">%1$d active services</string>
+    <plurals name="dashboard_active_subs">
+        <item quantity="one">%1$d active service</item>
+        <item quantity="other">%1$d active services</item>
+    </plurals>
     <string name="dashboard_month_ending">%1$d contracts end this month</string>
     <string name="dashboard_weekly_ending">%1$d contracts end in 7 days</string>
     <string name="dashboard_no_weekly_ending">No expirations this week</string>
@@ -215,6 +220,8 @@ Add your first one by tapping the button below.</string>
     <string name="dashboard_today">Today</string>
     <string name="dashboard_in_days">in %1$d days</string>
     <string name="dashboard_more">+%1$d more</string>
+    <string name="dashboard_year_header">%1$s %2$d</string>
+    <string name="dashboard_month_header_pattern">MMMM yyyy</string>
     <string name="sort_title">Sort services</string>
     <string name="sort_expiry_date">Contract end date</string>
     <string name="sort_name">Name</string>
@@ -250,7 +257,7 @@ You have time to cancel or prolong.</string>
     <string name="notification_message_7">%1$s ends in %2$d days! Last chance to cancel.</string>
     <string name="notification_message_3">Only %1$d days remaining! Consider prolonging or terminating immediately.</string>
     <string name="notification_message_final">%1$s ends today (%2$s)!
-Service will be automatically extended if you don\'t act.</string>
+Renew it now or cancel to avoid unwanted charges.</string>
 
     <!-- Action details -->
     <string name="action_details_snooze_tomorrow">Snoozed until tomorrow</string>
@@ -260,6 +267,10 @@ Service will be automatically extended if you don\'t act.</string>
     <string name="action_details_prolongated">Prolonged by %s</string>
     <string name="action_details_terminated">Service terminated</string>
     <string name="action_details_restored">Service restored</string>
+    <string name="action_snooze_tomorrow">Snooze reminders until tomorrow 12:00</string>
+    <string name="action_prolong_period">Extend by one billing period</string>
+    <string name="snackbar_snoozed_tomorrow">Reminders snoozed until tomorrow 12:00</string>
+    <string name="snackbar_prolonged">Contract extended by one billing period</string>
 
     <!-- Plurals -->
     <plurals name="duration_days">
@@ -324,7 +335,7 @@ This file contains personal data. Keep it safe.</string>
     <string name="backup_import_delete_warning">Delete &amp; restore</string>
     <string name="backup_import_success">Restored: %1$d subscriptions, %2$d history entries</string>
     <string name="backup_import_error_title">Restore failed</string>
-    <string name="backup_import_error_desc">The import failed. Local data may be unchanged or only partially restored — check the warning below.</string>
+    <string name="backup_import_error_desc">The import failed atomically — no local data was changed. Check the warnings below.</string>
     <string name="backup_merge_confirm_title">Merge data?</string>
     <string name="backup_merge_confirm_message">The backup will be merged with your current data. Entries with matching ids will be skipped.</string>
     <string name="backup_cannot_read">Could not read the selected file.</string>

@@ -148,7 +148,7 @@ enum class NotificationAction {
  */
 fun Subscription.getAnnualCost(): Double {
     val months = getContractDurationMonths()
-    if (months == Int.MAX_VALUE) return getRealMonthlyCost() // indefinite: just one month's cost per year
+    if (months == Int.MAX_VALUE) return getRealMonthlyCost() * 12.0 // indefinite: 12 months of cost per year
     return getRealMonthlyCost() * (12.0 / months.coerceAtLeast(1))
 }
 
@@ -174,11 +174,9 @@ fun Subscription.getContractDurationMonths(): Int {
 }
 
 /**
- * Calculate the real monthly cost during the contract period, accounting for payment frequency.
+ * Calculate the real monthly cost, accounting for payment frequency.
  */
 fun Subscription.getRealMonthlyCost(): Double {
-    val months = getContractDurationMonths()
-    if (months == Int.MAX_VALUE) return paymentAmount
     return when (paymentFrequency) {
         PaymentFrequency.DAILY -> paymentAmount * 30.0
         PaymentFrequency.WEEKLY -> paymentAmount * 4.33
@@ -199,7 +197,7 @@ fun Subscription.getContractTotalCost(): Double {
 
 /**
  * Calculate the annualized cost (cost converted to 12 months).
- * For indefinite contracts, returns the legacy annual cost.
+ * For indefinite contracts, returns the real monthly cost scaled to 12 months.
  */
 fun Subscription.getAnnualizedCost(): Double {
     val months = getContractDurationMonths()
@@ -346,13 +344,12 @@ fun Subscription.prolongedContract(extraMonths: Int): Subscription {
 }
 
 /**
- * Mark the subscription as notified — set lastNotifiedDate and clear dismissal.
+ * Mark the subscription as notified — set lastNotifiedDate, preserving any dismissal.
  */
 fun Subscription.markAsNotified(): Subscription {
     val now = System.currentTimeMillis()
     return copy(
-        lastNotifiedDate = now,
-        dismissedUntil = null
+        lastNotifiedDate = now
     )
 }
 

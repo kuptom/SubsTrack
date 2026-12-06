@@ -22,6 +22,8 @@
     <string name="no_subscriptions">Zatím nemáte žádná předplatná.
 Přidejte první klepnutím na tlačítko níže.</string>
     <string name="error_enter_valid_cost">Zadejte platnou cenu</string>
+    <string name="per_year_suffix">/rok</string>
+    <string name="ok">OK</string>
     <string name="error_service_name_empty">Název nesmí být prázdný</string>
     <string name="edit">Upravit</string>
     <string name="subscription_start_date">Datum zahájení</string>
@@ -199,7 +201,12 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="dashboard_year_title">Rok</string>
     <string name="dashboard_month_title">Měsíc</string>
     <string name="dashboard_week_title">Tento týden</string>
-    <string name="dashboard_active_subs">%1$d aktivních služeb</string>
+    <plurals name="dashboard_active_subs">
+        <item quantity="one">%1$d aktivní služba</item>
+        <item quantity="few">%1$d aktivní služby</item>
+        <item quantity="many">%1$d aktivních služeb</item>
+        <item quantity="other">%1$d aktivních služeb</item>
+    </plurals>
     <string name="dashboard_month_ending">%1$d smluv končí tento měsíc</string>
     <string name="dashboard_weekly_ending">%1$d smluv končí do 7 dnů</string>
     <string name="dashboard_no_weekly_ending">Žádné expirace tento týden</string>
@@ -215,6 +222,8 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="dashboard_today">Dnes</string>
     <string name="dashboard_in_days">v %1$d dnech</string>
     <string name="dashboard_more">+%1$d další</string>
+    <string name="dashboard_year_header">%1$s %2$d</string>
+    <string name="dashboard_month_header_pattern">MMMM yyyy</string>
     <string name="sort_title">Řazení služeb</string>
     <string name="sort_expiry_date">Datum konce smlouvy</string>
     <string name="sort_name">Název</string>
@@ -250,7 +259,7 @@ Máte čas na zrušení nebo prodloužení.</string>
     <string name="notification_message_7">%1$s končí za %2$d dní! Poslední šance na výpověď.</string>
     <string name="notification_message_3">Zbývají pouze %1$d dny! Okamžitě zvažte prodloužení nebo ukončení.</string>
     <string name="notification_message_final">%1$s končí dnes (%2$s)!
-Služba se automaticky prodlouží, pokud nezasáhnete.</string>
+Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
 
     <!-- Action details -->
     <string name="action_details_snooze_tomorrow">Odloženo do zítra</string>
@@ -260,6 +269,10 @@ Služba se automaticky prodlouží, pokud nezasáhnete.</string>
     <string name="action_details_prolongated">Prodlouženo o %s</string>
     <string name="action_details_terminated">Služba zrušena</string>
     <string name="action_details_restored">Služba obnovena</string>
+    <string name="action_snooze_tomorrow">Odložit připomínky do zítra v 12:00</string>
+    <string name="action_prolong_period">Prodloužit o jedno platební období</string>
+    <string name="snackbar_snoozed_tomorrow">Připomínky odloženy do zítra v 12:00</string>
+    <string name="snackbar_prolonged">Smlouva prodloužena o jedno platební období</string>
 
     <!-- Plurals -->
     <plurals name="duration_days">
@@ -332,7 +345,7 @@ Tento soubor obsahuje osobní údaje. Uchovávejte ho bezpečně.</string>
     <string name="backup_import_delete_warning">Odstranit a obnovit</string>
     <string name="backup_import_success">Obnoveno: %1$d předplatných, %2$d položek historie</string>
     <string name="backup_import_error_title">Obnova selhala</string>
-    <string name="backup_import_error_desc">Import selhal. Lokální data mohou být nezměněná nebo částečně obnovená — podívejte se na varování níže.</string>
+    <string name="backup_import_error_desc">Import selhal atomicky — lokální data nebyla změněna. Podívejte se na varování níže.</string>
     <string name="backup_merge_confirm_title">Sloučit data?</string>
     <string name="backup_merge_confirm_message">Záloha bude importována a sloučena s vašimi aktuálními daty. Záznamy se shodujícími se id budou přeskočeny.</string>
     <string name="backup_cannot_read">Nepodařilo se přečíst vybraný soubor.</string>

@@ -7,8 +7,8 @@ import com.substrack.SubsTrackApp
 import com.substrack.data.ReminderPhase
 import com.substrack.data.daysUntilContractExpiry
 import com.substrack.data.dismissForDays
-import com.substrack.data.dismissUntilTomorrowNoon
 import com.substrack.data.markAsNotified
+import com.substrack.scheduler.ReminderScheduler
 import com.substrack.util.NotificationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,16 +49,14 @@ class NotificationActionReceiver : BroadcastReceiver() {
             when (action) {
                 NotificationHelper.ACTION_PROLONGATE -> {
                     app.viewModel.prolongateSubscription(subscriptionId, 1)
+                    ReminderScheduler.cancelReminder(context, subscriptionId)
+                    ReminderScheduler.scheduleAllReminders(context, app.viewModel)
+                    NotificationHelper.cancelReminderNotification(context, subscriptionId)
                 }
                 NotificationHelper.ACTION_SNOOZE -> {
-                    val updated = subscription.dismissUntilTomorrowNoon()
-                    app.viewModel.update(updated)
-                    app.viewModel.recordNotificationHistory(
-                        subscriptionId = subscriptionId,
-                        phase = ReminderPhase.fromDaysLeft(subscription.daysUntilContractExpiry()) ?: ReminderPhase.WARN_14,
-                        action = com.substrack.data.NotificationAction.SNOOZE,
-                        actionDetails = context.getString(com.substrack.R.string.action_details_snooze_tomorrow)
-                    )
+                    app.viewModel.snoozeUntilTomorrowNoon(subscriptionId)
+                    ReminderScheduler.cancelReminder(context, subscriptionId)
+                    NotificationHelper.cancelReminderNotification(context, subscriptionId)
                 }
                 NotificationHelper.ACTION_DISMISS_7D -> {
                     val updated = subscription.dismissForDays(7)
@@ -70,6 +68,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         actionDetails = context.getString(com.substrack.R.string.action_details_snooze_7d),
                         dismissDuration = 7
                     )
+                    ReminderScheduler.cancelReminder(context, subscriptionId)
+                    NotificationHelper.cancelReminderNotification(context, subscriptionId)
                 }
                 NotificationHelper.ACTION_DISMISS_30D -> {
                     val updated = subscription.dismissForDays(30)
@@ -81,13 +81,18 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         actionDetails = context.getString(com.substrack.R.string.action_details_snooze_30d),
                         dismissDuration = 30
                     )
+                    ReminderScheduler.cancelReminder(context, subscriptionId)
+                    NotificationHelper.cancelReminderNotification(context, subscriptionId)
                 }
                 NotificationHelper.ACTION_TERMINATE -> {
                     app.viewModel.terminateSubscription(subscriptionId)
+                    ReminderScheduler.cancelReminder(context, subscriptionId)
                     NotificationHelper.sendTerminationUndoNotification(context, subscription)
+                    NotificationHelper.cancelReminderNotification(context, subscriptionId)
                 }
                 NotificationHelper.ACTION_RESTORE -> {
                     app.viewModel.restoreSubscription(subscriptionId)
+                    ReminderScheduler.scheduleAllReminders(context, app.viewModel)
                     val id = NotificationHelper.undoNotificationId(subscriptionId)
                     context.getSystemService(android.app.NotificationManager::class.java)
                         ?.cancel(id)

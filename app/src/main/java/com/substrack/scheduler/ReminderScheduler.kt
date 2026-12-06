@@ -4,11 +4,12 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import com.substrack.MainActivity
 import com.substrack.data.ReminderPhase
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionDatabase
-import com.substrack.data.daysUntilContractExpiry
+import com.substrack.data.getContractExpirationDate
 import com.substrack.data.isRemindersEnabled
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,11 +50,38 @@ object ReminderScheduler {
             ?: return
         try {
             alarmManager.cancel(buildOpenPendingIntent(context, subscriptionId))
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerMillis,
-                buildOpenPendingIntent(context, subscriptionId)
-            )
+            val canExact = Build.VERSION.SDK_INT < 31 || alarmManager.canScheduleExactAlarms()
+            // On API 31+ without SCHEDULE_EXACT_ALARM permission an exact alarm throws
+            // SecurityException, so we fall back to setAndAllowWhileIdle — it still
+            // fires in doze/idle and only loses the exact-millisecond timing, which is
+            // the closest behavioral match for a reminder (setWindow would additionally
+            // introduce an arbitrary delay window).
+            when (resolveAlarmMode(Build.VERSION.SDK_INT, canExact)) {
+                AlarmMode.EXACT -> {
+                    val pendingIntent = buildOpenPendingIntent(context, subscriptionId)
+                    if (Build.VERSION.SDK_INT >= 23) {
+                        alarmManager.setExactAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            triggerMillis,
+                            pendingIntent
+                        )
+                    } else {
+                        // setExactAndAllowWhileIdle requires API 23; on API 21–22 use
+                        // setExact (API 19+). Doze/idle modes don't exist below API 23,
+                        // so there is no behavioral loss on those old releases.
+                        alarmManager.setExact(
+                            AlarmManager.RTC_WAKEUP,
+                            triggerMillis,
+                            pendingIntent
+                        )
+                    }
+                }
+                AlarmMode.INEXACT -> alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerMillis,
+                    buildOpenPendingIntent(context, subscriptionId)
+                )
+            }
         } catch (e: SecurityException) {
             android.util.Log.e(TAG, "Failed to schedule reminder for $subscriptionId", e)
         }
@@ -74,20 +102,22 @@ object ReminderScheduler {
 
     /**
      * Compute the trigger timestamp (ms) for a given phase of a subscription.
+     * The trigger is the contract expiration date minus the phase's threshold
+     * (WARN_30: -30d, WARN_14: -14d, URGENT: -7d, CRITICAL: -3d, FINAL: -1h).
+     * Returns null if the trigger is in the past.
      */
     fun getPhaseTriggerMillis(subscription: Subscription, phase: ReminderPhase): Long? {
         if (!subscription.isRemindersEnabled()) return null
-        val daysLeft = subscription.daysUntilContractExpiry()
-        if (daysLeft < 0) return null
-        val now = System.currentTimeMillis()
+        val expiry = subscription.getContractExpirationDate()
         val millisPerDay = 86_400_000L
-        return when (phase) {
-            ReminderPhase.WARN_30 -> now + (minOf(daysLeft, 30).coerceAtLeast(1)) * millisPerDay
-            ReminderPhase.WARN_14 -> now + (minOf(daysLeft, 14).coerceAtLeast(1)) * millisPerDay
-            ReminderPhase.URGENT -> now + (minOf(daysLeft, 7).coerceAtLeast(1)) * millisPerDay
-            ReminderPhase.CRITICAL -> now + (minOf(daysLeft, 3).coerceAtLeast(1)) * millisPerDay
-            ReminderPhase.FINAL -> subscription.contractEndDate?.let { it - 3600000L } ?: null
+        val trigger = when (phase) {
+            ReminderPhase.WARN_30 -> expiry - 30L * millisPerDay
+            ReminderPhase.WARN_14 -> expiry - 14L * millisPerDay
+            ReminderPhase.URGENT -> expiry - 7L * millisPerDay
+            ReminderPhase.CRITICAL -> expiry - 3L * millisPerDay
+            ReminderPhase.FINAL -> expiry - 3_600_000L
         }
+        return if (trigger > System.currentTimeMillis()) trigger else null
     }
 
     /**

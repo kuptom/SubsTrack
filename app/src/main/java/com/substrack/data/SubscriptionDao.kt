@@ -304,6 +304,10 @@ interface NotificationHistoryDao {
     @Query("SELECT * FROM notification_history ORDER BY sent_at DESC")
     suspend fun getAllHistory(): List<NotificationHistory>
 
+    /** Get every local notification history id (for merge-mode dedup). */
+    @Query("SELECT id FROM notification_history")
+    suspend fun getAllHistoryIds(): List<Long>
+
     /**
      * Insert a history row with an explicit id (used by backup/restore).
      * INSERT OR REPLACE keeps re-imports idempotent and preserves ids.

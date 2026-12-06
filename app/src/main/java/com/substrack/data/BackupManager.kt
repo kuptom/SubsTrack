@@ -334,7 +334,7 @@ object BackupManager {
                     ImportResult(
                         success = false,
                         mode = mode,
-                        error = e.message ?: "import failed",
+                        error = friendlyImportError(e),
                         warnings = backup.warnings + warnings
                     )
                 }
@@ -356,7 +356,21 @@ object BackupManager {
                 }
             }
             val allowedMergeIds = existingIds + mergeSubs.mapTo(mutableSetOf()) { it.id }
+            val existingHistoryIds = try {
+                db.notificationHistoryDao().getAllHistoryIds().toSet()
+            } catch (e: Exception) {
+                warnings.add("Could not read existing history ids: ${e.message}")
+                emptySet()
+            }
             val mergeHistory = filterHistoryEntries(backup.notificationHistory, allowedMergeIds, warnings)
+                .filter { h ->
+                    if (h.id in existingHistoryIds) {
+                        warnings.add("History entry (id ${h.id}) already exists, skipped")
+                        false
+                    } else {
+                        true
+                    }
+                }
             try {
                 val counts = subDao.mergeAllImports(mergeSubs, mergeHistory)
                 ImportResult(
@@ -370,11 +384,23 @@ object BackupManager {
                 ImportResult(
                     success = false,
                     mode = mode,
-                    error = e.message ?: "import failed",
+                    error = friendlyImportError(e),
                     warnings = backup.warnings + warnings
                 )
             }
         }
+
+    /** Map raw storage errors to a short, user-readable message. */
+    private fun friendlyImportError(e: Exception): String {
+        val raw = e.message ?: "import failed"
+        return when {
+            raw.contains("UNIQUE constraint failed") ->
+                "Some imported rows conflict with existing data (id already exists)"
+            raw.contains("FOREIGN KEY constraint failed") ->
+                "Some imported rows reference data that is not present"
+            else -> raw
+        }
+    }
 
     /**
      * Pre-flight history filter: keeps only rows referencing [allowedSubscriptionIds],

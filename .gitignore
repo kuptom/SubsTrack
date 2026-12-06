@@ -35,3 +35,7 @@ Thumbs.db
 .kotlin/
 .gradle/
 .aider*
+
+# Local debugging artifacts
+emulator.log
+screenshots/

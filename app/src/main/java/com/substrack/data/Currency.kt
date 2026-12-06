@@ -12,11 +12,9 @@ enum class Currency(val symbol: String, val code: String) {
     CHF("CHF", "CHF");
 
     /**
-     * Format a monetary amount with this currency's symbol.
+     * Format a monetary amount with this currency's symbol (locale-aware number format).
      */
-    fun format(amount: Double): String {
-        return String.format("%.2f %s", amount, code)
-    }
+    fun format(amount: Double): String = Money(amount, this).format()
 
     companion object {
         fun fromCode(code: String): Currency = values().find { it.code == code } ?: CZK
