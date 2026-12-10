@@ -155,7 +155,7 @@ interface SubscriptionDao {
     /**
      * Insert a subscription with an explicit id (used by backup/restore).
      * INSERT OR REPLACE keeps re-imports idempotent and preserves ids so that
-     * notification_history.subscription_id foreign keys stay valid.
+     * related subscription_events rows stay consistent.
      */
     @Query(
         """

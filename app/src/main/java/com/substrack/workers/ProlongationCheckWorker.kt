@@ -70,7 +70,7 @@ class ProlongationCheckWorker(
                         )
 
                         // Mark as sent in DB
-                        viewModel.markNotificationSent(sub.id, phase)
+                        viewModel.markNotificationSent(sub.id)
 
                         android.util.Log.d(TAG,
                             "Notification sent: ${sub.name} - phase $phase")

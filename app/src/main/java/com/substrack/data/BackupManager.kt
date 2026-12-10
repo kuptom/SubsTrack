@@ -45,7 +45,7 @@ data class ImportResult(
 
 /** How the import should treat existing rows. */
 sealed class ImportMode {
-    /** Delete all subscriptions + history, then insert the backup. */
+    /** Delete all subscriptions, then insert the backup. */
     object Replace : ImportMode()
 
     /** Insert only; same-id rows are skipped (never overwritten). */
@@ -112,8 +112,8 @@ data class BackupFile(
 // ══════════════════════════════════════════════════════════════════
 
 /**
- * Creates and restores full-app backups (subscriptions, notification history,
- * and user preferences snapshot) as a single JSON document.
+ * Creates and restores full-app backups (subscriptions and user preferences
+ * snapshot) as a single JSON document.
  *
  * The on-disk format is versioned ([BackupFile.schemaVersion]) and carries a
  * SHA-256 checksum of the canonical body (everything except the `checksum`
@@ -196,7 +196,7 @@ object BackupManager {
     }
 
     /**
-     * Writes a full backup (subscriptions + history + preferences snapshot)
+     * Writes a full backup (subscriptions + preferences snapshot)
      * to [outputUri]. IO-safe. Never throws — returns [ExportResult].
      */
     suspend fun exportBackup(context: Context, outputUri: Uri): ExportResult = withContext(Dispatchers.IO) {
@@ -244,10 +244,9 @@ object BackupManager {
      * [Mode] Replace — delete all rows, insert the backup, all atomically. A
      *   failure rolls the transaction back — no partial data.
      * [Mode] Merge — insert only subscriptions that do NOT already exist locally
-     *   (same-id rows are skipped, never overwritten); history rows referencing
-     *   unknown subscriptions are skipped.
+     *   (same-id rows are skipped, never overwritten).
      *
-     * Ids are preserved in both modes so notification_history FK references stay valid.
+     * Ids are preserved in both modes so related subscription_events rows stay consistent.
      * Per-entry skip-with-warning happens strictly as pre-flight validation, before
      * entering the transaction — the transaction itself never skips.
      * Never throws — returns [ImportResult].

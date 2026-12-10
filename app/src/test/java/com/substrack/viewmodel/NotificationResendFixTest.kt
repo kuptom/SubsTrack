@@ -203,7 +203,7 @@ class NotificationResendFixTest {
         val viewModel = viewModelFor(dao)
 
         val before = System.currentTimeMillis()
-        runBlocking { viewModel.markNotificationSent(42L, ReminderPhase.WARN_30) }
+        runBlocking { viewModel.markNotificationSent(42L) }
         val after = System.currentTimeMillis()
 
         val stored = runBlocking { dao.getSubscriptionById(42L) }
@@ -221,7 +221,7 @@ class NotificationResendFixTest {
         val dao = StubSubscriptionDao(listOf(sub))
         val viewModel = viewModelFor(dao)
 
-        runBlocking { viewModel.markNotificationSent(7L, ReminderPhase.WARN_30) }
+        runBlocking { viewModel.markNotificationSent(7L) }
 
         val result = runBlocking { viewModel.getSubscriptionsNeedingNotification() }
         assertTrue(
@@ -236,7 +236,7 @@ class NotificationResendFixTest {
         val dao = StubSubscriptionDao(listOf(sub))
         val viewModel = viewModelFor(dao)
 
-        runBlocking { viewModel.markNotificationSent(999L, ReminderPhase.WARN_30) } // must not crash
+        runBlocking { viewModel.markNotificationSent(999L) } // must not crash
 
         assertTrue("no subscription update expected", dao.updated.isEmpty())
     }

@@ -12,7 +12,7 @@ import androidx.room.PrimaryKey
  * notifications and actions PLUS the subscription lifecycle (created,
  * edited, suspended, resumed, terminated, restored, deleted).
  *
- * Unlike [NotificationHistory], this entity deliberately has NO foreign key
+ * This entity deliberately has NO foreign key
  * to [Subscription]: events must survive the subscription being deleted
  * (smazání = odstranění chyby). [subscriptionName] keeps a snapshot of the
  * name so the event can still be rendered after the subscription is gone.
