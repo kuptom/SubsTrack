@@ -315,6 +315,13 @@ abstract class SubscriptionDatabase : RoomDatabase() {
                 // trigger the destructive-recovery path (data loss). The original table
                 // is deliberately NOT renamed — notification_history's FK references
                 // `subscriptions` by name, and renaming would rewrite that reference.
+                //
+                // The `DROP TABLE subscriptions` step below is safe only because
+                // Room/Android keep FK enforcement OFF by default: AOSP
+                // SQLiteDatabaseConfiguration.foreignKeyConstraintsEnabled defaults to
+                // false and this app never enables it. If FK enforcement were ever
+                // enabled, the DROP would implicitly cascade-delete the
+                // notification_history rows (its FK is ON DELETE CASCADE).
                 db.execSQL("""
                     CREATE TABLE subscriptions_new (
                         id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,

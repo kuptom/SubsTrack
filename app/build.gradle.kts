@@ -149,6 +149,9 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     testImplementation("app.cash.turbine:turbine:1.1.0")
     testImplementation("androidx.test:core:1.6.1")
+    // Real SQLite engine for executing Room migrations in plain JVM unit tests
+    // (see MigrationExecutionTest). No Robolectric needed.
+    testImplementation("org.xerial:sqlite-jdbc:3.55.0.0")
 }
 
 // Export Room schemas to app/schemas for migration validation
