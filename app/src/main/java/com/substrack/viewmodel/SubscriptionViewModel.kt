@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -71,6 +72,9 @@ class SubscriptionViewModel(
      * Public flow for background workers to access current subscriptions.
      */
     val subscriptionsFlow: Flow<List<Subscription>> = _subscriptions.asStateFlow()
+
+    /** All subscription events, newest first (Historie událostí). Empty when no event DAO is supplied (unit tests). */
+    val allEvents: Flow<List<SubscriptionEvent>> = eventDao?.getAllEvents() ?: flowOf(emptyList())
 
     // ==================== Sorting ====================
 

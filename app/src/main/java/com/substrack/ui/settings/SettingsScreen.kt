@@ -258,7 +258,7 @@ fun SettingsScreen(
                     )
                     Column {
                         Text(
-                            text = stringResource(R.string.settings_reminder_history),
+                            text = stringResource(R.string.event_history_title),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface

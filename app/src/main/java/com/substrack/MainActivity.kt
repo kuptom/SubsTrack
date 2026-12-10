@@ -159,7 +159,7 @@ import com.substrack.util.DateUtils
 import com.substrack.viewmodel.SubscriptionViewModel
 import com.substrack.ui.settings.SettingsScreen
 import com.substrack.ui.settings.BackupScreen
-import com.substrack.ui.settings.ReminderHistoryScreen
+import com.substrack.ui.settings.EventHistoryScreen
 import com.substrack.workers.ProlongationCheckWorker
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -500,7 +500,7 @@ fun SubsTrackApp(
     }
 
     if (showHistoryScreen) {
-        ReminderHistoryScreen(onBack = { showHistoryScreen = false }, viewModel = viewModel)
+        EventHistoryScreen(onBack = { showHistoryScreen = false }, viewModel = viewModel)
     } else if (showBackupScreen) {
         BackupScreen(onBack = { showBackupScreen = false }, viewModel = viewModel)
     } else if (showSettings) {

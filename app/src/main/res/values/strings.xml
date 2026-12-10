@@ -185,7 +185,7 @@ Add your first one by tapping the button below.</string>
 
     <!-- Settings Screen -->
     <string name="settings_reminder_history">Reminder history</string>
-    <string name="settings_history_desc">View history of sent reminders</string>
+    <string name="settings_history_desc">View history of subscription events</string>
     <string name="settings_test_notification">Test notification</string>
     <string name="settings_test_notification_desc">Shows a test notification to verify it works</string>
     <string name="settings_sending_test_notification">Sending test notification...</string>
@@ -281,6 +281,23 @@ Renew it now or cancel to avoid unwanted charges.</string>
     <string name="history_title">Reminder history</string>
     <string name="history_empty">No reminder history yet</string>
     <string name="history_unknown_service">Unknown service</string>
+
+    <!-- Event history screen (Historie událostí) -->
+    <string name="event_history_title">Event history</string>
+    <string name="event_history_empty">No events yet</string>
+    <string name="event_filter_all">All</string>
+    <string name="event_filter_reminders">Reminders</string>
+    <string name="event_filter_subscriptions">Subscriptions</string>
+    <string name="event_type_created">Created</string>
+    <string name="event_type_edited">Edited</string>
+    <string name="event_type_suspended">Suspended</string>
+    <string name="event_type_resumed">Reactivated</string>
+    <string name="event_type_terminated">Terminated</string>
+    <string name="event_type_restored">Restored</string>
+    <string name="event_type_deleted">Deleted</string>
+    <string name="event_type_reminder_sent">Reminder sent</string>
+    <string name="event_type_reminder_action">Reminder action</string>
+    <string name="event_type_reminder_config">Reminder settings</string>
     <string name="history_action_sent">Sent</string>
     <string name="history_action_none">Viewed</string>
     <string name="history_action_snooze">Snoozed</string>

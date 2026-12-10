@@ -185,7 +185,7 @@ Přidejte první klepnutím na tlačítko níže.</string>
 
     <!-- Settings Screen -->
     <string name="settings_reminder_history">Historie připomínek</string>
-    <string name="settings_history_desc">Zobrazit historii zaslaných připomínek</string>
+    <string name="settings_history_desc">Zobrazit historii událostí předplatného</string>
     <string name="settings_test_notification">Otestovat notifikaci</string>
     <string name="settings_test_notification_desc">Zobrazí testovací notifikaci pro ověření</string>
     <string name="settings_sending_test_notification">Odesílám testovací notifikaci...</string>
@@ -283,6 +283,23 @@ Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
     <string name="history_title">Historie připomínek</string>
     <string name="history_empty">Zatím žádná historie připomínek</string>
     <string name="history_unknown_service">Neznámá služba</string>
+
+    <!-- Event history screen (Historie událostí) -->
+    <string name="event_history_title">Historie událostí</string>
+    <string name="event_history_empty">Zatím žádné události</string>
+    <string name="event_filter_all">Vše</string>
+    <string name="event_filter_reminders">Upomínky</string>
+    <string name="event_filter_subscriptions">Předplatné</string>
+    <string name="event_type_created">Vytvořeno</string>
+    <string name="event_type_edited">Upraveno</string>
+    <string name="event_type_suspended">Pozastaveno</string>
+    <string name="event_type_resumed">Znovu aktivováno</string>
+    <string name="event_type_terminated">Zrušeno</string>
+    <string name="event_type_restored">Obnoveno</string>
+    <string name="event_type_deleted">Smazáno</string>
+    <string name="event_type_reminder_sent">Upomínka odeslána</string>
+    <string name="event_type_reminder_action">Akce z upomínky</string>
+    <string name="event_type_reminder_config">Nastavení připomínek</string>
     <string name="history_action_sent">Odesláno</string>
     <string name="history_action_none">Zobrazeno</string>
     <string name="history_action_snooze">Odloženo</string>
