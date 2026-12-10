@@ -199,6 +199,25 @@ class SubscriptionDatabaseTest {
     }
 
     @Test
+    fun `no migration uses DROP COLUMN or RENAME COLUMN (SQLite version safety)`() {
+        // ALTER TABLE ... DROP COLUMN needs SQLite 3.35+ (Android API 34+) and
+        // RENAME COLUMN needs SQLite 3.25+ (API 24+). minSdk is 21, so any migration
+        // using them crashes on older devices and triggers the destructive-recovery
+        // path (data loss). Every migration must use the table-rebuild pattern instead
+        // (CREATE subscriptions_new -> INSERT..SELECT -> DROP TABLE -> RENAME TO).
+        // `RENAME TO` (table rename) is fine; only `RENAME COLUMN` is banned.
+        val src = stripComments(databaseSourceText())
+        assertFalse(
+            "no migration may use ALTER TABLE ... DROP COLUMN (needs SQLite 3.35+/API 34+)",
+            src.contains("DROP COLUMN")
+        )
+        assertFalse(
+            "no migration may use ALTER TABLE ... RENAME COLUMN (needs SQLite 3.25+/API 24+)",
+            src.contains("RENAME COLUMN")
+        )
+    }
+
+    @Test
     fun `migration chain starts at version 1`() {
         val migrations = companionMigrations()
         assertEquals(1, migrations.minOf { it.startVersion })

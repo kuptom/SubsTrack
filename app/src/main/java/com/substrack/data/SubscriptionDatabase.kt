@@ -34,11 +34,43 @@ abstract class SubscriptionDatabase : RoomDatabase() {
 
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE subscriptions ADD COLUMN payment_frequency TEXT NOT NULL DEFAULT 'MONTHLY'")
-                db.execSQL("ALTER TABLE subscriptions ADD COLUMN contract_duration_type TEXT NOT NULL DEFAULT 'MONTHS'")
-                db.execSQL("ALTER TABLE subscriptions ADD COLUMN contract_duration_value INTEGER NOT NULL DEFAULT 1")
-                db.execSQL("ALTER TABLE subscriptions ADD COLUMN contract_end_date INTEGER")
-                db.execSQL("ALTER TABLE subscriptions RENAME COLUMN cost TO payment_amount")
+                // Table rebuild instead of `ALTER TABLE ... RENAME COLUMN cost TO
+                // payment_amount`: RENAME COLUMN requires SQLite 3.25+ (Android API 24+)
+                // and would crash on older devices, triggering destructive recovery
+                // (data loss). The v2 schema is (id, name, cost, is_active, start_date,
+                // days_before_prolongation) — reconstructed from the v11 schema minus
+                // every column added by later migrations; no v1 column was dropped
+                // before v11, so the derivation is exact. The original table is NOT
+                // renamed (FK safety). New columns get the same defaults the original
+                // ADD COLUMN ... DEFAULT used.
+                db.execSQL("""
+                    CREATE TABLE subscriptions_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        payment_amount REAL NOT NULL,
+                        is_active INTEGER NOT NULL,
+                        start_date INTEGER NOT NULL,
+                        days_before_prolongation INTEGER NOT NULL,
+                        payment_frequency TEXT NOT NULL,
+                        contract_duration_type TEXT NOT NULL,
+                        contract_duration_value INTEGER NOT NULL,
+                        contract_end_date INTEGER
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO subscriptions_new (
+                        id, name, payment_amount, is_active, start_date,
+                        days_before_prolongation, payment_frequency, contract_duration_type,
+                        contract_duration_value, contract_end_date
+                    )
+                    SELECT
+                        id, name, cost, is_active, start_date,
+                        days_before_prolongation, 'MONTHLY', 'MONTHS',
+                        1, NULL
+                    FROM subscriptions
+                """.trimIndent())
+                db.execSQL("DROP TABLE subscriptions")
+                db.execSQL("ALTER TABLE subscriptions_new RENAME TO subscriptions")
             }
         }
 
@@ -149,24 +181,97 @@ abstract class SubscriptionDatabase : RoomDatabase() {
 
         val MIGRATION_11_12 = object : Migration(11, 12) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE subscriptions ADD COLUMN preset TEXT NOT NULL DEFAULT 'STANDARD'")
+                // Table rebuild instead of ADD COLUMN preset + DROP COLUMN reminder_config:
+                // DROP COLUMN requires SQLite 3.35+ (Android API 34+) and would crash on
+                // older devices (destructive recovery = data loss). The v11 schema is the
+                // exact one created by MIGRATION_10_11. The preset value is derived from
+                // reminder_config exactly as the original UPDATE did. The original table is
+                // NOT renamed (notification_history has an FK to `subscriptions` by name).
                 db.execSQL("""
-                    UPDATE subscriptions
-                    SET preset = CASE
-                        WHEN reminder_config LIKE '%MINIMAL%' THEN 'MINIMAL'
-                        WHEN reminder_config LIKE '%EXTENDED%' THEN 'EXTENDED'
-                        ELSE 'STANDARD'
-                    END
+                    CREATE TABLE subscriptions_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL DEFAULT '',
+                        payment_amount REAL NOT NULL DEFAULT 0.0,
+                        is_active INTEGER NOT NULL DEFAULT 1,
+                        start_date INTEGER NOT NULL DEFAULT 0,
+                        payment_frequency TEXT NOT NULL DEFAULT 'MONTHLY',
+                        contract_duration_type TEXT NOT NULL DEFAULT 'MONTHS',
+                        contract_duration_value INTEGER NOT NULL DEFAULT 1,
+                        contract_end_date INTEGER,
+                        icon TEXT NOT NULL DEFAULT '',
+                        currency TEXT NOT NULL DEFAULT 'CZK',
+                        dismissed_until INTEGER,
+                        last_notified_date INTEGER,
+                        last_notified_phase TEXT,
+                        preset TEXT NOT NULL DEFAULT 'STANDARD'
+                    )
                 """.trimIndent())
-                db.execSQL("ALTER TABLE subscriptions DROP COLUMN reminder_config")
+                db.execSQL("""
+                    INSERT INTO subscriptions_new (
+                        id, name, payment_amount, is_active, start_date,
+                        payment_frequency, contract_duration_type, contract_duration_value,
+                        contract_end_date, icon, currency,
+                        dismissed_until, last_notified_date, last_notified_phase, preset
+                    )
+                    SELECT
+                        id, name, payment_amount, is_active, start_date,
+                        payment_frequency, contract_duration_type, contract_duration_value,
+                        contract_end_date, icon, currency,
+                        dismissed_until, last_notified_date, last_notified_phase,
+                        CASE
+                            WHEN reminder_config LIKE '%MINIMAL%' THEN 'MINIMAL'
+                            WHEN reminder_config LIKE '%EXTENDED%' THEN 'EXTENDED'
+                            ELSE 'STANDARD'
+                        END
+                    FROM subscriptions
+                """.trimIndent())
+                db.execSQL("DROP TABLE subscriptions")
+                db.execSQL("ALTER TABLE subscriptions_new RENAME TO subscriptions")
             }
         }
 
         val MIGRATION_12_13 = object : Migration(12, 13) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE subscriptions ADD COLUMN reminders_enabled INTEGER NOT NULL DEFAULT 1")
-                db.execSQL("ALTER TABLE subscriptions DROP COLUMN preset")
-                db.execSQL("ALTER TABLE subscriptions DROP COLUMN last_notified_phase")
+                // Table rebuild instead of ADD COLUMN reminders_enabled + DROP COLUMN
+                // preset/last_notified_phase: DROP COLUMN requires SQLite 3.35+ (Android
+                // API 34+) and would crash on older devices (destructive recovery = data
+                // loss). The v12 schema is the one produced by MIGRATION_11_12. The
+                // original table is NOT renamed (notification_history FK safety).
+                // reminders_enabled defaults to 1, matching the original ADD COLUMN.
+                db.execSQL("""
+                    CREATE TABLE subscriptions_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL DEFAULT '',
+                        payment_amount REAL NOT NULL DEFAULT 0.0,
+                        is_active INTEGER NOT NULL DEFAULT 1,
+                        start_date INTEGER NOT NULL DEFAULT 0,
+                        payment_frequency TEXT NOT NULL DEFAULT 'MONTHLY',
+                        contract_duration_type TEXT NOT NULL DEFAULT 'MONTHS',
+                        contract_duration_value INTEGER NOT NULL DEFAULT 1,
+                        contract_end_date INTEGER,
+                        icon TEXT NOT NULL DEFAULT '',
+                        currency TEXT NOT NULL DEFAULT 'CZK',
+                        dismissed_until INTEGER,
+                        last_notified_date INTEGER,
+                        reminders_enabled INTEGER NOT NULL DEFAULT 1
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO subscriptions_new (
+                        id, name, payment_amount, is_active, start_date,
+                        payment_frequency, contract_duration_type, contract_duration_value,
+                        contract_end_date, icon, currency,
+                        dismissed_until, last_notified_date, reminders_enabled
+                    )
+                    SELECT
+                        id, name, payment_amount, is_active, start_date,
+                        payment_frequency, contract_duration_type, contract_duration_value,
+                        contract_end_date, icon, currency,
+                        dismissed_until, last_notified_date, 1
+                    FROM subscriptions
+                """.trimIndent())
+                db.execSQL("DROP TABLE subscriptions")
+                db.execSQL("ALTER TABLE subscriptions_new RENAME TO subscriptions")
             }
         }
 
