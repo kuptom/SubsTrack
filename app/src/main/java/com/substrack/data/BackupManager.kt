@@ -2,6 +2,7 @@ package com.substrack.data
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.withTransaction
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
@@ -31,6 +32,7 @@ class BackupFormatException(message: String) : Exception(message)
 data class ExportResult(
     val success: Boolean,
     val subscriptionsExported: Int = 0,
+    val eventsExported: Int = 0,
     val error: String? = null,
     val warnings: List<String> = emptyList()
 )
@@ -39,6 +41,7 @@ data class ImportResult(
     val success: Boolean,
     val mode: ImportMode? = null,
     val subscriptionsImported: Int = 0,
+    val eventsImported: Int = 0,
     val error: String? = null,
     val warnings: List<String> = emptyList()
 )
@@ -57,7 +60,8 @@ sealed class ImportMode {
 // ══════════════════════════════════════════════════════════════════
 
 data class BackupCounts(
-    val sub: Int = 0
+    val sub: Int = 0,
+    val events: Int = 0
 )
 
 data class BackupSort(
@@ -95,6 +99,20 @@ data class SubscriptionBackupDto(
     val customReminderDays: Int? = null
 )
 
+/**
+ * Wire-format entry for the event history. [eventType] is the
+ * [SubscriptionEventType] enum name; [subscriptionId] may be null
+ * (events survive subscription deletion).
+ */
+data class SubscriptionEventBackupDto(
+    val id: Long = 0,
+    val subscriptionId: Long? = null,
+    val subscriptionName: String = "",
+    val eventType: String = "",
+    val timestamp: Long = 0,
+    val details: String? = null
+)
+
 data class BackupFile(
     val schemaVersion: Int = 1,
     val app: String = "substrack",
@@ -104,6 +122,8 @@ data class BackupFile(
     val checksum: String = "",
     val preferences: BackupPreferences = BackupPreferences(),
     val subscriptions: List<SubscriptionBackupDto> = emptyList(),
+    // Old backups without this field import cleanly (Gson default = empty list).
+    val events: List<SubscriptionEventBackupDto> = emptyList(),
     val warnings: List<String> = emptyList()
 )
 
@@ -189,8 +209,25 @@ object BackupManager {
             val sanitized = sanitizeSubscription(dto, warnings)
             if (sanitized != null) subscriptions.add(sanitized)
         }
+
+        // Event history: skip unknown event types and duplicate ids with warnings.
+        val seenEventIds = mutableSetOf<Long>()
+        val events = mutableListOf<SubscriptionEventBackupDto>()
+        for (dto in parsed.events ?: emptyList()) {
+            if (!enumNameExists(dto.eventType, SubscriptionEventType.entries)) {
+                warnings.add("Event (id ${dto.id}) skipped: unknown eventType '${dto.eventType}'")
+                continue
+            }
+            if (!seenEventIds.add(dto.id)) {
+                warnings.add("Event (id ${dto.id}) skipped: duplicate id in backup file")
+                continue
+            }
+            events.add(dto)
+        }
+
         return parsed.copy(
             subscriptions = subscriptions,
+            events = events,
             warnings = warnings
         )
     }
@@ -203,6 +240,7 @@ object BackupManager {
         try {
             val db = SubscriptionDatabase.getDatabase(context)
             val subs = db.subscriptionDao().getAllSubscriptions().first()
+            val events = db.subscriptionEventDao().getAllEventsForBackup()
             val preferences = readPreferences(context)
             val appVersion = readAppVersion(context)
 
@@ -211,10 +249,11 @@ object BackupManager {
                 app = APP_ID,
                 appVersion = appVersion,
                 createdAt = System.currentTimeMillis(),
-                counts = BackupCounts(sub = subs.size),
+                counts = BackupCounts(sub = subs.size, events = events.size),
                 checksum = "",
                 preferences = preferences,
                 subscriptions = subs.map { it.toBackupDto() },
+                events = events.map { it.toBackupDto() },
                 warnings = emptyList()
             )
 
@@ -231,7 +270,8 @@ object BackupManager {
 
             ExportResult(
                 success = true,
-                subscriptionsExported = subs.size
+                subscriptionsExported = subs.size,
+                eventsExported = events.size
             )
         } catch (e: Exception) {
             ExportResult(success = false, error = e.message ?: "export failed")
@@ -239,11 +279,12 @@ object BackupManager {
     }
 
     /**
-     * Restores [inputUri] into the database.
+     * Restores [inputUri] into the database (subscriptions + event history).
      *
-     * [Mode] Replace — delete all rows, insert the backup, all atomically. A
-     *   failure rolls the transaction back — no partial data.
-     * [Mode] Merge — insert only subscriptions that do NOT already exist locally
+     * [Mode] Replace — delete all subscription and event rows, insert the backup,
+     *   all atomically in ONE transaction. A failure rolls the transaction back —
+     *   no partial data.
+     * [Mode] Merge — insert only rows that do NOT already exist locally
      *   (same-id rows are skipped, never overwritten).
      *
      * Ids are preserved in both modes so related subscription_events rows stay consistent.
@@ -276,6 +317,7 @@ object BackupManager {
             val warnings = mutableListOf<String>()
             val db = SubscriptionDatabase.getDatabase(context)
             val subDao = db.subscriptionDao()
+            val eventDao = db.subscriptionEventDao()
 
             // ── Pre-flight validation: filter + warn BEFORE any transaction ──
             val seenSubIds = mutableSetOf<Long>()
@@ -293,14 +335,25 @@ object BackupManager {
                 }
                 subsToInsert.add(entity)
             }
+            // Event enums were already validated in loadAndValidate; map to entities.
+            val eventsToInsert = backup.events.map { it.toEntity() }
 
             if (mode is ImportMode.Replace) {
                 return@withContext try {
-                    val counts = subDao.replaceAllAndImport(subsToInsert)
+                    // Single transaction for subscriptions + events: a failure
+                    // rolls both back — no partial data. (Nested DAO @Transaction
+                    // methods join the outer transaction.)
+                    var subCounts = ImportCounts(subscriptions = 0)
+                    var eventsImported = 0
+                    db.withTransaction {
+                        subCounts = subDao.replaceAllAndImport(subsToInsert)
+                        eventsImported = eventDao.replaceAllEventsAndImport(eventsToInsert)
+                    }
                     ImportResult(
                         success = true,
                         mode = mode,
-                        subscriptionsImported = counts.subscriptions,
+                        subscriptionsImported = subCounts.subscriptions,
+                        eventsImported = eventsImported,
                         warnings = backup.warnings + warnings
                     )
                 } catch (e: Exception) {
@@ -328,12 +381,41 @@ object BackupManager {
                     mergeSubs.add(sub)
                 }
             }
+            val existingEventIds = try {
+                eventDao.getAllEventIds().toSet()
+            } catch (e: Exception) {
+                // Fail instead of proceeding with an empty set: insertEventRow is
+                // INSERT OR REPLACE, so without pre-flighted ids local events
+                // could be overwritten, violating the merge "never overwrite" contract.
+                return@withContext ImportResult(
+                    success = false,
+                    mode = mode,
+                    error = "Could not read existing events: ${e.message}",
+                    warnings = backup.warnings + warnings
+                )
+            }
+            val mergeEvents = mutableListOf<SubscriptionEvent>()
+            for (event in eventsToInsert) {
+                if (existingEventIds.contains(event.id)) {
+                    warnings.add("Event (id ${event.id}) skipped: already exists")
+                } else {
+                    mergeEvents.add(event)
+                }
+            }
             try {
-                val counts = subDao.mergeAllImports(mergeSubs)
+                // Single transaction for subscriptions + events (mirrors Replace
+                // mode): a failure rolls both back — no partial data.
+                var counts = ImportCounts(subscriptions = 0)
+                var eventsImported = 0
+                db.withTransaction {
+                    counts = subDao.mergeAllImports(mergeSubs)
+                    eventsImported = eventDao.mergeEventsImport(mergeEvents)
+                }
                 ImportResult(
                     success = true,
                     mode = mode,
                     subscriptionsImported = counts.subscriptions,
+                    eventsImported = eventsImported,
                     warnings = backup.warnings + warnings
                 )
             } catch (e: Exception) {
@@ -380,6 +462,25 @@ object BackupManager {
         remindersEnabled = remindersEnabled,
         reminderType = reminderType.name,
         customReminderDays = customReminderDays
+    )
+
+    private fun SubscriptionEvent.toBackupDto() = SubscriptionEventBackupDto(
+        id = id,
+        subscriptionId = subscriptionId,
+        subscriptionName = subscriptionName,
+        eventType = eventType.name,
+        timestamp = timestamp,
+        details = details
+    )
+
+    /** Map a validated event DTO to an entity. eventType is pre-validated in loadAndValidate. */
+    private fun SubscriptionEventBackupDto.toEntity() = SubscriptionEvent(
+        id = id,
+        subscriptionId = subscriptionId,
+        subscriptionName = subscriptionName,
+        eventType = SubscriptionEventType.valueOf(eventType),
+        timestamp = timestamp,
+        details = details
     )
 
     /**

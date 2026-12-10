@@ -61,6 +61,59 @@ class SubscriptionEventRecordingTest {
             synchronized(inserted) { inserted.clear() }
             _events.value = emptyList()
         }
+
+        // ── Backup-support methods (added with the event-history backup feature) ──
+        override suspend fun getAllEventsForBackup(): List<SubscriptionEvent> =
+            synchronized(inserted) { inserted.toList() }
+
+        override suspend fun getAllEventIds(): List<Long> =
+            synchronized(inserted) { inserted.map { it.id } }
+
+        override suspend fun deleteAllEventsForBackup(): Int = synchronized(inserted) {
+            val n = inserted.size
+            inserted.clear()
+            _events.value = emptyList()
+            n
+        }
+
+        override suspend fun insertEventRow(
+            id: Long,
+            subscriptionId: Long?,
+            subscriptionName: String,
+            eventType: String,
+            timestamp: Long,
+            details: String?
+        ): Long = synchronized(inserted) {
+            val event = SubscriptionEvent(
+                id = id,
+                subscriptionId = subscriptionId,
+                subscriptionName = subscriptionName,
+                eventType = SubscriptionEventType.valueOf(eventType),
+                timestamp = timestamp,
+                details = details
+            )
+            // INSERT OR REPLACE semantics: same id overwrites.
+            val index = inserted.indexOfFirst { it.id == id }
+            if (index >= 0) inserted[index] = event else inserted += event
+            _events.value = inserted.toList()
+            id
+        }
+
+        override suspend fun replaceAllEventsAndImport(events: List<SubscriptionEvent>): Int =
+            synchronized(inserted) {
+                inserted.clear()
+                inserted += events
+                _events.value = inserted.toList()
+                events.size
+            }
+
+        override suspend fun mergeEventsImport(events: List<SubscriptionEvent>): Int =
+            synchronized(inserted) {
+                val fresh = events.filter { e -> inserted.none { it.id == e.id } }
+                inserted += fresh
+                _events.value = inserted.toList()
+                fresh.size
+            }
     }
 
     /**
