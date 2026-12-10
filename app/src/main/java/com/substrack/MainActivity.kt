@@ -435,7 +435,7 @@ fun SubsTrackApp(
             onDismiss = { editingSubscriptionId = null },
             onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, icon, currency ->
                 scope.launch {
-                    viewModel.update(
+                    viewModel.editSubscription(
                         Subscription(
                             id = sub.id,
                             name = name,

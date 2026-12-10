@@ -10,6 +10,9 @@ import com.substrack.data.ReminderPhase
 import com.substrack.data.ReminderType
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionDao
+import com.substrack.data.SubscriptionEvent
+import com.substrack.data.SubscriptionEventDao
+import com.substrack.data.SubscriptionEventType
 import com.substrack.data.SubscriptionStatus
 import com.substrack.data.clearDismissal
 import com.substrack.data.clampDismissalUntil
@@ -45,7 +48,11 @@ import kotlinx.coroutines.withContext
 class SubscriptionViewModel(
     private val dao: SubscriptionDao,
     private val historyDao: NotificationHistoryDao,
-    private val context: android.content.Context
+    private val context: android.content.Context,
+    // Optional event-history DAO ("Historie událostí"). Production always supplies it
+    // (see SubsTrackApp); unit tests may omit it, in which case event recording is a
+    // no-op and the existing notification-history behaviour is unaffected.
+    private val eventDao: SubscriptionEventDao? = null
 ) : ViewModel() {
 
     private val _subscriptions = MutableStateFlow<List<Subscription>>(emptyList())
@@ -134,7 +141,13 @@ class SubscriptionViewModel(
 
     suspend fun insert(subscription: Subscription): Long {
         return withContext(Dispatchers.IO) {
-            dao.insert(subscription)
+            val id = dao.insert(subscription)
+            recordEvent(
+                subscriptionId = id,
+                subscriptionName = subscription.name,
+                type = SubscriptionEventType.CREATED
+            )
+            id
         }
     }
 
@@ -144,9 +157,33 @@ class SubscriptionViewModel(
         }
     }
 
+    /**
+     * Update a subscription as a user edit (from the edit dialog) and record an
+     * EDITED event in the unified history. The generic [update] deliberately does
+     * NOT record events — it is also used by undo paths and internal mutations.
+     */
+    suspend fun editSubscription(subscription: Subscription) {
+        withContext(Dispatchers.IO) {
+            dao.update(subscription)
+            recordEvent(
+                subscriptionId = subscription.id,
+                subscriptionName = subscription.name,
+                type = SubscriptionEventType.EDITED
+            )
+        }
+    }
+
     suspend fun delete(subscription: Subscription) {
         withContext(Dispatchers.IO) {
             dao.delete(subscription)
+            // Record DELETED inside delete: the event has no FK, so it survives the
+            // subscription row being removed (smazání = odstranění chyby). The name
+            // snapshot keeps the event renderable after deletion.
+            recordEvent(
+                subscriptionId = subscription.id,
+                subscriptionName = subscription.name,
+                type = SubscriptionEventType.DELETED
+            )
         }
     }
 
@@ -209,6 +246,34 @@ class SubscriptionViewModel(
         }
     }
 
+    // ==================== Event History (Historie událostí) ====================
+
+    /**
+     * Record an entry in the unified event history ("Historie událostí").
+     * No-op when no [eventDao] was supplied (unit tests construct the ViewModel
+     * without one, leaving the existing notification-history behaviour intact).
+     */
+    private suspend fun recordEvent(
+        subscriptionId: Long?,
+        subscriptionName: String,
+        type: SubscriptionEventType,
+        details: String? = null
+    ) {
+        val dao = eventDao ?: return
+        withContext(Dispatchers.IO) {
+            runCatching {
+                dao.insert(
+                    SubscriptionEvent(
+                        subscriptionId = subscriptionId,
+                        subscriptionName = subscriptionName,
+                        eventType = type,
+                        details = details
+                    )
+                )
+            }
+        }
+    }
+
     // ==================== Snooze / Dismiss ====================
 
     /**
@@ -255,15 +320,22 @@ class SubscriptionViewModel(
             // not fabricate WARN_14.
             val phase = ReminderPhase.fromDaysLeft(sub.daysUntilContractExpiry())
             if (phase != null) {
+                val snoozeDetails: String? = context.getString(
+                    com.substrack.R.string.action_details_snooze_until,
+                    DateUtils.formatDateTime(dismissedUntil)
+                )
                 recordNotificationHistory(
                     subscriptionId = subscriptionId,
                     phase = phase,
                     action = NotificationAction.SNOOZE,
                     snoozeUntil = dismissedUntil,
-                    actionDetails = context.getString(
-                        com.substrack.R.string.action_details_snooze_until,
-                        DateUtils.formatDateTime(dismissedUntil)
-                    )
+                    actionDetails = snoozeDetails
+                )
+                recordEvent(
+                    subscriptionId = subscriptionId,
+                    subscriptionName = sub.name,
+                    type = SubscriptionEventType.REMINDER_ACTION,
+                    details = snoozeDetails
                 )
             }
             dismissedUntil
@@ -339,6 +411,12 @@ class SubscriptionViewModel(
                     actionDetails = actionDetails,
                     dismissDuration = days
                 )
+                recordEvent(
+                    subscriptionId = subscriptionId,
+                    subscriptionName = sub.name,
+                    type = SubscriptionEventType.REMINDER_ACTION,
+                    details = actionDetails
+                )
             }
             updated.dismissedUntil
         }
@@ -360,11 +438,18 @@ class SubscriptionViewModel(
         dao.update(sub.clearDismissal().copy(lastNotifiedDate = null))
         val phase = ReminderPhase.fromDaysLeft(sub.daysUntilContractExpiry())
         if (phase != null) {
+            val cancelDetails: String? = context.getString(com.substrack.R.string.action_details_snooze_cancelled)
             recordNotificationHistory(
                 subscriptionId = subscriptionId,
                 phase = phase,
                 action = NotificationAction.SNOOZE,
-                actionDetails = context.getString(com.substrack.R.string.action_details_snooze_cancelled)
+                actionDetails = cancelDetails
+            )
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.REMINDER_ACTION,
+                details = cancelDetails
             )
         }
     }
@@ -387,11 +472,21 @@ class SubscriptionViewModel(
             val currentPhase = ReminderPhase.fromDaysLeft(sub.daysUntilContractExpiry()) ?: ReminderPhase.WARN_14
             val updated = sub.prolongedContract(extraMonths)
             dao.update(updated)
+            val prolongDetails: String? = context.getString(
+                com.substrack.R.string.action_details_prolongated,
+                context.resources.getQuantityString(com.substrack.R.plurals.duration_months, extraMonths, extraMonths)
+            )
             recordNotificationHistory(
                 subscriptionId = subscriptionId,
                 phase = currentPhase,
                 action = NotificationAction.PROLONGATE,
-                actionDetails = context.getString(com.substrack.R.string.action_details_prolongated, context.resources.getQuantityString(com.substrack.R.plurals.duration_months, extraMonths, extraMonths))
+                actionDetails = prolongDetails
+            )
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.REMINDER_ACTION,
+                details = prolongDetails
             )
             true
         }
@@ -420,6 +515,11 @@ class SubscriptionViewModel(
                 action = NotificationAction.TERMINATE,
                 actionDetails = context.getString(com.substrack.R.string.action_details_terminated)
             )
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.TERMINATED
+            )
         }
     }
 
@@ -444,6 +544,11 @@ class SubscriptionViewModel(
                 action = NotificationAction.RESTORE,
                 actionDetails = context.getString(com.substrack.R.string.action_details_restored)
             )
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.RESTORED
+            )
         }
     }
 
@@ -454,7 +559,8 @@ class SubscriptionViewModel(
      * ACTIVE; SUSPENDED and TERMINATED subscriptions are left untouched.
      * Any active snooze ([Subscription.dismissedUntil]) is cleared so it cannot
      * silently suppress reminders after a later resume.
-     * No notification history is recorded for suspend/resume.
+     * A SUSPENDED event is recorded in the unified history (no notification-history
+     * row is written for suspend/resume).
      * @param subscriptionId ID of the subscription to suspend
      */
     suspend fun suspendSubscription(subscriptionId: Long) {
@@ -462,13 +568,19 @@ class SubscriptionViewModel(
             val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
             if (sub.status != SubscriptionStatus.ACTIVE) return@withContext
             dao.update(sub.copy(status = SubscriptionStatus.SUSPENDED, dismissedUntil = null))
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.SUSPENDED
+            )
         }
     }
 
     /**
      * Resume a suspended subscription back to ACTIVE. Only transitions from
      * SUSPENDED; ACTIVE and TERMINATED subscriptions are left untouched.
-     * No notification history is recorded for suspend/resume.
+     * A RESUMED event is recorded in the unified history (no notification-history
+     * row is written for suspend/resume).
      * @param subscriptionId ID of the subscription to resume
      */
     suspend fun resumeSubscription(subscriptionId: Long) {
@@ -476,6 +588,11 @@ class SubscriptionViewModel(
             val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
             if (sub.status != SubscriptionStatus.SUSPENDED) return@withContext
             dao.update(sub.copy(status = SubscriptionStatus.ACTIVE))
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.RESUMED
+            )
         }
     }
 
@@ -519,6 +636,11 @@ class SubscriptionViewModel(
                 phase = phase,
                 action = NotificationAction.NONE
             )
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.REMINDER_SENT
+            )
         }
     }
 
@@ -531,6 +653,11 @@ class SubscriptionViewModel(
         withContext(Dispatchers.IO) {
             val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
             dao.update(sub.copy(remindersEnabled = config.enabled))
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.REMINDER_CONFIG
+            )
         }
     }
 
@@ -543,6 +670,11 @@ class SubscriptionViewModel(
         withContext(Dispatchers.IO) {
             val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
             dao.update(sub.copy(reminderType = reminderType, customReminderDays = null))
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.REMINDER_CONFIG
+            )
         }
     }
 

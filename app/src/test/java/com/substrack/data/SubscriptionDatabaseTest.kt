@@ -117,11 +117,12 @@ class SubscriptionDatabaseTest {
         val m = migrations.firstOrNull { it.startVersion == 15 && it.endVersion == 16 }
         assertNotNull(
             "MIGRATION_15_16 (is_active -> status) must be exposed on SubscriptionDatabase.Companion; " +
-                "found: ${migrations.map { "${it.startVersion}->${it.endVersion}" }}"
+                "found: ${migrations.map { "${it.startVersion}->${it.endVersion}" }}",
+            m
         )
-        // And it must be the very last step of the chain (version 16 is the latest schema).
-        assertEquals(16, latestExportedSchemaVersion())
-        assertEquals(16, migrations.maxOf { it.endVersion })
+        // The "chain reaches the latest exported schema version" invariant is covered
+        // dynamically by the contiguous-chain tests; 15→16 is no longer the last step
+        // (MIGRATION_16_17 adds the subscription_events table).
     }
 
     @Test
@@ -364,9 +365,17 @@ class SubscriptionDatabaseTest {
             .joinToString("\n")
 
     @Test
-    fun `MIGRATIONS array exists and covers versions 1 to 16 in order`() {
+    fun `MIGRATIONS array is contiguous and reaches the latest schema version`() {
         val raw = readMigrationsArray()
-        assertEquals("MIGRATIONS array must hold exactly 15 migrations (1->2 .. 15->16)", 15, raw.size)
+        // Derive the expected count from the latest exported schema version so the
+        // test does not break on every future migration (chain is 1->2 .. (n-1)->n,
+        // i.e. n-1 migrations for version n).
+        val latest = latestExportedSchemaVersion()
+        assertEquals(
+            "MIGRATIONS array must hold exactly ${latest - 1} migrations (1->2 .. ${latest - 1}->${latest})",
+            latest - 1,
+            raw.size
+        )
 
         raw.forEachIndexed { i, element ->
             assertTrue(
@@ -383,10 +392,10 @@ class SubscriptionDatabaseTest {
             assertEquals(i + 2, m.endVersion)
         }
 
-        // The chain must end exactly at the latest exported schema version (16).
+        // The chain must end exactly at the latest exported schema version.
         assertEquals(
             "MIGRATIONS must reach the latest exported schema version",
-            latestExportedSchemaVersion(),
+            latest,
             (raw.last() as Migration).endVersion
         )
     }

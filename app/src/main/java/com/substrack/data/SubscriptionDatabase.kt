@@ -12,14 +12,15 @@ import java.io.File
  * Room database for subscriptions.
  */
 @Database(
-    entities = [Subscription::class, NotificationHistory::class],
-    version = 16,
+    entities = [Subscription::class, NotificationHistory::class, SubscriptionEvent::class],
+    version = 17,
     exportSchema = true
 )
 abstract class SubscriptionDatabase : RoomDatabase() {
 
     abstract fun subscriptionDao(): SubscriptionDao
     abstract fun notificationHistoryDao(): NotificationHistoryDao
+    abstract fun subscriptionEventDao(): SubscriptionEventDao
 
     companion object {
         @Volatile
@@ -358,11 +359,32 @@ abstract class SubscriptionDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Create the unified event-history table ("Historie událostí").
+                // The old notification_history table is intentionally left in place
+                // for now (it is dropped in a later step, once the UI has moved to
+                // the new screen). No DROP/ADD/RENAME COLUMN is used here.
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS subscription_events (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        subscription_id INTEGER,
+                        subscription_name TEXT NOT NULL,
+                        event_type TEXT NOT NULL,
+                        timestamp INTEGER NOT NULL,
+                        details TEXT
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_subscription_events_subscription_id ON subscription_events (subscription_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_subscription_events_timestamp ON subscription_events (timestamp)")
+            }
+        }
+
         private val MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
             MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
             MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
-            MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16
+            MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17
         )
 
         fun getDatabase(context: Context): SubscriptionDatabase {

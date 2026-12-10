@@ -63,7 +63,12 @@ class SubsTrackApp : Application() {
 
     val viewModel: SubscriptionViewModel by lazy {
         try {
-            SubscriptionViewModel(database.subscriptionDao(), database.notificationHistoryDao(), this)
+            SubscriptionViewModel(
+                database.subscriptionDao(),
+                database.notificationHistoryDao(),
+                this,
+                database.subscriptionEventDao()
+            )
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize ViewModel", e)
             throw e
