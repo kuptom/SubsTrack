@@ -21,8 +21,7 @@ import org.junit.Test
  *     custom day count), leaving all other subscription fields untouched.
  *  2) It is a safe no-op for an unknown subscription id.
  *
- * Plain JVM tests in the same style as [ReminderHistoryFlowTest]: hand-written in-memory
- * DAOs ([StubSubscriptionDao], [StubNotificationHistoryDao]) and a no-op [StubContext].
+ * Plain JVM tests: hand-written in-memory DAO ([StubSubscriptionDao]) and a no-op [StubContext].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class UpdateReminderTypeTest {
@@ -38,7 +37,7 @@ class UpdateReminderTypeTest {
     )
 
     private fun viewModelFor(dao: StubSubscriptionDao): SubscriptionViewModel =
-        SubscriptionViewModel(dao, StubNotificationHistoryDao(), StubContext())
+        SubscriptionViewModel(dao, StubContext())
 
     @Before
     fun setMainDispatcher() {

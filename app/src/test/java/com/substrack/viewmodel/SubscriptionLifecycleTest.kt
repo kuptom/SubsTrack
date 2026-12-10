@@ -1,7 +1,6 @@
 package com.substrack.viewmodel
 
 import com.substrack.data.ContractDurationType
-import com.substrack.data.NotificationAction
 import com.substrack.data.ReminderType
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionStatus
@@ -18,19 +17,14 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for the subscription lifecycle state model (Task 1):
+ * Unit tests for the subscription lifecycle state model:
  *  1) [SubscriptionViewModel.suspendSubscription] / [SubscriptionViewModel.resumeSubscription]
  *     / [SubscriptionViewModel.terminateSubscription] / [SubscriptionViewModel.restoreSubscription]
  *     transition rules (including no-ops from invalid source states).
- *  2) Notification-history recording: terminate records a TERMINATE row, restore records
- *     a RESTORE row, suspend/resume record NOTHING.
- *  3) Worker gate: [SubscriptionViewModel.getSubscriptionsNeedingNotification] excludes
+ *  2) Worker gate: [SubscriptionViewModel.getSubscriptionsNeedingNotification] excludes
  *     SUSPENDED (and TERMINATED) subscriptions via the `isActive` filter.
  *
- * Plain JVM tests in the same style as [ReminderHistoryFlowTest]: hand-written in-memory
- * DAOs ([StubSubscriptionDao], [StubNotificationHistoryDao]) and a no-op [StubContext].
- * NOTE: actionDetails (context.getString(R.string.action_details_*)) is deliberately not
- * asserted — Context.getString is FINAL in android.jar and returns null on the JVM.
+ * Plain JVM tests: hand-written in-memory DAO ([StubSubscriptionDao]) and a no-op [StubContext].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SubscriptionLifecycleTest {
@@ -52,10 +46,8 @@ class SubscriptionLifecycleTest {
         reminderType = ReminderType.TWO_WEEKS
     )
 
-    private fun viewModelFor(
-        dao: StubSubscriptionDao,
-        historyDao: StubNotificationHistoryDao
-    ): SubscriptionViewModel = SubscriptionViewModel(dao, historyDao, StubContext())
+    private fun viewModelFor(dao: StubSubscriptionDao): SubscriptionViewModel =
+        SubscriptionViewModel(dao, StubContext())
 
     @Before
     fun setMainDispatcher() {
@@ -74,40 +66,34 @@ class SubscriptionLifecycleTest {
     @Test
     fun `suspendSubscription transitions ACTIVE to SUSPENDED`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(sub(1L, SubscriptionStatus.ACTIVE)))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         viewModel.suspendSubscription(1L)
 
         assertEquals(SubscriptionStatus.SUSPENDED, dao.getSubscriptionById(1L)?.status)
-        assertEquals("suspend must not record any history row", 0, historyDao.inserted.size)
         assertEquals("suspend must issue exactly one update", 1, dao.updated.size)
     }
 
     @Test
     fun `suspendSubscription is a no-op when already SUSPENDED`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(sub(1L, SubscriptionStatus.SUSPENDED)))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         viewModel.suspendSubscription(1L)
 
         assertEquals(SubscriptionStatus.SUSPENDED, dao.getSubscriptionById(1L)?.status)
         assertTrue("no-op suspend must not call update", dao.updated.isEmpty())
-        assertEquals(0, historyDao.inserted.size)
     }
 
     @Test
     fun `suspendSubscription is a no-op when TERMINATED`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(sub(1L, SubscriptionStatus.TERMINATED)))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         viewModel.suspendSubscription(1L)
 
         assertEquals(SubscriptionStatus.TERMINATED, dao.getSubscriptionById(1L)?.status)
         assertTrue("no-op suspend must not call update", dao.updated.isEmpty())
-        assertEquals(0, historyDao.inserted.size)
     }
 
     // ────────────────────────────────────────────────────────────
@@ -117,40 +103,34 @@ class SubscriptionLifecycleTest {
     @Test
     fun `resumeSubscription transitions SUSPENDED to ACTIVE`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(sub(1L, SubscriptionStatus.SUSPENDED)))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         viewModel.resumeSubscription(1L)
 
         assertEquals(SubscriptionStatus.ACTIVE, dao.getSubscriptionById(1L)?.status)
-        assertEquals("resume must not record any history row", 0, historyDao.inserted.size)
         assertEquals(1, dao.updated.size)
     }
 
     @Test
     fun `resumeSubscription is a no-op when already ACTIVE`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(sub(1L, SubscriptionStatus.ACTIVE)))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         viewModel.resumeSubscription(1L)
 
         assertEquals(SubscriptionStatus.ACTIVE, dao.getSubscriptionById(1L)?.status)
         assertTrue("no-op resume must not call update", dao.updated.isEmpty())
-        assertEquals(0, historyDao.inserted.size)
     }
 
     @Test
     fun `resumeSubscription is a no-op when TERMINATED`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(sub(1L, SubscriptionStatus.TERMINATED)))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         viewModel.resumeSubscription(1L)
 
         assertEquals(SubscriptionStatus.TERMINATED, dao.getSubscriptionById(1L)?.status)
         assertTrue("no-op resume must not call update", dao.updated.isEmpty())
-        assertEquals(0, historyDao.inserted.size)
     }
 
     // ────────────────────────────────────────────────────────────
@@ -158,44 +138,36 @@ class SubscriptionLifecycleTest {
     // ────────────────────────────────────────────────────────────
 
     @Test
-    fun `terminateSubscription transitions ACTIVE to TERMINATED and records a TERMINATE row`() = runBlocking {
+    fun `terminateSubscription transitions ACTIVE to TERMINATED`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(sub(1L, SubscriptionStatus.ACTIVE)))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         viewModel.terminateSubscription(1L)
 
         assertEquals(SubscriptionStatus.TERMINATED, dao.getSubscriptionById(1L)?.status)
-        assertEquals("exactly one history row expected", 1, historyDao.inserted.size)
-        val entry = historyDao.inserted.single()
-        assertEquals(1L, entry.subscriptionId)
-        assertEquals(NotificationAction.TERMINATE, entry.userAction)
+        assertEquals(1, dao.updated.size)
     }
 
     @Test
-    fun `terminateSubscription transitions SUSPENDED to TERMINATED and records a TERMINATE row`() = runBlocking {
+    fun `terminateSubscription transitions SUSPENDED to TERMINATED`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(sub(1L, SubscriptionStatus.SUSPENDED)))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         viewModel.terminateSubscription(1L)
 
         assertEquals(SubscriptionStatus.TERMINATED, dao.getSubscriptionById(1L)?.status)
-        assertEquals("exactly one history row expected", 1, historyDao.inserted.size)
-        assertEquals(NotificationAction.TERMINATE, historyDao.inserted.single().userAction)
+        assertEquals(1, dao.updated.size)
     }
 
     @Test
     fun `terminateSubscription is a no-op when already TERMINATED`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(sub(1L, SubscriptionStatus.TERMINATED)))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         viewModel.terminateSubscription(1L)
 
         assertEquals(SubscriptionStatus.TERMINATED, dao.getSubscriptionById(1L)?.status)
         assertTrue("no-op terminate must not call update", dao.updated.isEmpty())
-        assertEquals("no-op terminate must not record history", 0, historyDao.inserted.size)
     }
 
     // ────────────────────────────────────────────────────────────
@@ -203,44 +175,36 @@ class SubscriptionLifecycleTest {
     // ────────────────────────────────────────────────────────────
 
     @Test
-    fun `restoreSubscription transitions TERMINATED to ACTIVE and records a RESTORE row`() = runBlocking {
+    fun `restoreSubscription transitions TERMINATED to ACTIVE`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(sub(1L, SubscriptionStatus.TERMINATED)))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         viewModel.restoreSubscription(1L)
 
         assertEquals(SubscriptionStatus.ACTIVE, dao.getSubscriptionById(1L)?.status)
-        assertEquals("exactly one history row expected", 1, historyDao.inserted.size)
-        val entry = historyDao.inserted.single()
-        assertEquals(1L, entry.subscriptionId)
-        assertEquals("restore must record RESTORE (not the legacy REACTIVATE)", NotificationAction.RESTORE, entry.userAction)
+        assertEquals(1, dao.updated.size)
     }
 
     @Test
     fun `restoreSubscription is a no-op when already ACTIVE`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(sub(1L, SubscriptionStatus.ACTIVE)))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         viewModel.restoreSubscription(1L)
 
         assertEquals(SubscriptionStatus.ACTIVE, dao.getSubscriptionById(1L)?.status)
         assertTrue("no-op restore must not call update", dao.updated.isEmpty())
-        assertEquals("no-op restore must not record history", 0, historyDao.inserted.size)
     }
 
     @Test
     fun `restoreSubscription is a no-op when SUSPENDED`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(sub(1L, SubscriptionStatus.SUSPENDED)))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         viewModel.restoreSubscription(1L)
 
         assertEquals(SubscriptionStatus.SUSPENDED, dao.getSubscriptionById(1L)?.status)
         assertTrue("no-op restore must not call update", dao.updated.isEmpty())
-        assertEquals("no-op restore must not record history", 0, historyDao.inserted.size)
     }
 
     // ────────────────────────────────────────────────────────────
@@ -248,21 +212,16 @@ class SubscriptionLifecycleTest {
     // ────────────────────────────────────────────────────────────
 
     @Test
-    fun `full lifecycle ACTIVE to SUSPENDED to TERMINATED to ACTIVE records exactly TERMINATE and RESTORE rows`() = runBlocking {
+    fun `full lifecycle ACTIVE to SUSPENDED to TERMINATED to ACTIVE round-trips cleanly`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(sub(1L, SubscriptionStatus.ACTIVE)))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
-        viewModel.suspendSubscription(1L)   // ACTIVE -> SUSPENDED, no history
-        viewModel.terminateSubscription(1L) // SUSPENDED -> TERMINATED, TERMINATE row
-        viewModel.restoreSubscription(1L)   // TERMINATED -> ACTIVE, RESTORE row
+        viewModel.suspendSubscription(1L)   // ACTIVE -> SUSPENDED
+        viewModel.terminateSubscription(1L) // SUSPENDED -> TERMINATED
+        viewModel.restoreSubscription(1L)   // TERMINATED -> ACTIVE
 
         assertEquals(SubscriptionStatus.ACTIVE, dao.getSubscriptionById(1L)?.status)
-        assertEquals(
-            "only terminate and restore record history, in that order",
-            listOf(NotificationAction.TERMINATE, NotificationAction.RESTORE),
-            historyDao.inserted.map { it.userAction }
-        )
+        assertEquals("one update per transition", 3, dao.updated.size)
     }
 
     // ────────────────────────────────────────────────────────────
@@ -275,8 +234,7 @@ class SubscriptionLifecycleTest {
         val suspended = sub(2L, SubscriptionStatus.SUSPENDED, name = "Suspended")
         val terminated = sub(3L, SubscriptionStatus.TERMINATED, name = "Terminated")
         val dao = StubSubscriptionDao(listOf(active, suspended, terminated))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         val needing = viewModel.getSubscriptionsNeedingNotification()
 
@@ -292,8 +250,7 @@ class SubscriptionLifecycleTest {
         val suspended = sub(1L, SubscriptionStatus.SUSPENDED)
         val terminated = sub(2L, SubscriptionStatus.TERMINATED)
         val dao = StubSubscriptionDao(listOf(suspended, terminated))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         val needing = viewModel.getSubscriptionsNeedingNotification()
 

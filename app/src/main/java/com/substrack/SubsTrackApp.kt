@@ -65,7 +65,6 @@ class SubsTrackApp : Application() {
         try {
             SubscriptionViewModel(
                 database.subscriptionDao(),
-                database.notificationHistoryDao(),
                 this,
                 database.subscriptionEventDao()
             )

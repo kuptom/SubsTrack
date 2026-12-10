@@ -376,7 +376,7 @@ Renew it now or cancel to avoid unwanted charges.</string>
     <string name="backup_export_confirm_message">Subscriptions, notification history and preferences will be saved to a JSON file.
 
 This file contains personal data. Keep it safe.</string>
-    <string name="backup_export_saved">Backup saved: %1$d subscriptions, %2$d history entries</string>
+    <string name="backup_export_saved">Backup saved: %1$d subscriptions</string>
     <string name="backup_export_failed">Export failed: %1$s</string>
     <string name="backup_never_exported">Not yet exported</string>
     <string name="backup_never_exported_desc">Create a backup now to save a copy of your data.</string>
@@ -388,9 +388,9 @@ This file contains personal data. Keep it safe.</string>
     <string name="backup_import_replace_button">Replace all data</string>
     <string name="backup_import_merge_button">Merge data</string>
     <string name="backup_import_confirm_title">Replace all data?</string>
-    <string name="backup_import_confirm_message">This will permanently delete %1$d current subscriptions and %2$d history entries, then import the backup.</string>
+    <string name="backup_import_confirm_message">This will permanently delete %1$d current subscriptions, then import the backup.</string>
     <string name="backup_import_delete_warning">Delete &amp; restore</string>
-    <string name="backup_import_success">Restored: %1$d subscriptions, %2$d history entries</string>
+    <string name="backup_import_success">Restored: %1$d subscriptions</string>
     <string name="backup_import_error_title">Restore failed</string>
     <string name="backup_import_error_desc">The import failed atomically — no local data was changed. Check the warnings below.</string>
     <string name="backup_merge_confirm_title">Merge data?</string>
@@ -401,7 +401,7 @@ This file contains personal data. Keep it safe.</string>
     <string name="backup_info_1">Backups include subscriptions, notification history and preferences (theme, language, currency, sort).</string>
     <string name="backup_info_2">The backup file is saved locally — this app does not upload it anywhere.</string>
     <string name="backup_info_3">Keep your backup file safe: it contains personal data.</string>
-    <string name="backup_counts_line">Subscriptions: %1$d · History: %2$d</string>
+    <string name="backup_counts_line">Subscriptions: %1$d</string>
     <string name="backup_app_version_line">App version: %1$s</string>
     <string name="backup_created_at_line">Created: %1$s</string>
     <string name="backup_prefs_line">Theme: %1$s · Language: %2$s · Currency: %3$s · Sort: %4$s</string>

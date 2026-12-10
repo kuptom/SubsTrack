@@ -1,7 +1,6 @@
 package com.substrack.viewmodel
 
 import com.substrack.data.ContractDurationType
-import com.substrack.data.NotificationAction
 import com.substrack.data.ReminderPhase
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionStatus
@@ -31,12 +30,11 @@ import org.junit.Test
  *       (b) an expired dismissedUntil + old lastNotifiedDate (>24h) → the subscription
  *           IS eligible again.
  *  3) SubscriptionViewModel.markNotificationSent() persists markAsNotified():
- *     dismissedUntil == null and lastNotifiedDate ≈ now, plus a NONE-action history entry.
+ *     dismissedUntil == null and lastNotifiedDate ≈ now.
  *
  * Plain JVM tests (no Robolectric) following the SnoozeProlongateTest pattern:
- * hand-written in-memory DAOs ([StubSubscriptionDao], [StubNotificationHistoryDao])
- * and a minimal [FakeContext] (ContextWrapper(null) — recordNotificationHistory with a
- * NONE action does not read string resources).
+ * hand-written in-memory DAO ([StubSubscriptionDao]) and a minimal [FakeContext]
+ * (ContextWrapper(null) — the code paths under test do not read string resources).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NotificationResendFixTest {
@@ -44,15 +42,13 @@ class NotificationResendFixTest {
     private val DAY_MS = 86_400_000L
 
     /**
-     * Minimal Context fake. markNotificationSent → recordNotificationHistory(action = NONE)
-     * never reads resources, so a null-backed ContextWrapper is sufficient here.
+     * Minimal Context fake. The code paths under test never read resources,
+     * so a null-backed ContextWrapper is sufficient here.
      */
     class FakeContext : android.content.ContextWrapper(null)
 
-    private fun viewModelFor(
-        dao: StubSubscriptionDao,
-        historyDao: StubNotificationHistoryDao
-    ): SubscriptionViewModel = SubscriptionViewModel(dao, historyDao, FakeContext())
+    private fun viewModelFor(dao: StubSubscriptionDao): SubscriptionViewModel =
+        SubscriptionViewModel(dao, FakeContext())
 
     /**
      * Eligible fixture: active, reminders enabled (default), contract ending 100 days
@@ -128,7 +124,7 @@ class NotificationResendFixTest {
         )
         val eligible = eligibleSub(id = 2L) // control: no dismissal, no prior notification
         val dao = StubSubscriptionDao(listOf(suppressed, eligible))
-        val viewModel = viewModelFor(dao, StubNotificationHistoryDao())
+        val viewModel = viewModelFor(dao)
 
         val result = runBlocking { viewModel.getSubscriptionsNeedingNotification() }
 
@@ -150,7 +146,7 @@ class NotificationResendFixTest {
             lastNotifiedDate = now - 1L * DAY_MS // both guards would suppress; single sub only
         )
         val dao = StubSubscriptionDao(listOf(suppressed))
-        val viewModel = viewModelFor(dao, StubNotificationHistoryDao())
+        val viewModel = viewModelFor(dao)
 
         val result = runBlocking { viewModel.getSubscriptionsNeedingNotification() }
 
@@ -166,7 +162,7 @@ class NotificationResendFixTest {
             lastNotifiedDate = now - 3L * DAY_MS // last notified > 24h ago
         )
         val dao = StubSubscriptionDao(listOf(eligible))
-        val viewModel = viewModelFor(dao, StubNotificationHistoryDao())
+        val viewModel = viewModelFor(dao)
 
         val result = runBlocking { viewModel.getSubscriptionsNeedingNotification() }
 
@@ -184,7 +180,7 @@ class NotificationResendFixTest {
             lastNotifiedDate = now - 2L * 60L * 60L * 1000L // 2 hours ago (< 24h)
         )
         val dao = StubSubscriptionDao(listOf(recentlyNotified))
-        val viewModel = viewModelFor(dao, StubNotificationHistoryDao())
+        val viewModel = viewModelFor(dao)
 
         val result = runBlocking { viewModel.getSubscriptionsNeedingNotification() }
 
@@ -204,8 +200,7 @@ class NotificationResendFixTest {
             lastNotifiedDate = now - 3L * DAY_MS
         )
         val dao = StubSubscriptionDao(listOf(sub))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         val before = System.currentTimeMillis()
         runBlocking { viewModel.markNotificationSent(42L, ReminderPhase.WARN_30) }
@@ -218,20 +213,13 @@ class NotificationResendFixTest {
             "lastNotifiedDate should be ~now after send",
             stored.lastNotifiedDate != null && stored.lastNotifiedDate in before..after
         )
-
-        // History recorded with the given phase and NONE action.
-        assertEquals("exactly one history entry expected", 1, historyDao.inserted.size)
-        val entry = historyDao.inserted.single()
-        assertEquals(42L, entry.subscriptionId)
-        assertEquals(ReminderPhase.WARN_30, entry.phase)
-        assertEquals(NotificationAction.NONE, entry.userAction)
     }
 
     @Test
     fun `after markNotificationSent the sub is not re-notified within 24h`() {
         val sub = eligibleSub(id = 7L, lastNotifiedDate = null)
         val dao = StubSubscriptionDao(listOf(sub))
-        val viewModel = viewModelFor(dao, StubNotificationHistoryDao())
+        val viewModel = viewModelFor(dao)
 
         runBlocking { viewModel.markNotificationSent(7L, ReminderPhase.WARN_30) }
 
@@ -246,12 +234,10 @@ class NotificationResendFixTest {
     fun `markNotificationSent with non-existent id does nothing`() {
         val sub = eligibleSub(id = 1L)
         val dao = StubSubscriptionDao(listOf(sub))
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
 
         runBlocking { viewModel.markNotificationSent(999L, ReminderPhase.WARN_30) } // must not crash
 
         assertTrue("no subscription update expected", dao.updated.isEmpty())
-        assertTrue("no history entry expected", historyDao.inserted.isEmpty())
     }
 }

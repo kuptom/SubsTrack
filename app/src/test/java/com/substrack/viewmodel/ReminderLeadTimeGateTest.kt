@@ -59,8 +59,7 @@ class ReminderLeadTimeGateTest {
 
     private fun needsNotification(vararg subs: Subscription): List<Pair<Subscription, ReminderPhase>> {
         val dao = StubSubscriptionDao(subs.toList())
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = SubscriptionViewModel(dao, historyDao, StubContext())
+        val viewModel = SubscriptionViewModel(dao, StubContext())
         return runBlocking { viewModel.getSubscriptionsNeedingNotification() }
     }
 

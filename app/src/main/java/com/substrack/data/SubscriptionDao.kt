@@ -43,20 +43,9 @@ interface SubscriptionDao {
     // signatures are intentionally untouched.
     // ────────────────────────────────────────────────────────────────
 
-    /** Delete every notification history row. */
-    @Query("DELETE FROM notification_history")
-    suspend fun deleteAllHistoryForBackup(): Int
-
     /** Delete every subscription row. */
     @Query("DELETE FROM subscriptions")
     suspend fun deleteAllSubscriptionsForBackup(): Int
-
-    /** Delete all subscriptions and all notification history atomically. */
-    @Transaction
-    suspend fun deleteAllSubscriptionsAndHistoryForBackup() {
-        deleteAllHistoryForBackup()
-        deleteAllSubscriptionsForBackup()
-    }
 
     /**
      * Plain INSERT of a subscription row with an explicit id (no OR REPLACE).
@@ -96,42 +85,13 @@ interface SubscriptionDao {
     ): Long
 
     /**
-     * Plain INSERT of a notification history row with an explicit id (no OR REPLACE).
-     * Used inside the atomic import transactions; a conflict rolls the transaction back.
-     */
-    @Query(
-        """
-        INSERT INTO notification_history
-            (id, subscription_id, phase, sent_at, acknowledged, user_action,
-             snooze_until, action_details, dismiss_duration, channel_id)
-        VALUES
-            (:id, :subscriptionId, :phase, :sentAt, :acknowledged, :userAction,
-             :snoozeUntil, :actionDetails, :dismissDuration, :channelId)
-        """
-    )
-    suspend fun insertHistoryRow(
-        id: Long,
-        subscriptionId: Long,
-        phase: String,
-        sentAt: Long,
-        acknowledged: Boolean,
-        userAction: String?,
-        snoozeUntil: Long?,
-        actionDetails: String?,
-        dismissDuration: Int?,
-        channelId: String?
-    ): Long
-
-    /**
-     * Atomically replace all subscriptions and notification history with the backup.
+     * Atomically replace all subscriptions with the backup.
      * Any failure rolls the whole transaction back — no partial data.
      */
     @Transaction
     suspend fun replaceAllAndImport(
-        subscriptions: List<Subscription>,
-        history: List<NotificationHistory>
+        subscriptions: List<Subscription>
     ): ImportCounts {
-        deleteAllHistoryForBackup()
         deleteAllSubscriptionsForBackup()
         var subCount = 0
         for (sub in subscriptions) {
@@ -155,23 +115,7 @@ interface SubscriptionDao {
             )
             subCount++
         }
-        var histCount = 0
-        for (h in history) {
-            insertHistoryRow(
-                id = h.id,
-                subscriptionId = h.subscriptionId,
-                phase = h.phase.name,
-                sentAt = h.sentAt,
-                acknowledged = h.acknowledged,
-                userAction = h.userAction?.name,
-                snoozeUntil = h.snoozeUntil,
-                actionDetails = h.actionDetails,
-                dismissDuration = h.dismissDuration,
-                channelId = h.channelId
-            )
-            histCount++
-        }
-        return ImportCounts(subscriptions = subCount, history = histCount)
+        return ImportCounts(subscriptions = subCount)
     }
 
     /**
@@ -181,8 +125,7 @@ interface SubscriptionDao {
      */
     @Transaction
     suspend fun mergeAllImports(
-        subscriptionsToInsert: List<Subscription>,
-        historiesToInsert: List<NotificationHistory>
+        subscriptionsToInsert: List<Subscription>
     ): ImportCounts {
         var subCount = 0
         for (sub in subscriptionsToInsert) {
@@ -206,23 +149,7 @@ interface SubscriptionDao {
             )
             subCount++
         }
-        var histCount = 0
-        for (h in historiesToInsert) {
-            insertHistoryRow(
-                id = h.id,
-                subscriptionId = h.subscriptionId,
-                phase = h.phase.name,
-                sentAt = h.sentAt,
-                acknowledged = h.acknowledged,
-                userAction = h.userAction?.name,
-                snoozeUntil = h.snoozeUntil,
-                actionDetails = h.actionDetails,
-                dismissDuration = h.dismissDuration,
-                channelId = h.channelId
-            )
-            histCount++
-        }
-        return ImportCounts(subscriptions = subCount, history = histCount)
+        return ImportCounts(subscriptions = subCount)
     }
 
     /**
@@ -265,99 +192,7 @@ interface SubscriptionDao {
 
 }
 
-/**
- * Data Access Object for notification history table.
- */
-@Dao
-interface NotificationHistoryDao {
-
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insert(history: NotificationHistory): Long
-
-    @Query("SELECT * FROM notification_history WHERE subscription_id = :subscriptionId ORDER BY sent_at DESC")
-    fun getHistoryBySubscription(subscriptionId: Long): Flow<List<NotificationHistory>>
-
-    @Query("SELECT * FROM notification_history WHERE subscription_id = :subscriptionId ORDER BY sent_at DESC LIMIT :limit")
-    suspend fun getRecentHistory(subscriptionId: Long, limit: Int = 50): List<NotificationHistory>
-
-    @Query("DELETE FROM notification_history WHERE subscription_id = :subscriptionId")
-    suspend fun clearHistoryForSubscription(subscriptionId: Long)
-
-    /** Get all notification history entries across all subscriptions, ordered by sent_at. */
-    @Query("SELECT * FROM notification_history ORDER BY sent_at DESC LIMIT :limit")
-    suspend fun getAllRecent(limit: Int = 100): List<NotificationHistory>
-
-    /**
-     * Observe the most recent notification history entries across all subscriptions,
-     * newest first (bounded to the latest 500 rows; ties broken by id DESC so the
-     * order is deterministic). Distinct name from the suspend [getAllHistory] (backup)
-     * below — Kotlin does not allow two members with identical parameters and
-     * different return types.
-     */
-    @Query("SELECT * FROM notification_history ORDER BY sent_at DESC, id DESC LIMIT 500")
-    fun getAllHistoryFlow(): Flow<List<NotificationHistory>>
-
-    /** Get notification history filtered by user action. */
-    @Query("SELECT * FROM notification_history WHERE subscription_id = :subscriptionId AND user_action = :action ORDER BY sent_at DESC LIMIT :limit")
-    fun getHistoryByAction(subscriptionId: Long, action: String?, limit: Int = 50): Flow<List<NotificationHistory>>
-
-    /** Get count of notifications by phase. */
-    @Query("SELECT phase, COUNT(*) as count FROM notification_history WHERE subscription_id = :subscriptionId GROUP BY phase")
-    suspend fun getPhaseCounts(subscriptionId: Long): List<PhaseCount>
-
-    // ────────────────────────────────────────────────────────────────
-    // Backup/restore DAO methods (added for BackupManager). Existing
-    // signatures are intentionally untouched.
-    // ────────────────────────────────────────────────────────────────
-
-    /** Get every notification history row, newest first. */
-    @Query("SELECT * FROM notification_history ORDER BY sent_at DESC")
-    suspend fun getAllHistory(): List<NotificationHistory>
-
-    /** Get every local notification history id (for merge-mode dedup). */
-    @Query("SELECT id FROM notification_history")
-    suspend fun getAllHistoryIds(): List<Long>
-
-    /**
-     * Insert a history row with an explicit id (used by backup/restore).
-     * INSERT OR REPLACE keeps re-imports idempotent and preserves ids.
-     */
-    @Query(
-        """
-        INSERT OR REPLACE INTO notification_history
-            (id, subscription_id, phase, sent_at, acknowledged, user_action,
-             snooze_until, action_details, dismiss_duration, channel_id)
-        VALUES
-            (:id, :subscriptionId, :phase, :sentAt, :acknowledged, :userAction,
-             :snoozeUntil, :actionDetails, :dismissDuration, :channelId)
-        """
-    )
-    suspend fun insertHistoryWithId(
-        id: Long,
-        subscriptionId: Long,
-        phase: String,
-        sentAt: Long,
-        acknowledged: Boolean,
-        userAction: String?,
-        snoozeUntil: Long?,
-        actionDetails: String?,
-        dismissDuration: Int?,
-        channelId: String?
-    ): Long
-
-}
-
-/**
- * Simple data class for phase count aggregation.
- * Uses @ColumnInfo for Room query result mapping.
- */
-data class PhaseCount(
-    val phase: String,
-    val count: Int
-)
-
 /** Result of an atomic backup import transaction. */
 data class ImportCounts(
-    val subscriptions: Int,
-    val history: Int
+    val subscriptions: Int
 )

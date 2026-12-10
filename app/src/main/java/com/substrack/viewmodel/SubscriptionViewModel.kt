@@ -3,8 +3,6 @@ package com.substrack.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.substrack.data.NotificationAction
-import com.substrack.data.NotificationHistory
-import com.substrack.data.NotificationHistoryDao
 import com.substrack.data.ReminderConfig
 import com.substrack.data.ReminderPhase
 import com.substrack.data.ReminderType
@@ -48,11 +46,9 @@ import kotlinx.coroutines.withContext
  */
 class SubscriptionViewModel(
     private val dao: SubscriptionDao,
-    private val historyDao: NotificationHistoryDao,
     private val context: android.content.Context,
     // Optional event-history DAO ("Historie událostí"). Production always supplies it
-    // (see SubsTrackApp); unit tests may omit it, in which case event recording is a
-    // no-op and the existing notification-history behaviour is unaffected.
+    // (see SubsTrackApp); unit tests may omit it, in which case event recording is a no-op.
     private val eventDao: SubscriptionEventDao? = null
 ) : ViewModel() {
 
@@ -200,27 +196,6 @@ class SubscriptionViewModel(
         }
     }
 
-    // ==================== Notification History ====================
-
-    /** Every notification history entry across all subscriptions, newest first. */
-    val allHistory: Flow<List<NotificationHistory>> = historyDao.getAllHistoryFlow()
-
-    /**
-     * Get notification history for a subscription.
-     */
-    fun getNotificationHistory(subscriptionId: Long): Flow<List<NotificationHistory>> {
-        return historyDao.getHistoryBySubscription(subscriptionId)
-    }
-
-    /**
-     * Get recent notification history for a subscription.
-     */
-    suspend fun getRecentNotificationHistory(subscriptionId: Long, limit: Int = 50): List<NotificationHistory> {
-        return withContext(Dispatchers.IO) {
-            historyDao.getRecentHistory(subscriptionId, limit)
-        }
-    }
-
     /**
      * Record a notification history entry.
      */
@@ -232,22 +207,6 @@ class SubscriptionViewModel(
         snoozeUntil: Long? = null,
         dismissDuration: Int? = null
     ) {
-        withContext(Dispatchers.IO) {
-            val history = NotificationHistory(
-                subscriptionId = subscriptionId,
-                phase = phase,
-                sentAt = System.currentTimeMillis(),
-                userAction = action,
-                actionDetails = actionDetails,
-                snoozeUntil = snoozeUntil,
-                dismissDuration = dismissDuration
-            )
-            try {
-                historyDao.insert(history)
-            } catch (e: Exception) {
-                // ABORT on conflict is fine — skip duplicate entries
-            }
-        }
     }
 
     // ==================== Event History (Historie událostí) ====================
@@ -692,28 +651,5 @@ class SubscriptionViewModel(
         }
     }
 
-    // ==================== Notification History Aggregation ====================
 
-    /**
-     * Get all recent notification history entries across all subscriptions.
-     */
-    suspend fun getAllRecentNotifications(limit: Int = 100): List<NotificationHistory> {
-        return withContext(Dispatchers.IO) {
-            historyDao.getAllRecent(limit)
-        }
-    }
-
-    /**
-     * Get notification stats for a subscription.
-     */
-    suspend fun getNotificationStats(subscriptionId: Long): Map<String, Int> {
-        return withContext(Dispatchers.IO) {
-            try {
-                val counts = historyDao.getPhaseCounts(subscriptionId)
-                counts.associate { it.phase to it.count }
-            } catch (e: Exception) {
-                emptyMap()
-            }
-        }
-    }
 }

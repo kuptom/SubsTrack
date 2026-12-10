@@ -120,7 +120,6 @@ fun BackupScreen(
     var invalidBackupMessage by remember { mutableStateOf<String?>(null) }
     var importFailedMessage by remember { mutableStateOf<String?>(null) }
     var importFailedWarnings by remember { mutableStateOf<List<String>>(emptyList()) }
-    var replaceHistoryCount by remember { mutableStateOf<Int?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -141,8 +140,7 @@ fun BackupScreen(
                     context,
                     context.getString(
                         R.string.backup_export_saved,
-                        result.subscriptionsExported,
-                        result.historyExported
+                        result.subscriptionsExported
                     ),
                     Toast.LENGTH_SHORT
                 ).show()
@@ -245,7 +243,7 @@ fun BackupScreen(
         // Cancel stale alarms for subscriptions deleted by the import, then re-schedule.
         ReminderScheduler.rescheduleAfterImport(context, viewModel, previousSubscriptionIds)
 
-        val baseMessage = context.getString(R.string.backup_import_success, result.subscriptionsImported, result.historyImported)
+        val baseMessage = context.getString(R.string.backup_import_success, result.subscriptionsImported)
         if (result.warnings.isEmpty()) {
             Toast.makeText(context, baseMessage, Toast.LENGTH_SHORT).show()
         } else if (result.warnings.size <= 2) {
@@ -575,8 +573,7 @@ fun BackupScreen(
                     Text(
                         text = stringResource(
                             R.string.backup_counts_line,
-                            backup.subscriptions.size,
-                            backup.notificationHistory.size
+                            backup.subscriptions.size
                         ),
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -622,14 +619,6 @@ fun BackupScreen(
                 OutlinedButton(
                     onClick = {
                         showReplaceConfirm = true
-                        replaceHistoryCount = null
-                        scope.launch {
-                            replaceHistoryCount = try {
-                                viewModel.getAllRecentNotifications(Int.MAX_VALUE).size
-                            } catch (e: Exception) {
-                                null
-                            }
-                        }
                     }
                 ) {
                     Text(
@@ -658,15 +647,10 @@ fun BackupScreen(
             },
             text = {
                 Text(
-                    text = if (replaceHistoryCount == null) {
-                        stringResource(R.string.backup_loading)
-                    } else {
-                        stringResource(
-                            R.string.backup_import_confirm_message,
-                            currentSubs.size,
-                            replaceHistoryCount!!
-                        )
-                    },
+                    text = stringResource(
+                        R.string.backup_import_confirm_message,
+                        currentSubs.size
+                    ),
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -676,7 +660,7 @@ fun BackupScreen(
                         showReplaceConfirm = false
                         scope.launch { performImport(ImportMode.Replace) }
                     },
-                    enabled = replaceHistoryCount != null,
+                    enabled = true,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError

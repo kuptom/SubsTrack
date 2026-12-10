@@ -31,7 +31,6 @@ class BackupFormatException(message: String) : Exception(message)
 data class ExportResult(
     val success: Boolean,
     val subscriptionsExported: Int = 0,
-    val historyExported: Int = 0,
     val error: String? = null,
     val warnings: List<String> = emptyList()
 )
@@ -40,7 +39,6 @@ data class ImportResult(
     val success: Boolean,
     val mode: ImportMode? = null,
     val subscriptionsImported: Int = 0,
-    val historyImported: Int = 0,
     val error: String? = null,
     val warnings: List<String> = emptyList()
 )
@@ -59,8 +57,7 @@ sealed class ImportMode {
 // ══════════════════════════════════════════════════════════════════
 
 data class BackupCounts(
-    val sub: Int = 0,
-    val history: Int = 0
+    val sub: Int = 0
 )
 
 data class BackupSort(
@@ -98,19 +95,6 @@ data class SubscriptionBackupDto(
     val customReminderDays: Int? = null
 )
 
-data class NotificationHistoryBackupDto(
-    val id: Long = 0,
-    val subscriptionId: Long = 0,
-    val phase: String = "FINAL",
-    val sentAt: Long = 0,
-    val acknowledged: Boolean = false,
-    val userAction: String? = null,
-    val snoozeUntil: Long? = null,
-    val actionDetails: String? = null,
-    val dismissDuration: Int? = null,
-    val channelId: String? = null
-)
-
 data class BackupFile(
     val schemaVersion: Int = 1,
     val app: String = "substrack",
@@ -120,7 +104,6 @@ data class BackupFile(
     val checksum: String = "",
     val preferences: BackupPreferences = BackupPreferences(),
     val subscriptions: List<SubscriptionBackupDto> = emptyList(),
-    val notificationHistory: List<NotificationHistoryBackupDto> = emptyList(),
     val warnings: List<String> = emptyList()
 )
 
@@ -206,15 +189,8 @@ object BackupManager {
             val sanitized = sanitizeSubscription(dto, warnings)
             if (sanitized != null) subscriptions.add(sanitized)
         }
-        val history = mutableListOf<NotificationHistoryBackupDto>()
-        for (dto in parsed.notificationHistory ?: emptyList()) {
-            val sanitized = sanitizeHistory(dto, warnings)
-            if (sanitized != null) history.add(sanitized)
-        }
-
         return parsed.copy(
             subscriptions = subscriptions,
-            notificationHistory = history,
             warnings = warnings
         )
     }
@@ -227,7 +203,6 @@ object BackupManager {
         try {
             val db = SubscriptionDatabase.getDatabase(context)
             val subs = db.subscriptionDao().getAllSubscriptions().first()
-            val history = db.notificationHistoryDao().getAllHistory()
             val preferences = readPreferences(context)
             val appVersion = readAppVersion(context)
 
@@ -236,11 +211,10 @@ object BackupManager {
                 app = APP_ID,
                 appVersion = appVersion,
                 createdAt = System.currentTimeMillis(),
-                counts = BackupCounts(sub = subs.size, history = history.size),
+                counts = BackupCounts(sub = subs.size),
                 checksum = "",
                 preferences = preferences,
                 subscriptions = subs.map { it.toBackupDto() },
-                notificationHistory = history.map { it.toBackupDto() },
                 warnings = emptyList()
             )
 
@@ -257,8 +231,7 @@ object BackupManager {
 
             ExportResult(
                 success = true,
-                subscriptionsExported = subs.size,
-                historyExported = history.size
+                subscriptionsExported = subs.size
             )
         } catch (e: Exception) {
             ExportResult(success = false, error = e.message ?: "export failed")
@@ -323,15 +296,12 @@ object BackupManager {
             }
 
             if (mode is ImportMode.Replace) {
-                val allowedIds = subsToInsert.mapTo(mutableSetOf()) { it.id }
-                val historyToInsert = filterHistoryEntries(backup.notificationHistory, allowedIds, warnings)
                 return@withContext try {
-                    val counts = subDao.replaceAllAndImport(subsToInsert, historyToInsert)
+                    val counts = subDao.replaceAllAndImport(subsToInsert)
                     ImportResult(
                         success = true,
                         mode = mode,
                         subscriptionsImported = counts.subscriptions,
-                        historyImported = counts.history,
                         warnings = backup.warnings + warnings
                     )
                 } catch (e: Exception) {
@@ -359,29 +329,12 @@ object BackupManager {
                     mergeSubs.add(sub)
                 }
             }
-            val allowedMergeIds = existingIds + mergeSubs.mapTo(mutableSetOf()) { it.id }
-            val existingHistoryIds = try {
-                db.notificationHistoryDao().getAllHistoryIds().toSet()
-            } catch (e: Exception) {
-                warnings.add("Could not read existing history ids: ${e.message}")
-                emptySet()
-            }
-            val mergeHistory = filterHistoryEntries(backup.notificationHistory, allowedMergeIds, warnings)
-                .filter { h ->
-                    if (h.id in existingHistoryIds) {
-                        warnings.add("History entry (id ${h.id}) already exists, skipped")
-                        false
-                    } else {
-                        true
-                    }
-                }
             try {
-                val counts = subDao.mergeAllImports(mergeSubs, mergeHistory)
+                val counts = subDao.mergeAllImports(mergeSubs)
                 ImportResult(
                     success = true,
                     mode = mode,
                     subscriptionsImported = counts.subscriptions,
-                    historyImported = counts.history,
                     warnings = backup.warnings + warnings
                 )
             } catch (e: Exception) {
@@ -406,37 +359,6 @@ object BackupManager {
         }
     }
 
-    /**
-     * Pre-flight history filter: keeps only rows referencing [allowedSubscriptionIds],
-     * dedupes by id, and converts each entry to an entity. Any problems become warnings.
-     */
-    private fun filterHistoryEntries(
-        history: List<NotificationHistoryBackupDto>,
-        allowedSubscriptionIds: Set<Long>,
-        warnings: MutableList<String>
-    ): List<NotificationHistory> {
-        val seenIds = mutableSetOf<Long>()
-        val result = mutableListOf<NotificationHistory>()
-        for (dto in history) {
-            if (dto.subscriptionId !in allowedSubscriptionIds) {
-                warnings.add("History entry (id ${dto.id}) skipped: references unknown subscription ${dto.subscriptionId}")
-                continue
-            }
-            if (!seenIds.add(dto.id)) {
-                warnings.add("History entry (id ${dto.id}) skipped: duplicate id in backup file")
-                continue
-            }
-            val entity = try {
-                dto.toEntity()
-            } catch (e: Exception) {
-                warnings.add("History entry (id ${dto.id}) skipped: ${e.message}")
-                continue
-            }
-            result.add(entity)
-        }
-        return result
-    }
-
     // ── Mapping helpers ────────────────────────────────────────────
 
     private fun Subscription.toBackupDto() = SubscriptionBackupDto(
@@ -459,19 +381,6 @@ object BackupManager {
         remindersEnabled = remindersEnabled,
         reminderType = reminderType.name,
         customReminderDays = customReminderDays
-    )
-
-    private fun NotificationHistory.toBackupDto() = NotificationHistoryBackupDto(
-        id = id,
-        subscriptionId = subscriptionId,
-        phase = phase.name,
-        sentAt = sentAt,
-        acknowledged = acknowledged,
-        userAction = userAction?.name,
-        snoozeUntil = snoozeUntil,
-        actionDetails = actionDetails,
-        dismissDuration = dismissDuration,
-        channelId = channelId
     )
 
     /**
@@ -504,20 +413,6 @@ object BackupManager {
         customReminderDays = customReminderDays
     )
 
-    /** Map a validated backup DTO to an entity. Throws on unparseable enums. */
-    private fun NotificationHistoryBackupDto.toEntity() = NotificationHistory(
-        id = id,
-        subscriptionId = subscriptionId,
-        phase = ReminderPhase.valueOf(phase),
-        sentAt = sentAt,
-        acknowledged = acknowledged,
-        userAction = userAction?.let { NotificationAction.valueOf(it) },
-        snoozeUntil = snoozeUntil,
-        actionDetails = actionDetails,
-        dismissDuration = dismissDuration,
-        channelId = channelId
-    )
-
     /** Parses a DTO to an entity, or null (with a warning) when enums are unknown. */
     private fun SubscriptionBackupDto.sanitize(warnings: MutableList<String>): SubscriptionBackupDto? {
         if (!enumNameExists(paymentFrequency, PaymentFrequency.entries)) {
@@ -539,18 +434,6 @@ object BackupManager {
         return this
     }
 
-    private fun NotificationHistoryBackupDto.sanitize(warnings: MutableList<String>): NotificationHistoryBackupDto? {
-        if (!enumNameExists(phase, ReminderPhase.entries)) {
-            warnings.add("History entry (id $id) skipped: unknown phase '$phase'")
-            return null
-        }
-        if (userAction != null && !enumNameExists(userAction, NotificationAction.entries)) {
-            warnings.add("History entry (id $id): unknown userAction '$userAction' — treated as null")
-            return copy(userAction = null)
-        }
-        return this
-    }
-
     /** Sanitize with Kotlin-friendlier null-tolerant access. */
     private fun sanitizeSubscription(dto: SubscriptionBackupDto, warnings: MutableList<String>): SubscriptionBackupDto? {
         val safe = dto.copy(
@@ -561,11 +444,6 @@ object BackupManager {
             contractDurationType = dto.contractDurationType ?: "MONTHS",
             reminderType = dto.reminderType ?: "TWO_WEEKS"
         )
-        return safe.sanitize(warnings)
-    }
-
-    private fun sanitizeHistory(dto: NotificationHistoryBackupDto, warnings: MutableList<String>): NotificationHistoryBackupDto? {
-        val safe = dto.copy(phase = dto.phase ?: "FINAL")
         return safe.sanitize(warnings)
     }
 

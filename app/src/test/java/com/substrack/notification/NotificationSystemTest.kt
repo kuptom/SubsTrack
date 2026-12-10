@@ -1,7 +1,6 @@
 package com.substrack.notification
 
 import com.substrack.data.ContractDurationType
-import com.substrack.data.NotificationHistoryDao
 import com.substrack.data.ReminderPhase
 import com.substrack.data.ReminderType
 import com.substrack.data.Subscription
@@ -10,7 +9,6 @@ import com.substrack.data.SubscriptionStatus
 import com.substrack.scheduler.ReminderScheduler
 import com.substrack.util.DateUtils
 import com.substrack.util.NotificationHelper
-import com.substrack.viewmodel.StubNotificationHistoryDao
 import com.substrack.viewmodel.StubSubscriptionDao
 import com.substrack.viewmodel.StubContext
 import com.substrack.viewmodel.SubscriptionViewModel
@@ -193,8 +191,8 @@ class NotificationSystemTest {
      * Build the ViewModel via its public constructor with a no-op [StubContext].
      * getSubscriptionsNeedingNotification only reads the DAO and clock, never the context.
      */
-    private fun viewModelFor(dao: SubscriptionDao, historyDao: NotificationHistoryDao): SubscriptionViewModel =
-        SubscriptionViewModel(dao, historyDao, StubContext())
+    private fun viewModelFor(dao: SubscriptionDao): SubscriptionViewModel =
+        SubscriptionViewModel(dao, StubContext())
 
     private fun activeSub(
         id: Long,
@@ -233,8 +231,7 @@ class NotificationSystemTest {
 
     private fun needsNotification(vararg subs: Subscription): List<Pair<Subscription, ReminderPhase>> {
         val dao = StubSubscriptionDao(subs.toList())
-        val historyDao = StubNotificationHistoryDao()
-        val viewModel = viewModelFor(dao, historyDao)
+        val viewModel = viewModelFor(dao)
         return runBlocking { viewModel.getSubscriptionsNeedingNotification() }
     }
 
