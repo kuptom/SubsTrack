@@ -104,8 +104,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import com.substrack.scheduler.ReminderScheduler
@@ -151,13 +149,16 @@ import com.substrack.data.calculatePaymentsInContract
 import com.substrack.data.getAnnualCost
 import com.substrack.data.getAnnualizedCost
 import com.substrack.data.getReminderConfig
+import com.substrack.data.isReminderActive
+import com.substrack.data.isRemindersEnabled
 import com.substrack.data.isWithinCancellationWindow
 import com.substrack.data.ReminderConfig
 import com.substrack.ui.reminder.ReminderSettingsDialog
-import com.substrack.util.NotificationHelper
+import com.substrack.util.DateUtils
 import com.substrack.viewmodel.SubscriptionViewModel
 import com.substrack.ui.settings.SettingsScreen
 import com.substrack.ui.settings.BackupScreen
+import com.substrack.ui.settings.ReminderHistoryScreen
 import com.substrack.workers.ProlongationCheckWorker
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -271,8 +272,12 @@ class MainActivity : AppCompatActivity() {
         // Initialize database directly in Activity for Waydroid compatibility
         database = SubscriptionDatabase.getDatabase(this)
 
-        // Read the pending subscription id passed via notification intent (if any)
+        // Read the pending subscription id passed via notification intent (if any).
+        // Consume the extra immediately so it does not replay on configuration change;
+        // the actions-sheet state is rememberSaveable, so a replay would re-open the
+        // sheet the user may have just dismissed.
         val openSubscriptionId = intent.getLongExtra("OPEN_SUBSCRIPTION_ID", -1L)
+        if (openSubscriptionId != -1L) intent.removeExtra("OPEN_SUBSCRIPTION_ID")
 
         // Use singleton ViewModel from SubsTrackApp to ensure proper Flow observation and UI updates
         val viewModel = SubsTrackApp.getApp(this).viewModel
@@ -322,6 +327,7 @@ class MainActivity : AppCompatActivity() {
 
 // ──── Main App ─────────────────────────────────────────────────────────────────
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubsTrackApp(
     viewModel: SubscriptionViewModel,
@@ -338,40 +344,30 @@ fun SubsTrackApp(
     var showDeleteDialog by remember { mutableStateOf<Subscription?>(null) }
     // Saveable identity (not the entity) so the edit dialog survives process death
     var editingSubscriptionId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Saveable identity (not the entity) so the subscription actions sheet survives process death
+    var actionsSheetSubscriptionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showReminderSettings by remember { mutableStateOf<Subscription?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showBackupScreen by remember { mutableStateOf(false) }
+    var showHistoryScreen by remember { mutableStateOf(false) }
 
     var pendingOpenSubscriptionId by remember { mutableStateOf(initialOpenSubscriptionId) }
 
-    // Inline card actions: snooze until tomorrow noon / prolong by one period, with Snackbar feedback
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
-    val onSnoozeClick: (Subscription) -> Unit = { subscription ->
-        scope.launch {
-            viewModel.snoozeUntilTomorrowNoon(subscription.id)
-            ReminderScheduler.cancelReminder(context, subscription.id)
-            NotificationHelper.cancelReminderNotification(context, subscription.id)
-            snackbarHostState.showSnackbar(context.getString(R.string.snackbar_snoozed_tomorrow))
-        }
-    }
-    val onProlongClick: (Subscription) -> Unit = { subscription ->
-        scope.launch {
-            val prolonged = viewModel.prolongateSubscription(subscription.id, 1)
-            if (prolonged) {
-                ReminderScheduler.cancelReminder(context, subscription.id)
-                ReminderScheduler.scheduleAllReminders(context, viewModel)
-                snackbarHostState.showSnackbar(context.getString(R.string.snackbar_prolonged))
-            }
-            // INDEFINITE contracts: prolong is a no-op — show no snackbar
-        }
-    }
 
+    // Notification deep link: open the Subscription actions sheet for the target
+    // subscription (previously this opened the edit dialog — wrong destination).
     LaunchedEffect(subscriptions, pendingOpenSubscriptionId) {
-        if (pendingOpenSubscriptionId == -1L) return@LaunchedEffect
-        val match = subscriptions.firstOrNull { it.id == pendingOpenSubscriptionId }
+        val pendingId = pendingOpenSubscriptionId
+        if (pendingId == -1L) return@LaunchedEffect
+        val match = subscriptions.firstOrNull { it.id == pendingId }
         if (match != null) {
-            editingSubscriptionId = match.id
+            actionsSheetSubscriptionId = match.id
+            pendingOpenSubscriptionId = -1L
+        } else if (subscriptions.isNotEmpty()) {
+            // Stale deep link (subscription deleted, or DB replaced/reset during
+            // process death) — drop the pending id so it cannot linger.
             pendingOpenSubscriptionId = -1L
         }
     }
@@ -383,6 +379,14 @@ fun SubsTrackApp(
         val id = editingSubscriptionId ?: return@LaunchedEffect
         if (subscriptions.isNotEmpty() && subscriptions.none { it.id == id }) {
             editingSubscriptionId = null
+        }
+    }
+
+    // Same stale-id cleanup for the subscription actions sheet.
+    LaunchedEffect(subscriptions, actionsSheetSubscriptionId) {
+        val id = actionsSheetSubscriptionId ?: return@LaunchedEffect
+        if (subscriptions.isNotEmpty() && subscriptions.none { it.id == id }) {
+            actionsSheetSubscriptionId = null
         }
     }
 
@@ -458,26 +462,51 @@ fun SubsTrackApp(
         val initialConfig = sub.getReminderConfig()
         
         ReminderSettingsDialog(
-            subscriptionId = sub.id,
             initialConfig = initialConfig,
-            viewModel = viewModel,
+            initialReminderType = sub.reminderType,
             onDismiss = { showReminderSettings = null },
-            onConfirm = { config ->
+            onConfirm = { config, reminderType ->
                 scope.launch {
                     // Save the updated reminder config to database
                     viewModel.updateReminderConfig(sub.id, config)
+                    // Persist a timing change and reschedule the reminder alarm so the
+                    // new lead time takes effect (same pattern as the prolong action).
+                    if (reminderType != sub.reminderType) {
+                        viewModel.updateReminderType(sub.id, reminderType)
+                        ReminderScheduler.cancelReminder(context, sub.id)
+                        ReminderScheduler.scheduleAllReminders(context, viewModel)
+                    }
                 }
                 showReminderSettings = null
             }
         )
     }
 
-    if (showBackupScreen) {
+    // Subscription actions sheet — opened by tapping a subscription card or by
+    // the reminder-notification deep link. Looks up the live entity from the
+    // observed list so it reacts to data updates; disappears when the
+    // subscription no longer exists (see the stale-id cleanup above).
+    subscriptions.firstOrNull { it.id == actionsSheetSubscriptionId }?.let { sub ->
+        SubscriptionActionsSheet(
+            subscription = sub,
+            viewModel = viewModel,
+            snackbarHostState = snackbarHostState,
+            scope = scope,
+            onDismiss = { actionsSheetSubscriptionId = null },
+            onEdit = { editingSubscriptionId = sub.id },
+            onOpenReminderSettings = { showReminderSettings = sub }
+        )
+    }
+
+    if (showHistoryScreen) {
+        ReminderHistoryScreen(onBack = { showHistoryScreen = false }, viewModel = viewModel)
+    } else if (showBackupScreen) {
         BackupScreen(onBack = { showBackupScreen = false }, viewModel = viewModel)
     } else if (showSettings) {
         SettingsScreen(
             onBack = { showSettings = false },
-            onBackupClick = { showBackupScreen = true }
+            onBackupClick = { showBackupScreen = true },
+            onHistoryClick = { showHistoryScreen = true }
         )
     } else {
         SubsTrackScreen(
@@ -490,9 +519,7 @@ fun SubsTrackApp(
             onAddClick = { showAddDialog = true },
             onEditClick = { editingSubscriptionId = it.id },
             onDeleteClick = { showDeleteDialog = it },
-            onReminderClick = { showReminderSettings = it },
-            onSnoozeClick = onSnoozeClick,
-            onProlongClick = onProlongClick,
+            onSubscriptionClick = { actionsSheetSubscriptionId = it.id },
             onSettingsClick = { showSettings = true },
             snackbarHostState = snackbarHostState,
             modifier = modifier.fillMaxSize()
@@ -514,9 +541,7 @@ fun SubsTrackScreen(
     onAddClick: () -> Unit,
     onEditClick: (Subscription) -> Unit,
     onDeleteClick: (Subscription) -> Unit,
-    onReminderClick: (Subscription) -> Unit,
-    onSnoozeClick: (Subscription) -> Unit,
-    onProlongClick: (Subscription) -> Unit,
+    onSubscriptionClick: (Subscription) -> Unit,
     onSettingsClick: () -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier
@@ -595,9 +620,7 @@ fun SubsTrackScreen(
                     sortOption = sortOption,
                     onEditClick = onEditClick,
                     onDeleteClick = onDeleteClick,
-                    onReminderClick = onReminderClick,
-                    onSnoozeClick = onSnoozeClick,
-                    onProlongClick = onProlongClick
+                    onSubscriptionClick = onSubscriptionClick
                 )
             }
         }
@@ -621,9 +644,7 @@ fun SubscriptionList(
     sortOption: SortOption,
     onEditClick: (Subscription) -> Unit,
     onDeleteClick: (Subscription) -> Unit,
-    onReminderClick: (Subscription) -> Unit,
-    onSnoozeClick: (Subscription) -> Unit,
-    onProlongClick: (Subscription) -> Unit
+    onSubscriptionClick: (Subscription) -> Unit
 ) {
     if (subscriptions.isEmpty()) {
         EmptyState()
@@ -637,11 +658,9 @@ fun SubscriptionList(
             items(sortedSubscriptions, key = { it.id }) { subscription ->
                 SubscriptionItem(
                     subscription = subscription,
+                    onCardClick = { onSubscriptionClick(subscription) },
                     onEditClick = { onEditClick(subscription) },
                     onDeleteClick = { onDeleteClick(subscription) },
-                    onReminderClick = { onReminderClick(subscription) },
-                    onSnoozeClick = { onSnoozeClick(subscription) },
-                    onProlongClick = { onProlongClick(subscription) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -679,11 +698,9 @@ fun EmptyState() {
 @Composable
 fun SubscriptionItem(
     subscription: Subscription,
+    onCardClick: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    onReminderClick: () -> Unit,
-    onSnoozeClick: () -> Unit,
-    onProlongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val daysLeft = subscription.daysUntilContractExpiry()
@@ -695,8 +712,10 @@ fun SubscriptionItem(
         else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
     }
 
+    // Whole card opens the Subscription actions sheet; the edit/delete
+    // IconButtons below consume their own taps (nested clickables).
     Card(
-        modifier = modifier,
+        modifier = modifier.clickable(onClick = onCardClick),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
@@ -763,28 +782,6 @@ fun SubscriptionItem(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = onSnoozeClick,
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Schedule,
-                            contentDescription = stringResource(R.string.action_snooze_tomorrow),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onProlongClick,
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.EventAvailable,
-                            contentDescription = stringResource(R.string.action_prolong_period),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
                         onClick = onEditClick,
                         modifier = Modifier.size(44.dp)
                     ) {
@@ -809,14 +806,23 @@ fun SubscriptionItem(
                 }
             }
 
-            // Status row: prolongation + reminder (clickable)
-            if (daysLeft > 0) {
+            // Status row: prolongation + reminder state. Tinted while the
+            // subscription is inside its reminder window (actionable → tap the card
+            // to open the Subscription actions sheet). No longer clickable itself —
+            // reminder settings moved into the actions sheet. daysLeft >= 0 so a
+            // contract expiring today still shows its status row ("Renewal today!").
+            if (daysLeft >= 0) {
                 val reminderDays = subscription.reminderType.getReminderDays(subscription.customReminderDays)
+                val reminderActive = subscription.isReminderActive()
+                val snoozedUntil = subscription.dismissedUntil?.takeIf { it > System.currentTimeMillis() }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onReminderClick() }
+                        .background(
+                            if (reminderActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                            else Color.Transparent
+                        )
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Box(
@@ -825,8 +831,26 @@ fun SubscriptionItem(
                             .background(prolongationColor, androidx.compose.foundation.shape.CircleShape)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+                    // daysUntilContractExpiry returns 0 for "expires today", so the
+                    // "today" boundary is daysLeft == 0 (was off-by-one at == 1).
+                    val prolongationPart = if (daysLeft == 0) {
+                        stringResource(R.string.prolongation_today)
+                    } else {
+                        stringResource(R.string.prolongation_upcoming, daysLeft)
+                    }
+                    val reminderPart = if (snoozedUntil != null) {
+                        stringResource(R.string.reminder_snoozed_until, DateUtils.formatDateTime(snoozedUntil))
+                    } else if (daysLeft <= reminderDays) {
+                        if (subscription.lastNotifiedDate != null) {
+                            stringResource(R.string.reminder_sent)
+                        } else {
+                            stringResource(R.string.reminder_active)
+                        }
+                    } else {
+                        stringResource(R.string.reminder_in_days, daysLeft - reminderDays)
+                    }
                     Text(
-                        text = "${if (daysLeft == 1) stringResource(R.string.prolongation_today) else stringResource(R.string.prolongation_upcoming, daysLeft)} · ${if (daysLeft <= reminderDays) stringResource(R.string.reminder_sent) else stringResource(R.string.reminder_in_days, daysLeft - reminderDays)}",
+                        text = "$prolongationPart · $reminderPart",
                         style = MaterialTheme.typography.bodySmall,
                         color = prolongationColor,
                         fontWeight = FontWeight.Medium,
@@ -868,66 +892,23 @@ fun getContractDurationValueLabel(contractDurationType: ContractDurationType): S
 /**
  * Converts startDate + endDate into ContractDurationType, contractDurationValue, and contractEndDate.
  * Used when saving to persist the old data model.
+ * Day-granularity, inclusive, local-calendar-based — see [com.substrack.util.DateUtils].
  */
 fun endDateToContractParams(
     startDate: Long,
     endDate: Long?
-): Pair<Pair<ContractDurationType, Int>, Long?> {
-    if (endDate == null) {
-        return Pair(Pair(ContractDurationType.INDEFINITE, 0), null)
-    }
-
-    val startCal = java.util.Calendar.getInstance().apply { timeInMillis = startDate }
-    val endCal = java.util.Calendar.getInstance().apply { timeInMillis = endDate }
-
-    // Calculate difference in months and years (calendar-aware)
-    val yearsDiff = (endCal.get(java.util.Calendar.YEAR) - startCal.get(java.util.Calendar.YEAR))
-    val monthsDiff = (endCal.get(java.util.Calendar.MONTH) - startCal.get(java.util.Calendar.MONTH))
-    val totalMonths = yearsDiff * 12 + monthsDiff
-
-    // If exact day alignment and positive duration, use MONTHS/YEARS type
-    if (endCal.get(java.util.Calendar.DAY_OF_MONTH) == startCal.get(java.util.Calendar.DAY_OF_MONTH) && totalMonths > 0) {
-        return if (totalMonths >= 12) {
-            val years = totalMonths / 12
-            Pair(Pair(ContractDurationType.YEARS, years), endDate)
-        } else {
-            Pair(Pair(ContractDurationType.MONTHS, totalMonths), endDate)
-        }
-    }
-
-    // Otherwise fall back to SPECIFIC_DATE or DAYS
-    val daysDiff = (endDate - startDate) / 86_400_000L
-    return if (daysDiff < 30 && daysDiff > 0) {
-        Pair(Pair(ContractDurationType.DAYS, daysDiff.toInt()), endDate)
-    } else {
-        Pair(Pair(ContractDurationType.SPECIFIC_DATE, 0), endDate)
-    }
-}
+): Pair<Pair<ContractDurationType, Int>, Long?> = DateUtils.endDateToContractParams(startDate, endDate)
 
 /**
  * Converts contract parameters back to an end date.
+ * Day-granularity, inclusive, local-calendar-based — see [com.substrack.util.DateUtils].
  */
 fun contractParamsToEndDate(
     startDate: Long,
     contractDurationType: ContractDurationType,
     contractDurationValue: Int,
     contractEndDate: Long?
-): Long {
-    return when (contractDurationType) {
-        ContractDurationType.SPECIFIC_DATE -> contractEndDate ?: startDate
-        ContractDurationType.INDEFINITE -> Long.MAX_VALUE
-        else -> {
-            val cal = java.util.Calendar.getInstance().apply { timeInMillis = startDate }
-            when (contractDurationType) {
-                ContractDurationType.DAYS -> cal.add(java.util.Calendar.DAY_OF_MONTH, contractDurationValue)
-                ContractDurationType.MONTHS -> cal.add(java.util.Calendar.MONTH, contractDurationValue)
-                ContractDurationType.YEARS -> cal.add(java.util.Calendar.YEAR, contractDurationValue)
-                else -> startDate
-            }
-            cal.timeInMillis
-        }
-    }
-}
+): Long = DateUtils.contractParamsToEndDate(startDate, contractDurationType, contractDurationValue, contractEndDate)
 
 /**
  * Formats duration between two dates for display.
@@ -943,7 +924,7 @@ fun formatDuration(context: Context, startDate: Long, endDate: Long): String {
     val yearsDiff = endCal.get(java.util.Calendar.YEAR) - startCal.get(java.util.Calendar.YEAR)
     val monthsDiff = endCal.get(java.util.Calendar.MONTH) - startCal.get(java.util.Calendar.MONTH)
     val totalMonths = yearsDiff * 12 + monthsDiff
-    val daysDiff = (endDate - startDate) / 86_400_000L
+    val daysDiff = DateUtils.daysBetween(startDate, endDate)
 
     fun yearsText(count: Int): String = resources.getQuantityString(R.plurals.duration_years, count, count)
     fun monthsText(count: Int): String = resources.getQuantityString(R.plurals.duration_months, count, count)
@@ -973,7 +954,7 @@ fun generateQuickPresets(context: Context, startDate: Long, currentEndDate: Long
     fun yearsText(count: Int): String = resources.getQuantityString(R.plurals.duration_years, count, count)
 
     return if (currentEndDate != null && currentEndDate < Long.MAX_VALUE) {
-        val currentDays = (currentEndDate - startDate) / 86_400_000L
+        val currentDays = DateUtils.daysBetween(startDate, currentEndDate)
         listOf(
             monthsText(3) to createEndDateByMonths(startDate, 3),
             monthsText(6) to createEndDateByMonths(startDate, 6),
@@ -1285,12 +1266,17 @@ fun ContractPeriodSelector(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        val daysLeft = (endDate - System.currentTimeMillis()) / 86_400_000
+                        val daysLeft = DateUtils.daysBetween(System.currentTimeMillis(), endDate)
                         Text(
-                            text = if (daysLeft > 0) context.resources.getQuantityString(R.plurals.duration_days, daysLeft.toInt(), daysLeft) else stringResource(R.string.ended),
+                            text = if (daysLeft > 0) context.resources.getQuantityString(R.plurals.duration_days, daysLeft.toInt(), daysLeft)
+                                else if (daysLeft == 0L) stringResource(R.string.expires_today)
+                                else stringResource(R.string.ended),
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (daysLeft <= 7 && daysLeft > 0) Color(0xFFFFAB00)
-                                else if (daysLeft <= 0) Color.Red
+                            // Inclusive-day convention: the expiry day is still active,
+                            // so daysLeft == 0 ("Expires today") gets the same warning
+                            // color as the amber window (0..7) instead of red "Ended".
+                            color = if (daysLeft <= 7 && daysLeft >= 0) Color(0xFFFFAB00)
+                                else if (daysLeft < 0) Color.Red
                                 else MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -1807,7 +1793,9 @@ fun SimpleDatePickerDialog(
                     TextButton(
                         onClick = {
                             datePickerState.selectedDateMillis?.let { millis ->
-                                onConfirm(millis)
+                                // DatePicker millis are UTC midnight; normalize to local
+                                // start-of-day so the picked calendar day is preserved.
+                                onConfirm(DateUtils.startOfDayFromUtc(millis))
                             } ?: onDismiss()
                         },
                         modifier = Modifier.weight(1f)
@@ -2068,8 +2056,10 @@ fun UnifiedServiceIconPicker(
                                                 else
                                                     MaterialTheme.colorScheme.onSurface,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
+                                                modifier = Modifier.weight(1f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                softWrap = false
                                             )
                                         }
                                     }
@@ -2182,7 +2172,11 @@ fun UnifiedServiceIconPicker(
                                                     text = currentServiceName,
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     color = MaterialTheme.colorScheme.primary,
-                                                    fontWeight = FontWeight.Medium
+                                                    fontWeight = FontWeight.Medium,
+                                                    modifier = Modifier.weight(1f),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    softWrap = false
                                                 )
                                             }
                                         }
@@ -2245,7 +2239,11 @@ fun UnifiedServiceIconPicker(
                                         text = "→ ${if (hasCustomSelection) currentServiceName else selectedService?.let { if (it === PredefinedService.Other) stringResource(R.string.service_other) else it.name } }",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        softWrap = false
                                     )
                                 }
                             }

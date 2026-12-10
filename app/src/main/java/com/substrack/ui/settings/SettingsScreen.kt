@@ -55,7 +55,6 @@ import com.substrack.data.LanguagePreference
 import com.substrack.data.AppLanguage
 import com.substrack.data.ThemePreference
 import com.substrack.data.ThemeSetting
-import com.substrack.data.daysUntilContractExpiry
 
 /**
  * Settings screen with theme selector.
@@ -336,9 +335,16 @@ fun SettingsScreen(
                 .fillMaxWidth()
                 .clickable {
                     scope.launch {
-                        android.widget.Toast.makeText(context, sendingTestText, android.widget.Toast.LENGTH_SHORT).show()
-                        sendTestNotification(context)
-                        android.widget.Toast.makeText(context, sentTestText, android.widget.Toast.LENGTH_SHORT).show()
+                        try {
+                            android.widget.Toast.makeText(context, sendingTestText, android.widget.Toast.LENGTH_SHORT).show()
+                            android.util.Log.d("SettingsScreen", "Sending test notification...")
+                            com.substrack.util.NotificationHelper.sendTestNotification(context)
+                            android.util.Log.d("SettingsScreen", "Test notification sent successfully")
+                            android.widget.Toast.makeText(context, sentTestText, android.widget.Toast.LENGTH_SHORT).show()
+                        } catch (e: Exception) {
+                            android.util.Log.e("SettingsScreen", "Failed to send test notification", e)
+                            android.widget.Toast.makeText(context, context.getString(R.string.settings_notification_error, e.message), android.widget.Toast.LENGTH_LONG).show()
+                        }
                     }
                 },
             colors = CardDefaults.cardColors(
@@ -391,46 +397,6 @@ fun SettingsScreen(
                 fontWeight = FontWeight.Medium
             )
         }
-    }
-}
-
-/**
- * Send a test notification to verify the notification system works.
- * Uses the FINAL phase (critical) to trigger full-screen intent and sound.
- */
-private fun sendTestNotification(context: android.content.Context) {
-    try {
-        android.util.Log.d("SettingsScreen", "Sending test notification...")
-        
-        // Use application context for notification sending
-        val appContext = if (context is android.app.Application) context else {
-            context.applicationContext
-        }
-        
-        val testSub = com.substrack.data.Subscription(
-            id = 99999L,
-            name = context.getString(R.string.settings_test_service_name),
-            paymentAmount = 99.0,
-            isActive = true,
-            startDate = System.currentTimeMillis() - (30 * 24 * 60 * 60 * 1000L), // 30 days ago
-            paymentFrequency = com.substrack.data.PaymentFrequency.MONTHLY,
-            contractDurationType = com.substrack.data.ContractDurationType.MONTHS,
-            contractDurationValue = 1,
-            icon = "🧪"
-        )
-        val phaseDef = com.substrack.data.ReminderPhaseDef(
-            daysBeforeExpiry = 1,
-            label = "TEST",
-            channelId = com.substrack.data.ReminderNotificationChannels.FINAL
-        )
-        
-        android.util.Log.d("SettingsScreen", "Calling sendReminder with sub=${testSub.name}, daysLeft=${testSub.daysUntilContractExpiry()}")
-        com.substrack.util.NotificationHelper.sendReminder(appContext, testSub, phaseDef)
-        
-        android.util.Log.d("SettingsScreen", "Test notification sent successfully")
-    } catch (e: Exception) {
-        android.util.Log.e("SettingsScreen", "Failed to send test notification", e)
-        android.widget.Toast.makeText(context, context.getString(R.string.settings_notification_error, e.message), android.widget.Toast.LENGTH_LONG).show()
     }
 }
 

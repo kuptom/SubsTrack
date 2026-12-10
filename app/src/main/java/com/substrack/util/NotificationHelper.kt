@@ -16,6 +16,7 @@ import com.substrack.data.ReminderPhaseDef
 import com.substrack.data.Subscription
 import com.substrack.data.daysUntilContractExpiry
 import com.substrack.data.formatContractExpiryDate
+import com.substrack.data.isReminderActive
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
@@ -36,6 +37,8 @@ object NotificationHelper {
     const val ACTION_PROLONGATE = "ACTION_PROLONGATE"
     const val ACTION_TERMINATE = "ACTION_TERMINATE"
     const val ACTION_RESTORE = "ACTION_RESTORE"
+    const val ACTION_CONFIRM_TERMINATE = "ACTION_CONFIRM_TERMINATE"
+    const val ACTION_KEEP = "ACTION_KEEP"
 
     // Per-(subscription, action) PendingIntent request-code bases. request code =
     // base + subscriptionId.toInt() * 16 + actionIndex for broadcast actions,
@@ -43,6 +46,11 @@ object NotificationHelper {
     private const val BROADCAST_REQUEST_CODE_BASE = 10_000_000
     private const val OPEN_REQUEST_CODE_BASE = 20_000_000
     private const val RESTORE_REQUEST_CODE_BASE = 30_000_000
+
+    // Request-code base for the snooze deep-link (activity) PendingIntent that
+    // opens the in-app actions sheet. Distinct from the broadcast (10M), open
+    // (20M) and restore (30M) bases so it never collides with them.
+    private const val SNOOZE_DEEPLINK_REQUEST_CODE_BASE = 40_000_000
 
     /** Stable action index per action constant (must stay < 16). */
     private fun actionIndex(action: String): Int = when (action) {
@@ -53,6 +61,8 @@ object NotificationHelper {
         ACTION_PROLONGATE -> 4
         ACTION_TERMINATE -> 5
         ACTION_RESTORE -> 6
+        ACTION_CONFIRM_TERMINATE -> 7
+        ACTION_KEEP -> 8
         else -> 15
     }
 
@@ -66,8 +76,20 @@ object NotificationHelper {
     // summary id (100_000_000), or any open pending-intent request-code range.
     private const val UNDO_NOTIFICATION_ID_BASE = 200_000_000
 
+    // Terminate-confirmation notification id base: distinct from reminder ids
+    // (< 100_000_000), the summary id (100_000_000) and undo ids (200_000_000+).
+    private const val CONFIRM_NOTIFICATION_ID_BASE = 300_000_000
+
+    // Test notification id: distinct from reminder ids (< 100_000_000), the summary id
+    // (100_000_000), undo ids (200_000_000+id) and confirm ids (300_000_000+id).
+    private const val TEST_NOTIFICATION_ID = 400_000_000
+
     /** Stable notification id for the termination undo notification. */
     fun undoNotificationId(subscriptionId: Long): Int = UNDO_NOTIFICATION_ID_BASE + subscriptionId.toInt()
+
+    /** Stable notification id for the terminate-confirmation notification. */
+    fun terminateConfirmationNotificationId(subscriptionId: Long): Int =
+        CONFIRM_NOTIFICATION_ID_BASE + subscriptionId.toInt()
 
     /**
      * Cancel the reminder notification for a subscription.
@@ -77,12 +99,34 @@ object NotificationHelper {
     fun cancelReminderNotification(context: Context, subscriptionId: Long) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.cancel(subscriptionId.toInt())
+        cleanupReminderGroupSummaryIfNeeded(manager, excludedId = subscriptionId.toInt())
+    }
 
-        val reminderId = subscriptionId.toInt()
+    /**
+     * Cancel the terminate-confirmation notification for a subscription.
+     * The confirmation lives in the reminder group, so the same group-summary
+     * cleanup logic applies (excluding the just-cancelled id to stay snapshot-safe).
+     */
+    fun cancelTerminateConfirmationNotification(context: Context, subscriptionId: Long) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val confirmId = terminateConfirmationNotificationId(subscriptionId)
+        manager.cancel(confirmId)
+        cleanupReminderGroupSummaryIfNeeded(manager, excludedId = confirmId)
+    }
+
+    /**
+     * Cancel the group summary notification when no other non-summary notifications
+     * remain in the reminder group. [excludedId] is the id already cancelled above;
+     * it is excluded so the check is snapshot-safe (activeNotifications may be stale).
+     */
+    private fun cleanupReminderGroupSummaryIfNeeded(
+        manager: NotificationManager,
+        excludedId: Int
+    ) {
         val groupSummaryStillNeeded = manager.activeNotifications.any {
             it.notification?.group == REMINDER_GROUP_KEY &&
                 it.id != SUMMARY_NOTIFICATION_ID &&
-                it.id != reminderId
+                it.id != excludedId
         }
         if (!groupSummaryStillNeeded) {
             manager.cancel(SUMMARY_NOTIFICATION_ID)
@@ -139,6 +183,20 @@ object NotificationHelper {
     /**
      * Send a reminder notification with full system integration.
      * Uses broadcast PendingIntents for action buttons and full-screen intent for critical notifications.
+     *
+     * Action buttons are offered ONLY while the subscription's reminder is active
+     * ([Subscription.isReminderActive] — the same shared gate as the actions sheet).
+     * When the reminder is inactive (reminders disabled, INDEFINITE contract, or
+     * contract expired) the notification carries no action buttons; the content
+     * intent still opens the app to the subscription.
+     *
+     * Snooze strategy: the snooze button DEEP-LINKS into the in-app actions sheet
+     * (MainActivity with the OPEN_SUBSCRIPTION_ID extra, already supported) instead
+     * of performing a one-tap "snooze until tomorrow noon". This keeps snooze
+     * semantics identical to the actions sheet, where the user picks the duration
+     * (tomorrow noon / 7 days / 30 days). The dismiss 7d/30d and prolong buttons
+     * remain direct broadcast actions with fixed durations, matching the sheet's
+     * fixed-duration options.
      */
     fun sendReminder(
         context: Context,
@@ -176,7 +234,19 @@ object NotificationHelper {
             )
         }
 
-        val snoozePendingIntent = buildBroadcastIntent(ACTION_SNOOZE)
+        // Snooze deep-links into the in-app actions sheet (user picks the duration
+        // there — identical semantics to the sheet). Activity PendingIntent with its
+        // own request-code base so it never collides with the content intent.
+        val snoozeDeepLinkIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            putExtra("OPEN_SUBSCRIPTION_ID", subscription.id)
+        }
+        val snoozePendingIntent = PendingIntent.getActivity(
+            context,
+            SNOOZE_DEEPLINK_REQUEST_CODE_BASE + subscription.id.toInt(),
+            snoozeDeepLinkIntent,
+            pendingIntentFlags()
+        )
         val dismiss7DPendingIntent = buildBroadcastIntent(ACTION_DISMISS_7D)
         val dismiss30DPendingIntent = buildBroadcastIntent(ACTION_DISMISS_30D)
         val prolongatePendingIntent = buildBroadcastIntent(ACTION_PROLONGATE)
@@ -211,44 +281,41 @@ object NotificationHelper {
             builder.setVibrate(longArrayOf(0, 250, 100, 250))
         }
 
-        // === Add actions based on urgency ===
-        when {
-            daysLeft >= 14 -> {
-                builder.addAction(
-                    android.R.drawable.ic_menu_send,
-                    context.getString(R.string.notification_action_snooze),
-                    snoozePendingIntent
-                )
-                builder.addAction(
+        // === Unified action set (max 3 buttons), gated by the shared reminderActive gate ===
+        // Buttons are offered ONLY while the reminder is active (same gate as the
+        // actions sheet — see Subscription.isReminderActive). When inactive, the
+        // notification has no action buttons; the content intent still opens the app.
+        //
+        // While active, Snooze + Prolongate are always the first two actions
+        // regardless of phase; the third slot depends on urgency:
+        //   daysLeft >= 14     -> "Hide 30 days" (ACTION_DISMISS_30D)
+        //   7 <= daysLeft < 14 -> "Hide 7 days"  (ACTION_DISMISS_7D)
+        //   daysLeft < 7       -> "Cancel"       (ACTION_TERMINATE, destructive, final phase)
+        // NOTE: the addAction slot indexes below are presentation-only; PendingIntent
+        // request codes use the stable actionIndex mapping (unchanged).
+        if (subscription.isReminderActive()) {
+            builder.addAction(
+                android.R.drawable.ic_menu_send,
+                context.getString(R.string.notification_action_snooze),
+                snoozePendingIntent
+            )
+            builder.addAction(
+                android.R.drawable.ic_menu_recent_history,
+                context.getString(R.string.notification_action_prolongate),
+                prolongatePendingIntent
+            )
+            when {
+                daysLeft >= 14 -> builder.addAction(
                     android.R.drawable.ic_menu_slideshow,
                     context.getString(R.string.notification_action_dismiss_30d),
                     dismiss30DPendingIntent
                 )
-            }
-            daysLeft >= 7 -> {
-                builder.addAction(
-                    android.R.drawable.ic_menu_send,
-                    context.getString(R.string.notification_action_snooze),
-                    snoozePendingIntent
-                )
-                builder.addAction(
+                daysLeft >= 7 -> builder.addAction(
                     android.R.drawable.ic_menu_slideshow,
                     context.getString(R.string.notification_action_dismiss_7d),
                     dismiss7DPendingIntent
                 )
-            }
-            else -> {
-                builder.addAction(
-                    android.R.drawable.ic_menu_send,
-                    context.getString(R.string.notification_action_snooze),
-                    snoozePendingIntent
-                )
-                builder.addAction(
-                    android.R.drawable.ic_menu_recent_history,
-                    context.getString(R.string.notification_action_prolongate),
-                    prolongatePendingIntent
-                )
-                builder.addAction(
+                else -> builder.addAction(
                     android.R.drawable.ic_menu_delete,
                     context.getString(R.string.notification_action_terminate),
                     terminatePendingIntent
@@ -259,6 +326,24 @@ object NotificationHelper {
         val notification = builder.build()
         val notificationManager = context.getSystemService(NotificationManager::class.java)
         notificationManager?.notify(subscription.id.toInt(), notification)
+    }
+
+    /**
+     * Send a plain test notification from Settings, clearly marked as a test.
+     * Has NO action buttons and is NOT part of the reminder group — it is only a
+     * visual/functional check of the notification system.
+     */
+    fun sendTestNotification(context: Context) {
+        createAllNotificationChannels(context)
+
+        val notification = NotificationCompat.Builder(context, ReminderNotificationChannels.GENERAL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.settings_test_notification_title))
+            .setContentText(context.getString(R.string.settings_test_notification_body))
+            .setAutoCancel(true)
+            .build()
+
+        context.getSystemService(NotificationManager::class.java)?.notify(TEST_NOTIFICATION_ID, notification)
     }
 
     /** Build a group summary notification showing count of pending reminders. */
@@ -375,6 +460,69 @@ object NotificationHelper {
                 android.R.drawable.ic_menu_recent_history,
                 context.getString(R.string.notification_action_restore),
                 restorePendingIntent
+            )
+            .build()
+
+        context.getSystemService(NotificationManager::class.java)?.notify(id, notification)
+    }
+
+    /**
+     * Send a two-step terminate confirmation notification. Tapping "CANCEL SERVICE"
+     * on a reminder shows this confirmation instead of terminating immediately;
+     * CONFIRM performs the termination, KEEP dismisses the confirmation only.
+     * The confirmation is a child of the reminder group; FLAG_UPDATE_CURRENT makes
+     * repeat taps overwrite the previous confirmation for the same subscription.
+     */
+    fun sendTerminateConfirmationNotification(context: Context, subscription: Subscription) {
+        val id = terminateConfirmationNotificationId(subscription.id)
+
+        fun buildBroadcastIntent(action: String): PendingIntent {
+            val intent = Intent(context, com.substrack.receiver.NotificationActionReceiver::class.java).apply {
+                this.action = action
+                putExtra("SUBSCRIPTION_ID", subscription.id)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                BROADCAST_REQUEST_CODE_BASE + subscription.id.toInt() * 16 + actionIndex(action),
+                intent,
+                pendingIntentFlags()
+            )
+        }
+
+        val confirmPendingIntent = buildBroadcastIntent(ACTION_CONFIRM_TERMINATE)
+        val keepPendingIntent = buildBroadcastIntent(ACTION_KEEP)
+
+        // Content intent: tapping the notification body opens the app to the subscription.
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            putExtra("OPEN_SUBSCRIPTION_ID", subscription.id)
+        }
+        val openPendingIntent = PendingIntent.getActivity(
+            context, OPEN_REQUEST_CODE_BASE + subscription.id.toInt(), openIntent, pendingIntentFlags()
+        )
+
+        val mapped = PredefinedService.notificationIcon(subscription.icon)
+        val icon = if (mapped.isNotBlank()) "$mapped " else ""
+        val title = "$icon" + context.getString(R.string.notification_confirm_terminate_title, subscription.name)
+
+        val notification = NotificationCompat.Builder(context, ReminderNotificationChannels.GENERAL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(context.getString(R.string.notification_confirm_terminate_message))
+            .setAutoCancel(true)
+            .setContentIntent(openPendingIntent)
+            .setOnlyAlertOnce(true)
+            .setGroup(REMINDER_GROUP_KEY)
+            .setGroupSummary(false)
+            .addAction(
+                android.R.drawable.ic_menu_delete,
+                context.getString(R.string.notification_action_confirm_cancel),
+                confirmPendingIntent
+            )
+            .addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                context.getString(R.string.notification_action_keep),
+                keepPendingIntent
             )
             .build()
 

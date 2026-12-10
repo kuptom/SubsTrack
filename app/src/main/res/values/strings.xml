@@ -52,9 +52,13 @@ Add your first one by tapping the button below.</string>
     <!-- Notification Actions -->
     <string name="notification_action_snooze">Snooze</string>
     <string name="notification_action_prolongate">Prolong</string>
-    <string name="notification_action_terminate">Cancel service</string>
+    <string name="notification_action_terminate">Cancel</string>
     <string name="notification_action_restore">Restore</string>
     <string name="notification_undo_title">Service canceled</string>
+    <string name="notification_confirm_terminate_title">Cancel %1$s?</string>
+    <string name="notification_confirm_terminate_message">This stops reminders and marks the subscription cancelled.</string>
+    <string name="notification_action_confirm_cancel">Confirm cancel</string>
+    <string name="notification_action_keep">Keep</string>
 
     <!-- Snooze Picker -->
     <string name="snooze_picker_title">Snooze reminder</string>
@@ -137,15 +141,14 @@ Add your first one by tapping the button below.</string>
     <string name="select_currency">Select currency</string>
 
     <!-- New Reminder System Strings -->
-    <string name="notification_action_dismiss_7d">Snooze 7 days</string>
-    <string name="notification_action_dismiss_30d">Snooze 30 days</string>
+    <string name="notification_action_dismiss_7d">Hide 7 days</string>
+    <string name="notification_action_dismiss_30d">Hide 30 days</string>
     <string name="notification_action_cancel">Cancel subscription</string>
 
     <!-- Reminder Settings Dialog -->
     <string name="reminder_settings_title">Reminder settings</string>
     <string name="reminder_settings_enable">Enable reminders</string>
-    <string name="reminder_settings_sound">Sound</string>
-    <string name="reminder_settings_vibration">Vibration</string>
+
     <string name="reminder_settings_lock_screen">Show on lock screen</string>
     <string name="reminder_settings_phases">Reminder phases</string>
     <string name="reminder_settings_add_phase">Add custom phase</string>
@@ -155,7 +158,8 @@ Add your first one by tapping the button below.</string>
     <string name="reminder_phase_days">Days before end</string>
     <string name="reminder_phase_label">Phase description</string>
     <string name="reminder_settings_section_reminders">Reminders</string>
-    <string name="reminder_settings_sound_vibration">Sound &amp; vibration</string>
+
+    <string name="reminder_settings_timing">Timing</string>
 
     <!-- Reminder History -->
     <string name="reminder_history_title">Reminder history</string>
@@ -187,10 +191,12 @@ Add your first one by tapping the button below.</string>
     <string name="settings_sending_test_notification">Sending test notification...</string>
     <string name="settings_notification_sent">Notification sent ✓</string>
     <string name="settings_notification_error">Error: %s</string>
-    <string name="settings_test_service_name">Test service</string>
+    <string name="settings_test_notification_title">🧪 TEST — this is a test reminder</string>
+    <string name="settings_test_notification_body">This is how reminder notifications will look.</string>
 
     <!-- Reminder status / CTA -->
     <string name="reminder_sent">REMINDER SENT</string>
+    <string name="reminder_active">Reminder active</string>
     <string name="reminder_in_days">Reminder in %1$d days</string>
     <string name="add_first_subscription">Add subscription</string>
 
@@ -232,6 +238,7 @@ Add your first one by tapping the button below.</string>
 
     <!-- Duration / presets / misc -->
     <string name="ended">Ended</string>
+    <string name="expires_today">Expires today</string>
     <string name="preset_months">%d mo.</string>
     <string name="duration_years_months">%1$s and %2$s</string>
     <string name="search_hint">Search service...</string>
@@ -260,17 +267,42 @@ You have time to cancel or prolong.</string>
 Renew it now or cancel to avoid unwanted charges.</string>
 
     <!-- Action details -->
-    <string name="action_details_snooze_tomorrow">Snoozed until tomorrow</string>
+    <string name="action_details_snooze_until">Snoozed until %1$s</string>
     <string name="action_details_snooze_7d">Snoozed for 7 days</string>
     <string name="action_details_snooze_30d">Snoozed for 30 days</string>
+    <string name="action_details_snooze_days">Snoozed for %1$d days</string>
+    <string name="action_details_snooze_cancelled">Snooze cancelled</string>
     <string name="action_details_snoozed_hours">Snoozed by %d hours</string>
     <string name="action_details_prolongated">Prolonged by %s</string>
     <string name="action_details_terminated">Service terminated</string>
     <string name="action_details_restored">Service restored</string>
-    <string name="action_snooze_tomorrow">Snooze reminders until tomorrow 12:00</string>
-    <string name="action_prolong_period">Extend by one billing period</string>
-    <string name="snackbar_snoozed_tomorrow">Reminders snoozed until tomorrow 12:00</string>
+
+    <!-- Reminder history screen -->
+    <string name="history_title">Reminder history</string>
+    <string name="history_empty">No reminder history yet</string>
+    <string name="history_unknown_service">Unknown service</string>
+    <string name="history_action_sent">Sent</string>
+    <string name="history_action_none">Viewed</string>
+    <string name="history_action_snooze">Snoozed</string>
+    <string name="history_action_prolongate">Prolongated</string>
+    <string name="history_action_terminate">Terminated</string>
+    <string name="history_action_reactivate">Reactivated</string>
+    <string name="history_action_restore">Restored</string>
+    <string name="history_action_dismiss">Dismissed</string>
+    <!-- Subscription actions sheet -->
+    <string name="actions_prolong_period">Prolong by 1 period</string>
+    <string name="actions_snooze_reminder">Snooze reminder</string>
+    <string name="actions_snooze_tomorrow_noon">Tomorrow at noon</string>
+    <string name="actions_snooze_7_days">In 7 days</string>
+    <string name="actions_snooze_30_days">In 30 days</string>
+    <string name="actions_terminate">Cancel service</string>
+    <string name="actions_cancel_snooze">Cancel snooze</string>
+    <string name="reminder_snoozed_until">Reminder snoozed until %1$s</string>
+    <string name="snackbar_undo">Undo</string>
+    <string name="snackbar_snoozed_tomorrow">Reminder snoozed until tomorrow 12:00</string>
+    <string name="snackbar_snoozed_days">Reminder snoozed for %1$d days</string>
     <string name="snackbar_prolonged">Contract extended by one billing period</string>
+    <string name="snackbar_prolong_unavailable">Prolongation is not available</string>
 
     <!-- Plurals -->
     <plurals name="duration_days">

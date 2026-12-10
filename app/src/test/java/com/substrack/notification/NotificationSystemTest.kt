@@ -3,9 +3,11 @@ package com.substrack.notification
 import com.substrack.data.ContractDurationType
 import com.substrack.data.NotificationHistoryDao
 import com.substrack.data.ReminderPhase
+import com.substrack.data.ReminderType
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionDao
 import com.substrack.scheduler.ReminderScheduler
+import com.substrack.util.DateUtils
 import com.substrack.util.NotificationHelper
 import com.substrack.viewmodel.StubNotificationHistoryDao
 import com.substrack.viewmodel.StubSubscriptionDao
@@ -47,51 +49,60 @@ class NotificationSystemTest {
     /** Subscription with a contract end date 40 days in the future (SPECIFIC_DATE). */
     private fun futureSpecSub(
         endDate: Long = System.currentTimeMillis() + 40L * DAY_MS,
-        remindersEnabled: Boolean = true
+        remindersEnabled: Boolean = true,
+        reminderType: ReminderType = ReminderType.CUSTOM,
+        customReminderDays: Int? = null
     ): Subscription {
         return Subscription(
             name = "Notification System Test",
             isActive = true,
             remindersEnabled = remindersEnabled,
+            reminderType = reminderType,
+            customReminderDays = customReminderDays,
             contractDurationType = ContractDurationType.SPECIFIC_DATE,
             contractEndDate = endDate,
             startDate = endDate - 40L * DAY_MS
         )
     }
 
+    // Expiry is normalized to local start-of-day (inclusive day convention),
+    // so phase triggers are computed from the normalized expiry via DST-safe
+    // calendar-day arithmetic (DateUtils.shiftDays), not raw millisecond math.
+    private fun normalizedExpiry(endDate: Long): Long = DateUtils.startOfDay(endDate)
+
     @Test
     fun `WARN_30 trigger is contract end date minus 30 days`() {
         val endDate = System.currentTimeMillis() + 40L * DAY_MS
         val sub = futureSpecSub(endDate)
-        assertEquals(endDate - 30L * DAY_MS, ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.WARN_30))
+        assertEquals(DateUtils.shiftDays(normalizedExpiry(endDate), -30), ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.WARN_30))
     }
 
     @Test
     fun `WARN_14 trigger is contract end date minus 14 days`() {
         val endDate = System.currentTimeMillis() + 40L * DAY_MS
         val sub = futureSpecSub(endDate)
-        assertEquals(endDate - 14L * DAY_MS, ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.WARN_14))
+        assertEquals(DateUtils.shiftDays(normalizedExpiry(endDate), -14), ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.WARN_14))
     }
 
     @Test
     fun `URGENT trigger is contract end date minus 7 days`() {
         val endDate = System.currentTimeMillis() + 40L * DAY_MS
         val sub = futureSpecSub(endDate)
-        assertEquals(endDate - 7L * DAY_MS, ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.URGENT))
+        assertEquals(DateUtils.shiftDays(normalizedExpiry(endDate), -7), ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.URGENT))
     }
 
     @Test
     fun `CRITICAL trigger is contract end date minus 3 days`() {
         val endDate = System.currentTimeMillis() + 40L * DAY_MS
         val sub = futureSpecSub(endDate)
-        assertEquals(endDate - 3L * DAY_MS, ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.CRITICAL))
+        assertEquals(DateUtils.shiftDays(normalizedExpiry(endDate), -3), ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.CRITICAL))
     }
 
     @Test
-    fun `FINAL trigger is contract end date minus 1 hour`() {
+    fun `FINAL trigger is start-of-day of the expiry day (last active day)`() {
         val endDate = System.currentTimeMillis() + 40L * DAY_MS
         val sub = futureSpecSub(endDate)
-        assertEquals(endDate - HOUR_MS, ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.FINAL))
+        assertEquals(normalizedExpiry(endDate), ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.FINAL))
     }
 
     @Test
@@ -143,6 +154,36 @@ class NotificationSystemTest {
         }
     }
 
+    @Test
+    fun `test notification id never collides with reminder summary undo or confirm ids`() {
+        // Read the actual (private) TEST_NOTIFICATION_ID from NotificationHelper via reflection
+        // so the guard tracks the production value instead of a duplicated literal.
+        val field = NotificationHelper::class.java.getDeclaredField("TEST_NOTIFICATION_ID")
+        field.isAccessible = true
+        val testId = field.getInt(NotificationHelper)
+
+        // Distinct from the fixed ids in the other ranges.
+        assertNotEquals("test id collides with summary id", SUMMARY_NOTIFICATION_ID, testId)
+        assertNotEquals("test id collides with undo id base", 200_000_000, testId)
+        assertNotEquals("test id collides with confirm id base", 300_000_000, testId)
+
+        // For realistic subscription ids, undo/confirm ids never reach the test id.
+        for (id in listOf(1L, 2L, 42L, 1001L, 9_999L, 999_999L)) {
+            assertNotEquals(
+                "test id collides with undo id for subscription $id",
+                testId,
+                NotificationHelper.undoNotificationId(id)
+            )
+            assertNotEquals(
+                "test id collides with confirm id for subscription $id",
+                testId,
+                NotificationHelper.terminateConfirmationNotificationId(id)
+            )
+            // Reminder notification id == subscription.id.toInt().
+            assertNotEquals("test id collides with reminder id for subscription $id", id.toInt(), testId)
+        }
+    }
+
     // ────────────────────────────────────────────────────────────
     //  Test 3: getSubscriptionsNeedingNotification (via the ViewModel)
     // ────────────────────────────────────────────────────────────
@@ -160,13 +201,17 @@ class NotificationSystemTest {
         dismissedUntil: Long? = null,
         lastNotifiedDate: Long? = null,
         remindersEnabled: Boolean = true,
-        isActive: Boolean = true
+        isActive: Boolean = true,
+        reminderType: ReminderType = ReminderType.CUSTOM,
+        customReminderDays: Int? = null
     ): Subscription {
         return Subscription(
             id = id,
             name = "sub-$id",
             isActive = isActive,
             remindersEnabled = remindersEnabled,
+            reminderType = reminderType,
+            customReminderDays = customReminderDays,
             contractDurationType = ContractDurationType.SPECIFIC_DATE,
             contractEndDate = endDate,
             startDate = System.currentTimeMillis(),
@@ -205,7 +250,8 @@ class NotificationSystemTest {
         val result = needsNotification(sub)
         assertEquals(1, result.size)
         assertEquals(2L, result.first().first.id)
-        assertEquals(ReminderPhase.URGENT, result.first().second) // 10 days left → URGENT
+        // 10 days left with legacy fixed thresholds (leadDays <= 0) → URGENT
+        assertEquals(ReminderPhase.URGENT, result.first().second)
     }
 
     @Test
@@ -235,6 +281,7 @@ class NotificationSystemTest {
         val result = needsNotification(sub)
         assertEquals(1, result.size)
         assertEquals(6L, result.first().first.id)
+        // 10 days left with legacy fixed thresholds (leadDays <= 0) → URGENT
         assertEquals(ReminderPhase.URGENT, result.first().second)
     }
 }

@@ -154,6 +154,8 @@ class StubNotificationHistoryDao : NotificationHistoryDao {
 
     override suspend fun getAllRecent(limit: Int): List<NotificationHistory> = history.take(limit)
 
+    override fun getAllHistoryFlow(): Flow<List<NotificationHistory>> = MutableStateFlow(history)
+
     override fun getHistoryByAction(subscriptionId: Long, action: String?, limit: Int): Flow<List<NotificationHistory>> =
         MutableStateFlow(history.filter { it.subscriptionId == subscriptionId && it.userAction?.name == action })
 

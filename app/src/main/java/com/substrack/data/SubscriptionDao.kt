@@ -287,6 +287,16 @@ interface NotificationHistoryDao {
     @Query("SELECT * FROM notification_history ORDER BY sent_at DESC LIMIT :limit")
     suspend fun getAllRecent(limit: Int = 100): List<NotificationHistory>
 
+    /**
+     * Observe the most recent notification history entries across all subscriptions,
+     * newest first (bounded to the latest 500 rows; ties broken by id DESC so the
+     * order is deterministic). Distinct name from the suspend [getAllHistory] (backup)
+     * below — Kotlin does not allow two members with identical parameters and
+     * different return types.
+     */
+    @Query("SELECT * FROM notification_history ORDER BY sent_at DESC, id DESC LIMIT 500")
+    fun getAllHistoryFlow(): Flow<List<NotificationHistory>>
+
     /** Get notification history filtered by user action. */
     @Query("SELECT * FROM notification_history WHERE subscription_id = :subscriptionId AND user_action = :action ORDER BY sent_at DESC LIMIT :limit")
     fun getHistoryByAction(subscriptionId: Long, action: String?, limit: Int = 50): Flow<List<NotificationHistory>>

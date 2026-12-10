@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
+import com.substrack.util.DateUtils
 import com.substrack.viewmodel.SubscriptionViewModel
 
 /**
@@ -101,22 +102,67 @@ object ReminderScheduler {
     }
 
     /**
+     * Margin added on top of a snooze/dismissal deadline when re-arming the
+     * follow-up reminder alarm (see [scheduleReminderAfterSnooze]).
+     *
+     * Alarms delivered under Doze (or via the inexact setAndAllowWhileIdle fallback)
+     * can arrive late, and the notification pipeline treats "now < dismissedUntil"
+     * as "still snoozed". The one-minute margin guarantees the dismissal window has
+     * definitely elapsed when the alarm fires, so the re-fired reminder is not
+     * suppressed by a few-seconds race against the stored dismissedUntil timestamp.
+     */
+    const val SNOOZE_ALARM_BUFFER_MS = 60_000L
+
+    /**
+     * Re-arm the reminder alarm after a snooze/dismissal so the reminder re-fires
+     * when the snooze ends: the alarm fires at [dismissedUntilMillis] plus a small
+     * buffer (see [SNOOZE_ALARM_BUFFER_MS]). Any existing alarm for the subscription
+     * is replaced (scheduleReminder cancels first).
+     */
+    fun scheduleReminderAfterSnooze(context: Context, subscriptionId: Long, dismissedUntilMillis: Long) {
+        scheduleReminder(context, subscriptionId, dismissedUntilMillis + SNOOZE_ALARM_BUFFER_MS)
+    }
+
+    /**
      * Compute the trigger timestamp (ms) for a given phase of a subscription.
-     * The trigger is the contract expiration date minus the phase's threshold
-     * (WARN_30: -30d, WARN_14: -14d, URGENT: -7d, CRITICAL: -3d, FINAL: -1h).
-     * Returns null if the trigger is in the past.
+     *
+     * reminderType-aware: the offset is derived from the SAME phase boundaries as
+     * [ReminderPhase.phaseForLeadTime] via [ReminderPhase.leadTimeOffsetDays] —
+     * the trigger fires on the first day the phase applies (e.g. leadDays=60 ->
+     * WARN_30 at -60d, WARN_14 at -30d, URGENT at -15d, CRITICAL at -10d,
+     * FINAL at expiry day), so escalation alarms never fire after the worker
+     * already escalated to that phase.
+     *
+     * When leadDays <= 0 (e.g. CUSTOM without customReminderDays), the legacy fixed
+     * thresholds apply: WARN_30: -30d, WARN_14: -14d, URGENT: -7d, CRITICAL: -3d,
+     * FINAL: start-of-day of the expiry day itself.
+     *
+     * The trigger is always a whole number of calendar days before the (normalized,
+     * start-of-day) contract expiration date. Returns null if the trigger is in the past.
      */
     fun getPhaseTriggerMillis(subscription: Subscription, phase: ReminderPhase): Long? {
+        // INDEFINITE contracts (and disabled reminders) are filtered by isRemindersEnabled.
         if (!subscription.isRemindersEnabled()) return null
-        val expiry = subscription.getContractExpirationDate()
-        val millisPerDay = 86_400_000L
-        val trigger = when (phase) {
-            ReminderPhase.WARN_30 -> expiry - 30L * millisPerDay
-            ReminderPhase.WARN_14 -> expiry - 14L * millisPerDay
-            ReminderPhase.URGENT -> expiry - 7L * millisPerDay
-            ReminderPhase.CRITICAL -> expiry - 3L * millisPerDay
-            ReminderPhase.FINAL -> expiry - 3_600_000L
+        // Expiry is local start-of-day of the expiry day (inclusive-day convention):
+        // the subscription is active through the end of that day.
+        val expiry = DateUtils.startOfDay(subscription.getContractExpirationDate())
+        val leadDays = subscription.reminderType.getReminderDays(subscription.customReminderDays)
+        // FINAL fires at the beginning of the expiry day itself (00:00 of the last
+        // active day). If start-of-day has already passed when scheduling runs
+        // (e.g. later on the expiry day), the past-trigger guard below returns null
+        // and the CRITICAL phase covers it.
+        val offsetDays = if (leadDays > 0) {
+            phase.leadTimeOffsetDays(leadDays)
+        } else {
+            when (phase) {
+                ReminderPhase.WARN_30 -> 30
+                ReminderPhase.WARN_14 -> 14
+                ReminderPhase.URGENT -> 7
+                ReminderPhase.CRITICAL -> 3
+                ReminderPhase.FINAL -> 0
+            }
         }
+        val trigger = DateUtils.shiftDays(expiry, -offsetDays)
         return if (trigger > System.currentTimeMillis()) trigger else null
     }
 

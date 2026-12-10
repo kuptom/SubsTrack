@@ -1,7 +1,5 @@
 package com.substrack.data
 
-import android.app.NotificationManager
-
 /**
  * Reminder type presets for subscription prolongation notifications.
  */
@@ -24,12 +22,15 @@ enum class ReminderType {
 
 /**
  * Simplified reminder configuration.
- * Just a toggle for reminders with basic sound/vibration options.
+ * Just a toggle for reminders.
+ *
+ * Note: soundEnabled/vibrationEnabled were removed — they were never persisted
+ * (no Room columns; only `enabled` is stored via Subscription.remindersEnabled),
+ * so the UI switches were misleading. Wiring them up would require a Room schema
+ * migration plus NotificationHelper plumbing; revisit when that is scheduled.
  */
 data class ReminderConfig(
-    val enabled: Boolean = true,
-    val soundEnabled: Boolean = true,
-    val vibrationEnabled: Boolean = true
+    val enabled: Boolean = true
 ) {
     companion object {
         /** Default config — reminders enabled. */
