@@ -84,7 +84,8 @@ fun EventHistoryScreen(
             EventFilter.ALL -> events.filter { it.eventType != SubscriptionEventType.REMINDER_CONFIG }
             EventFilter.REMINDERS -> events.filter {
                 it.eventType == SubscriptionEventType.REMINDER_SENT ||
-                    it.eventType == SubscriptionEventType.REMINDER_ACTION
+                    it.eventType == SubscriptionEventType.REMINDER_ACTION ||
+                    it.eventType == SubscriptionEventType.REMINDER_CONFIG
             }
             EventFilter.SUBSCRIPTIONS -> events.filter {
                 it.eventType == SubscriptionEventType.CREATED ||
