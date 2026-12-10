@@ -13,7 +13,7 @@ import java.io.File
  */
 @Database(
     entities = [Subscription::class, NotificationHistory::class],
-    version = 15,
+    version = 16,
     exportSchema = true
 )
 abstract class SubscriptionDatabase : RoomDatabase() {
@@ -198,11 +198,66 @@ abstract class SubscriptionDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Replace the boolean is_active column with the three-state status column.
+                // Data-preserving: is_active=0 rows become TERMINATED, is_active=1 rows
+                // become ACTIVE.
+                //
+                // Implemented as a table rebuild (MIGRATION_10_11 pattern) rather than
+                // ALTER TABLE ... ADD/DROP COLUMN: DROP COLUMN requires SQLite 3.35+
+                // (Android API 34+), which would crash migrations on older devices and
+                // trigger the destructive-recovery path (data loss). The original table
+                // is deliberately NOT renamed — notification_history's FK references
+                // `subscriptions` by name, and renaming would rewrite that reference.
+                db.execSQL("""
+                    CREATE TABLE subscriptions_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        payment_amount REAL NOT NULL,
+                        status TEXT NOT NULL,
+                        start_date INTEGER NOT NULL,
+                        payment_frequency TEXT NOT NULL,
+                        contract_duration_type TEXT NOT NULL,
+                        contract_duration_value INTEGER NOT NULL,
+                        contract_end_date INTEGER,
+                        icon TEXT NOT NULL,
+                        currency TEXT NOT NULL,
+                        dismissed_until INTEGER,
+                        last_notified_date INTEGER,
+                        reminders_enabled INTEGER NOT NULL,
+                        reminder_type TEXT NOT NULL,
+                        custom_reminder_days INTEGER
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO subscriptions_new (
+                        id, name, payment_amount, status, start_date,
+                        payment_frequency, contract_duration_type, contract_duration_value,
+                        contract_end_date, icon, currency,
+                        dismissed_until, last_notified_date,
+                        reminders_enabled, reminder_type, custom_reminder_days
+                    )
+                    SELECT
+                        id, name, payment_amount,
+                        CASE WHEN is_active = 0 THEN 'TERMINATED' ELSE 'ACTIVE' END,
+                        start_date,
+                        payment_frequency, contract_duration_type, contract_duration_value,
+                        contract_end_date, icon, currency,
+                        dismissed_until, last_notified_date,
+                        reminders_enabled, reminder_type, custom_reminder_days
+                    FROM subscriptions
+                """.trimIndent())
+                db.execSQL("DROP TABLE subscriptions")
+                db.execSQL("ALTER TABLE subscriptions_new RENAME TO subscriptions")
+            }
+        }
+
         private val MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
             MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
             MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
-            MIGRATION_13_14, MIGRATION_14_15
+            MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16
         )
 
         fun getDatabase(context: Context): SubscriptionDatabase {

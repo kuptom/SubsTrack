@@ -21,7 +21,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.NotificationsActive
-
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -52,6 +53,7 @@ import com.substrack.data.ContractDurationType
 import com.substrack.data.Currency
 import com.substrack.data.PaymentFrequency
 import com.substrack.data.Subscription
+import com.substrack.data.SubscriptionStatus
 import com.substrack.data.daysUntilContractExpiry
 import com.substrack.data.formatContractExpiryDate
 import com.substrack.data.isReminderActive
@@ -67,10 +69,13 @@ import kotlinx.coroutines.launch
  * snooze / prolong / terminate / edit / reminder-settings decisions live.
  *
  * Opened by tapping a subscription card and from the reminder-notification
- * deep link. Snooze and prolong options are offered ONLY while the
- * subscription's reminder is active (reminders enabled and the contract is
- * inside its reminder window); terminate / edit / reminder settings are
- * always available.
+ * deep link. The offered actions depend on the subscription's lifecycle
+ * [com.substrack.data.SubscriptionStatus]:
+ * - ACTIVE — prolong / snooze (while the reminder is active), suspend,
+ *   terminate, edit, reminder settings.
+ * - SUSPENDED — resume, terminate, edit (reminders are inert while suspended).
+ * - TERMINATED — restore, edit.
+ * Edit is always available.
  *
  * All data mutations go through [SubscriptionViewModel]; alarm re-arming and
  * snackbar feedback are coordinated here with [ReminderScheduler] and
@@ -100,10 +105,15 @@ fun SubscriptionActionsSheet(
     var showTerminateDialog by rememberSaveable(subscription.id) { mutableStateOf(false) }
 
     val daysLeft = subscription.daysUntilContractExpiry()
+    // Lifecycle state drives which actions are offered (see class KDoc).
+    val status = subscription.status
     // Shared "reminder active" gate (see Subscription.isReminderActive) — the same
     // gate the notification code uses, so snooze/prolong semantics cannot drift.
+    // Note: the gate does NOT consider lifecycle status, so reminder-related
+    // actions are additionally gated on ACTIVE below.
     val reminderActive = subscription.isReminderActive()
-    val canProlong = reminderActive && subscription.contractDurationType != ContractDurationType.INDEFINITE
+    val canProlong = status == SubscriptionStatus.ACTIVE && reminderActive &&
+        subscription.contractDurationType != ContractDurationType.INDEFINITE
     val snoozedUntil = subscription.dismissedUntil?.takeIf { it > System.currentTimeMillis() }
 
     ModalBottomSheet(
@@ -185,7 +195,8 @@ fun SubscriptionActionsSheet(
             }
 
             // ── Snooze: one prominent state block when snoozed, chips otherwise ──
-            if (snoozedUntil != null) {
+            // (reminder actions are ACTIVE-only — reminders are inert while suspended)
+            if (status == SubscriptionStatus.ACTIVE && snoozedUntil != null) {
                 // Active snooze — duration chips are hidden (cancelling restores them).
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -232,7 +243,7 @@ fun SubscriptionActionsSheet(
                         }
                     }
                 }
-            } else if (reminderActive) {
+            } else if (status == SubscriptionStatus.ACTIVE && reminderActive) {
                 // Not snoozed — always-visible duration chips.
                 Text(
                     text = stringResource(R.string.actions_snooze_reminder),
@@ -290,17 +301,69 @@ fun SubscriptionActionsSheet(
                 }
             }
 
-            // ── Terminate (destructive, always available, confirmed) ──
-            SheetActionRow(
-                icon = Icons.Default.Delete,
-                label = stringResource(R.string.actions_terminate),
-                destructive = true,
-                onClick = { showTerminateDialog = true }
-            )
+            // ── Suspend (ACTIVE only, after snooze block, before Terminate) ──
+            if (status == SubscriptionStatus.ACTIVE) {
+                SheetActionRow(
+                    icon = Icons.Default.Pause,
+                    label = stringResource(R.string.actions_suspend),
+                    onClick = {
+                        onDismiss()
+                        scope.launch {
+                            viewModel.suspendSubscription(subscription.id)
+                            ReminderScheduler.cancelReminder(context, subscription.id)
+                            NotificationHelper.cancelReminderNotification(context, subscription.id)
+                            snackbarHostState.showSnackbar(
+                                message = context.getString(R.string.snackbar_suspended)
+                            )
+                        }
+                    }
+                )
+            }
+
+            // ── Resume (SUSPENDED) / Restore (TERMINATED) ──
+            if (status == SubscriptionStatus.SUSPENDED || status == SubscriptionStatus.TERMINATED) {
+                SheetActionRow(
+                    icon = Icons.Default.PlayArrow,
+                    label = stringResource(
+                        if (status == SubscriptionStatus.SUSPENDED) R.string.actions_resume
+                        else R.string.actions_restore
+                    ),
+                    onClick = {
+                        onDismiss()
+                        scope.launch {
+                            if (status == SubscriptionStatus.SUSPENDED) {
+                                viewModel.resumeSubscription(subscription.id)
+                                ReminderScheduler.scheduleAllReminders(context, viewModel)
+                                snackbarHostState.showSnackbar(
+                                    message = context.getString(R.string.snackbar_resumed)
+                                )
+                            } else {
+                                // Restore already records notification history inside the
+                                // ViewModel; dedicated "restored" copy (vs. "resumed").
+                                viewModel.restoreSubscription(subscription.id)
+                                ReminderScheduler.scheduleAllReminders(context, viewModel)
+                                snackbarHostState.showSnackbar(
+                                    message = context.getString(R.string.snackbar_restored)
+                                )
+                            }
+                        }
+                    }
+                )
+            }
+
+            // ── Terminate (destructive, ACTIVE/SUSPENDED, confirmed) ──
+            if (status == SubscriptionStatus.ACTIVE || status == SubscriptionStatus.SUSPENDED) {
+                SheetActionRow(
+                    icon = Icons.Default.Delete,
+                    label = stringResource(R.string.actions_terminate),
+                    destructive = true,
+                    onClick = { showTerminateDialog = true }
+                )
+            }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-            // ── Edit / reminder settings (always available) ──
+            // ── Edit (always available) ──
             SheetActionRow(
                 icon = Icons.Default.Edit,
                 label = stringResource(R.string.edit),
@@ -309,14 +372,17 @@ fun SubscriptionActionsSheet(
                     onEdit()
                 }
             )
-            SheetActionRow(
-                icon = Icons.Default.NotificationsActive,
-                label = stringResource(R.string.reminder_settings_title),
-                onClick = {
-                    onDismiss()
-                    onOpenReminderSettings()
-                }
-            )
+            // ── Reminder settings (ACTIVE only — reminders are inert otherwise) ──
+            if (status == SubscriptionStatus.ACTIVE) {
+                SheetActionRow(
+                    icon = Icons.Default.NotificationsActive,
+                    label = stringResource(R.string.reminder_settings_title),
+                    onClick = {
+                        onDismiss()
+                        onOpenReminderSettings()
+                    }
+                )
+            }
         }
     }
 
@@ -466,7 +532,11 @@ private fun SubscriptionActionsHeader(subscription: Subscription, daysLeft: Int)
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (daysLeft >= 0) {
+            // Expiry / days-left line is misleading for SUSPENDED / TERMINATED
+            // subscriptions — hidden for non-ACTIVE statuses (name + price remain).
+            if (subscription.status != SubscriptionStatus.ACTIVE) {
+                // no expiry line
+            } else if (daysLeft >= 0) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subscription.formatContractExpiryDate() + " · " +

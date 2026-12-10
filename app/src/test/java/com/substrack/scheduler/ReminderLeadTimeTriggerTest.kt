@@ -4,6 +4,7 @@ import com.substrack.data.ContractDurationType
 import com.substrack.data.ReminderPhase
 import com.substrack.data.ReminderType
 import com.substrack.data.Subscription
+import com.substrack.data.SubscriptionStatus
 import com.substrack.data.getContractExpirationDate
 import com.substrack.util.DateUtils
 import org.junit.Assert.assertEquals
@@ -34,7 +35,7 @@ class ReminderLeadTimeTriggerTest {
         val endDate = System.currentTimeMillis() + daysFromNow * DAY_MS
         return Subscription(
             name = "LeadTimeTriggerTest",
-            isActive = true,
+            status = SubscriptionStatus.ACTIVE,
             remindersEnabled = remindersEnabled,
             reminderType = reminderType,
             customReminderDays = customReminderDays,

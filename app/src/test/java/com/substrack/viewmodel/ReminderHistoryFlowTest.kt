@@ -5,6 +5,7 @@ import com.substrack.data.NotificationHistory
 import com.substrack.data.ReminderPhase
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionDao
+import com.substrack.data.SubscriptionStatus
 import com.substrack.data.NotificationHistoryDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -157,7 +158,7 @@ class ReminderHistoryFlowTest {
 
     @Test
     fun `restoreSubscription records exactly one RESTORE row and does not duplicate on repeat calls`() {
-        val inactive = Subscription(id = 7L, name = "Netflix", isActive = false)
+        val inactive = Subscription(id = 7L, name = "Netflix", status = SubscriptionStatus.TERMINATED)
         val dao = StubSubscriptionDao(listOf(inactive))
         val historyDao = StubNotificationHistoryDao()
         // NOTE: actionDetails (context.getString(R.string.action_details_restored)) is

@@ -138,6 +138,7 @@ import com.substrack.data.PaymentFrequency
 import com.substrack.data.PredefinedService
 import com.substrack.data.ReminderType
 import com.substrack.data.Subscription
+import com.substrack.data.SubscriptionStatus
 import com.substrack.data.SubscriptionDao
 import com.substrack.data.SubscriptionDatabase
 import com.substrack.data.CurrencyPreference
@@ -443,7 +444,7 @@ fun SubsTrackApp(
                             contractDurationType = contractDurationType,
                             contractDurationValue = contractDurationValue,
                             contractEndDate = contractEndDate,
-                            isActive = sub.isActive,
+                            status = sub.status,
                             startDate = startDate,
                             reminderType = reminderType,
                             customReminderDays = customReminderDays,
@@ -811,7 +812,42 @@ fun SubscriptionItem(
             // to open the Subscription actions sheet). No longer clickable itself —
             // reminder settings moved into the actions sheet. daysLeft >= 0 so a
             // contract expiring today still shows its status row ("Renewal today!").
-            if (daysLeft >= 0) {
+            // SUSPENDED / TERMINATED subscriptions get a simple status badge instead
+            // (expiry / days-left is misleading for them).
+            if (subscription.status != SubscriptionStatus.ACTIVE) {
+                val badgeLabel = if (subscription.status == SubscriptionStatus.SUSPENDED) {
+                    stringResource(R.string.status_suspended)
+                } else {
+                    stringResource(R.string.status_terminated)
+                }
+                val badgeColor = if (subscription.status == SubscriptionStatus.SUSPENDED) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(badgeColor, androidx.compose.foundation.shape.CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = badgeLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = badgeColor,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            } else if (daysLeft >= 0) {
                 val reminderDays = subscription.reminderType.getReminderDays(subscription.customReminderDays)
                 val reminderActive = subscription.isReminderActive()
                 val snoozedUntil = subscription.dismissedUntil?.takeIf { it > System.currentTimeMillis() }

@@ -79,7 +79,11 @@ data class SubscriptionBackupDto(
     val id: Long = 0,
     val name: String = "",
     val paymentAmount: Double = 0.0,
-    val isActive: Boolean = true,
+    // Lifecycle state (ACTIVE/SUSPENDED/TERMINATED). Preferred field in new backups.
+    val status: String? = null,
+    // Legacy boolean state from old backups (pre-status). Kept for backward
+    // compatibility: false -> TERMINATED, true -> ACTIVE. Ignored when [status] is present.
+    val isActive: Boolean? = null,
     val startDate: Long = 0,
     val paymentFrequency: String = "MONTHLY",
     val contractDurationType: String = "MONTHS",
@@ -439,7 +443,10 @@ object BackupManager {
         id = id,
         name = name,
         paymentAmount = paymentAmount,
-        isActive = isActive,
+        status = status.name,
+        // Legacy mirror for old app versions reading new backups (SUSPENDED maps to false,
+        // matching the old "not active" semantics).
+        isActive = status == SubscriptionStatus.ACTIVE,
         startDate = startDate,
         paymentFrequency = paymentFrequency.name,
         contractDurationType = contractDurationType.name,
@@ -467,12 +474,22 @@ object BackupManager {
         channelId = channelId
     )
 
+    /**
+     * Resolves the lifecycle state from a backup DTO.
+     * Prefers the new `status` field (validated by [sanitize]); falls back to the
+     * legacy `isActive` boolean: false -> TERMINATED, true/missing -> ACTIVE.
+     */
+    private fun SubscriptionBackupDto.resolveStatus(): SubscriptionStatus {
+        status?.let { return SubscriptionStatus.valueOf(it) }
+        return if (isActive == false) SubscriptionStatus.TERMINATED else SubscriptionStatus.ACTIVE
+    }
+
     /** Map a validated backup DTO to an entity. Throws on unparseable enums. */
     private fun SubscriptionBackupDto.toEntity() = Subscription(
         id = id,
         name = name,
         paymentAmount = paymentAmount,
-        isActive = isActive,
+        status = resolveStatus(),
         startDate = startDate,
         paymentFrequency = PaymentFrequency.valueOf(paymentFrequency),
         contractDurationType = ContractDurationType.valueOf(contractDurationType),
@@ -514,6 +531,10 @@ object BackupManager {
         if (!enumNameExists(reminderType, ReminderType.entries)) {
             warnings.add("Subscription \"$name\" (id $id) skipped: unknown reminderType '$reminderType'")
             return null
+        }
+        if (status != null && !enumNameExists(status, SubscriptionStatus.entries)) {
+            warnings.add("Subscription \"$name\" (id $id): unknown status '$status' — falling back to legacy isActive/default")
+            return copy(status = null)
         }
         return this
     }

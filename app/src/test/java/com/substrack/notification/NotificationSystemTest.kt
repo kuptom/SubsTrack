@@ -6,6 +6,7 @@ import com.substrack.data.ReminderPhase
 import com.substrack.data.ReminderType
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionDao
+import com.substrack.data.SubscriptionStatus
 import com.substrack.scheduler.ReminderScheduler
 import com.substrack.util.DateUtils
 import com.substrack.util.NotificationHelper
@@ -55,7 +56,7 @@ class NotificationSystemTest {
     ): Subscription {
         return Subscription(
             name = "Notification System Test",
-            isActive = true,
+            status = SubscriptionStatus.ACTIVE,
             remindersEnabled = remindersEnabled,
             reminderType = reminderType,
             customReminderDays = customReminderDays,
@@ -201,14 +202,14 @@ class NotificationSystemTest {
         dismissedUntil: Long? = null,
         lastNotifiedDate: Long? = null,
         remindersEnabled: Boolean = true,
-        isActive: Boolean = true,
+        status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
         reminderType: ReminderType = ReminderType.CUSTOM,
         customReminderDays: Int? = null
     ): Subscription {
         return Subscription(
             id = id,
             name = "sub-$id",
-            isActive = isActive,
+            status = status,
             remindersEnabled = remindersEnabled,
             reminderType = reminderType,
             customReminderDays = customReminderDays,
@@ -256,7 +257,7 @@ class NotificationSystemTest {
 
     @Test
     fun `terminated subscription is excluded`() {
-        val sub = activeSub(id = 3L, isActive = false)
+        val sub = activeSub(id = 3L, status = SubscriptionStatus.TERMINATED)
         val result = needsNotification(sub)
         assertTrue("expected empty result, got $result", result.isEmpty())
     }

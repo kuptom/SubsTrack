@@ -298,6 +298,11 @@ Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
     <string name="actions_snooze_7_days">Za 7 dní</string>
     <string name="actions_snooze_30_days">Za 30 dní</string>
     <string name="actions_terminate">Ukončit službu</string>
+    <string name="actions_suspend">Pozastavit předplatné</string>
+    <string name="actions_resume">Obnovit předplatné</string>
+    <string name="actions_restore">Obnovit předplatné</string>
+    <string name="status_suspended">Pozastaveno</string>
+    <string name="status_terminated">Zrušeno</string>
     <string name="actions_cancel_snooze">Zrušit odložení</string>
     <string name="reminder_snoozed_until">Upomínka odložena do %1$s</string>
     <string name="snackbar_undo">Vrátit zpět</string>
@@ -305,6 +310,9 @@ Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
     <string name="snackbar_snoozed_days">Upomínka odložena na %1$d dní</string>
     <string name="snackbar_prolonged">Smlouva prodloužena o jedno platební období</string>
     <string name="snackbar_prolong_unavailable">Prodloužení není k dispozici</string>
+    <string name="snackbar_suspended">Předplatné pozastaveno</string>
+    <string name="snackbar_resumed">Předplatné obnoveno</string>
+    <string name="snackbar_restored">Předplatné obnoveno</string>
 
     <!-- Plurals -->
     <plurals name="duration_days">

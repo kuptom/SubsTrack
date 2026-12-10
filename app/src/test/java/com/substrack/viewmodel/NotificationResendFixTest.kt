@@ -4,6 +4,7 @@ import com.substrack.data.ContractDurationType
 import com.substrack.data.NotificationAction
 import com.substrack.data.ReminderPhase
 import com.substrack.data.Subscription
+import com.substrack.data.SubscriptionStatus
 import com.substrack.data.markAsNotified
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -68,7 +69,7 @@ class NotificationResendFixTest {
         contractDurationType = ContractDurationType.SPECIFIC_DATE,
         contractEndDate = System.currentTimeMillis() + 100L * DAY_MS,
         startDate = System.currentTimeMillis(),
-        isActive = true,
+        status = SubscriptionStatus.ACTIVE,
         remindersEnabled = true,
         dismissedUntil = dismissedUntil,
         lastNotifiedDate = lastNotifiedDate

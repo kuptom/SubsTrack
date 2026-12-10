@@ -165,6 +165,9 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     NotificationHelper.ACTION_RESTORE -> {
                         // History row is recorded inside viewModel.restoreSubscription
                         // (action = RESTORE) — no extra record here to avoid duplicates.
+                        // Note: undo-restore after terminating a SUSPENDED subscription
+                        // returns it to ACTIVE (accepted simplification — the pre-terminate
+                        // SUSPENDED state is not remembered).
                         app.viewModel.restoreSubscription(subscriptionId)
                         ReminderScheduler.scheduleAllReminders(context, app.viewModel)
                         val id = NotificationHelper.undoNotificationId(subscriptionId)

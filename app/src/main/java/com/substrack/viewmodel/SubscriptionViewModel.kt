@@ -10,6 +10,7 @@ import com.substrack.data.ReminderPhase
 import com.substrack.data.ReminderType
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionDao
+import com.substrack.data.SubscriptionStatus
 import com.substrack.data.clearDismissal
 import com.substrack.data.clampDismissalUntil
 import com.substrack.data.daysUntilContractExpiry
@@ -380,6 +381,8 @@ class SubscriptionViewModel(
     suspend fun prolongateSubscription(subscriptionId: Long, extraMonths: Int = 1): Boolean =
         withContext(Dispatchers.IO) {
             val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext false
+            // Only ACTIVE subscriptions can be prolonged (SUSPENDED/TERMINATED are no-ops).
+            if (!sub.isActive) return@withContext false
             if (sub.contractDurationType == com.substrack.data.ContractDurationType.INDEFINITE) return@withContext false
             val currentPhase = ReminderPhase.fromDaysLeft(sub.daysUntilContractExpiry()) ?: ReminderPhase.WARN_14
             val updated = sub.prolongedContract(extraMonths)
@@ -396,15 +399,20 @@ class SubscriptionViewModel(
     // ==================== Terminate ====================
 
     /**
-     * Terminate (deactivate) a subscription.
+     * Terminate (permanently end) a subscription. Transitions from ACTIVE or
+     * SUSPENDED (a paused subscription can be cancelled directly); already
+     * TERMINATED subscriptions are left untouched.
+     * Any snooze ([Subscription.dismissedUntil]) is deliberately left as-is —
+     * reminders are cancelled for terminated subscriptions anyway, and a later
+     * restore clears it.
      * @param subscriptionId ID of the subscription to terminate
      */
     suspend fun terminateSubscription(subscriptionId: Long) {
         withContext(Dispatchers.IO) {
             val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
-            if (!sub.isActive) return@withContext
+            if (sub.status != SubscriptionStatus.ACTIVE && sub.status != SubscriptionStatus.SUSPENDED) return@withContext
             val currentPhase = ReminderPhase.fromDaysLeft(sub.daysUntilContractExpiry()) ?: ReminderPhase.WARN_14
-            val updated = sub.copy(isActive = false)
+            val updated = sub.copy(status = SubscriptionStatus.TERMINATED)
             dao.update(updated)
             recordNotificationHistory(
                 subscriptionId = subscriptionId,
@@ -418,14 +426,17 @@ class SubscriptionViewModel(
     // ==================== Reactivate ====================
 
     /**
-     * Reactivate (restore) a previously terminated subscription.
+     * Restore a previously terminated subscription back to ACTIVE.
+     * Only transitions from TERMINATED; ACTIVE and SUSPENDED are left untouched.
+     * Any leftover snooze ([Subscription.dismissedUntil]) is cleared so reminders
+     * re-arm immediately after the restore.
      * @param subscriptionId ID of the subscription to restore
      */
     suspend fun restoreSubscription(subscriptionId: Long) {
         withContext(Dispatchers.IO) {
             val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
-            if (sub.isActive) return@withContext
-            val updated = sub.copy(isActive = true)
+            if (sub.status != SubscriptionStatus.TERMINATED) return@withContext
+            val updated = sub.copy(status = SubscriptionStatus.ACTIVE, dismissedUntil = null)
             dao.update(updated)
             recordNotificationHistory(
                 subscriptionId = subscriptionId,
@@ -433,6 +444,38 @@ class SubscriptionViewModel(
                 action = NotificationAction.RESTORE,
                 actionDetails = context.getString(com.substrack.R.string.action_details_restored)
             )
+        }
+    }
+
+    // ==================== Suspend / Resume ====================
+
+    /**
+     * Suspend a subscription (time-interrupted, resumable). Only transitions from
+     * ACTIVE; SUSPENDED and TERMINATED subscriptions are left untouched.
+     * Any active snooze ([Subscription.dismissedUntil]) is cleared so it cannot
+     * silently suppress reminders after a later resume.
+     * No notification history is recorded for suspend/resume.
+     * @param subscriptionId ID of the subscription to suspend
+     */
+    suspend fun suspendSubscription(subscriptionId: Long) {
+        withContext(Dispatchers.IO) {
+            val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
+            if (sub.status != SubscriptionStatus.ACTIVE) return@withContext
+            dao.update(sub.copy(status = SubscriptionStatus.SUSPENDED, dismissedUntil = null))
+        }
+    }
+
+    /**
+     * Resume a suspended subscription back to ACTIVE. Only transitions from
+     * SUSPENDED; ACTIVE and TERMINATED subscriptions are left untouched.
+     * No notification history is recorded for suspend/resume.
+     * @param subscriptionId ID of the subscription to resume
+     */
+    suspend fun resumeSubscription(subscriptionId: Long) {
+        withContext(Dispatchers.IO) {
+            val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
+            if (sub.status != SubscriptionStatus.SUSPENDED) return@withContext
+            dao.update(sub.copy(status = SubscriptionStatus.ACTIVE))
         }
     }
 

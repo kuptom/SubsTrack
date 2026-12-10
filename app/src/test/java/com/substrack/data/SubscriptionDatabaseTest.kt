@@ -18,7 +18,7 @@ import java.lang.reflect.Modifier
  * Tests for the Room layer that are feasible WITHOUT per-version schema JSONs.
  *
  * Limitations (by design, see task notes):
- * - Only `app/schemas/com.substrack.data.SubscriptionDatabase/15.json` exists;
+ * - Only `app/schemas/com.substrack.data.SubscriptionDatabase/16.json` exists;
  *   older versions were never exported, so `MigrationTestHelper` cannot run the
  *   real migrations against a real SQLite database here. Instead we verify the
  *   migration chain structurally (contiguous 1..N coverage, ending at the latest
@@ -112,6 +112,93 @@ class SubscriptionDatabaseTest {
     }
 
     @Test
+    fun `MIGRATION_15_16 exists on the companion and covers 15 to 16`() {
+        val migrations = companionMigrations()
+        val m = migrations.firstOrNull { it.startVersion == 15 && it.endVersion == 16 }
+        assertNotNull(
+            "MIGRATION_15_16 (is_active -> status) must be exposed on SubscriptionDatabase.Companion; " +
+                "found: ${migrations.map { "${it.startVersion}->${it.endVersion}" }}"
+        )
+        // And it must be the very last step of the chain (version 16 is the latest schema).
+        assertEquals(16, latestExportedSchemaVersion())
+        assertEquals(16, migrations.maxOf { it.endVersion })
+    }
+
+    @Test
+    fun `MIGRATION_15_16 SQL replaces is_active with the three-state status column`() {
+        // The migration body cannot be executed on the plain JVM (no real SQLite — see the
+        // @Ignore'd in-memory test above), so the SQL statements are verified structurally
+        // against the source, following the same technique as the recovery-path guards.
+        val src = stripComments(databaseSourceText())
+        val migrationStart = src.indexOf("val MIGRATION_15_16")
+        assertTrue("MIGRATION_15_16 declaration not found in SubscriptionDatabase.kt", migrationStart >= 0)
+        val body = src.substring(migrationStart, src.indexOf("private val MIGRATIONS", migrationStart))
+
+        // Table-rebuild approach (MIGRATION_10_11 pattern). ALTER TABLE ... DROP COLUMN
+        // requires SQLite 3.35+ (Android API 34+) and would crash migrations on older
+        // devices, triggering the destructive-recovery path (data loss) — so the migration
+        // must NOT use ADD/DROP COLUMN at all.
+        assertFalse(
+            "migration must not use ALTER TABLE ... DROP COLUMN (needs SQLite 3.35+/API 34+)",
+            body.contains("DROP COLUMN")
+        )
+        assertFalse(
+            "migration must not use ALTER TABLE ... ADD COLUMN (needs SQLite 3.35+/API 34+)",
+            body.contains("ADD COLUMN")
+        )
+        // The original table must NOT be renamed: notification_history's FK references
+        // `subscriptions` by name and SQLite rewrites FK references on RENAME.
+        assertFalse(
+            "migration must not rename the original subscriptions table (FK safety)",
+            body.contains("ALTER TABLE subscriptions RENAME")
+        )
+
+        assertTrue(
+            "migration must create the replacement table subscriptions_new",
+            body.contains("CREATE TABLE subscriptions_new")
+        )
+        assertTrue(
+            "migration must copy rows into subscriptions_new",
+            body.contains("INSERT INTO subscriptions_new")
+        )
+        assertTrue(
+            "migration must map legacy is_active=0 rows to TERMINATED, is_active=1 to ACTIVE",
+            body.contains("CASE WHEN is_active = 0 THEN 'TERMINATED' ELSE 'ACTIVE' END")
+        )
+        assertTrue(
+            "migration must drop the old subscriptions table",
+            body.contains("DROP TABLE subscriptions")
+        )
+        assertTrue(
+            "migration must rename subscriptions_new into subscriptions",
+            body.contains("ALTER TABLE subscriptions_new RENAME TO subscriptions")
+        )
+
+        // Statement order: CREATE new → INSERT…SELECT → DROP old → RENAME new into place.
+        val createIdx = body.indexOf("CREATE TABLE subscriptions_new")
+        val insertIdx = body.indexOf("INSERT INTO subscriptions_new")
+        val dropIdx = body.indexOf("DROP TABLE subscriptions")
+        val renameIdx = body.indexOf("ALTER TABLE subscriptions_new RENAME TO subscriptions")
+        assertTrue("CREATE subscriptions_new must come first", createIdx in 0 until insertIdx)
+        assertTrue("INSERT must run before DROP TABLE subscriptions", insertIdx in 0 until dropIdx)
+        assertTrue("DROP TABLE must run before RENAME", dropIdx in 0 until renameIdx)
+
+        // Column parity with the v16 schema (16.json): every column must appear in the body.
+        val v16Columns = listOf(
+            "id", "name", "payment_amount", "status", "start_date",
+            "payment_frequency", "contract_duration_type", "contract_duration_value",
+            "contract_end_date", "icon", "currency", "dismissed_until",
+            "last_notified_date", "reminders_enabled", "reminder_type", "custom_reminder_days"
+        )
+        for (column in v16Columns) {
+            assertTrue(
+                "migration must carry the v16 column '$column'",
+                body.contains(column)
+            )
+        }
+    }
+
+    @Test
     fun `migration chain starts at version 1`() {
         val migrations = companionMigrations()
         assertEquals(1, migrations.minOf { it.startVersion })
@@ -167,7 +254,7 @@ class SubscriptionDatabaseTest {
             val subscription = Subscription(
                 name = "Room smoke test",
                 paymentAmount = 99.0,
-                isActive = true
+                status = SubscriptionStatus.ACTIVE
             )
             val id = dao.insert(subscription)
             assertTrue("insert should return a positive row id, got $id", id > 0)
@@ -258,9 +345,9 @@ class SubscriptionDatabaseTest {
             .joinToString("\n")
 
     @Test
-    fun `MIGRATIONS array exists and covers versions 1 to 15 in order`() {
+    fun `MIGRATIONS array exists and covers versions 1 to 16 in order`() {
         val raw = readMigrationsArray()
-        assertEquals("MIGRATIONS array must hold exactly 14 migrations (1->2 .. 14->15)", 14, raw.size)
+        assertEquals("MIGRATIONS array must hold exactly 15 migrations (1->2 .. 15->16)", 15, raw.size)
 
         raw.forEachIndexed { i, element ->
             assertTrue(
@@ -277,7 +364,7 @@ class SubscriptionDatabaseTest {
             assertEquals(i + 2, m.endVersion)
         }
 
-        // The chain must end exactly at the latest exported schema version (15).
+        // The chain must end exactly at the latest exported schema version (16).
         assertEquals(
             "MIGRATIONS must reach the latest exported schema version",
             latestExportedSchemaVersion(),

@@ -4,6 +4,7 @@ import com.substrack.data.ContractDurationType
 import com.substrack.data.ReminderPhase
 import com.substrack.data.ReminderType
 import com.substrack.data.Subscription
+import com.substrack.data.SubscriptionStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -37,14 +38,14 @@ class ReminderLeadTimeGateTest {
         dismissedUntil: Long? = null,
         lastNotifiedDate: Long? = null,
         remindersEnabled: Boolean = true,
-        isActive: Boolean = true,
+        status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
         contractDurationType: ContractDurationType = ContractDurationType.SPECIFIC_DATE
     ): Subscription {
         val endDate = System.currentTimeMillis() + daysFromNow * DAY_MS
         return Subscription(
             id = id,
             name = "sub-$id",
-            isActive = isActive,
+            status = status,
             remindersEnabled = remindersEnabled,
             reminderType = reminderType,
             customReminderDays = customReminderDays,
@@ -149,7 +150,7 @@ class ReminderLeadTimeGateTest {
 
     @Test
     fun `terminated subscription is excluded`() {
-        val sub = activeSub(id = 9L, daysFromNow = 45, reminderType = ReminderType.SIXTY_DAYS, isActive = false)
+        val sub = activeSub(id = 9L, daysFromNow = 45, reminderType = ReminderType.SIXTY_DAYS, status = SubscriptionStatus.TERMINATED)
         val result = needsNotification(sub)
         assertTrue("expected empty result, got $result", result.isEmpty())
     }

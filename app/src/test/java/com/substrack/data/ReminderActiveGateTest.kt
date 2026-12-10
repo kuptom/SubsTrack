@@ -189,7 +189,7 @@ class ReminderActiveGateTest {
 
     @Test
     fun `receiver ignores gated action when subscription inactive`() {
-        val sub = subExpiringIn(daysLeft = 5).copy(isActive = false)
+        val sub = subExpiringIn(daysLeft = 5).copy(status = SubscriptionStatus.TERMINATED)
         assertFalse(receiverWouldExecute(sub))
     }
 

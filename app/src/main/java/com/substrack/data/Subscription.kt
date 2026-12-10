@@ -2,6 +2,7 @@ package com.substrack.data
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Ignore
 import androidx.room.PrimaryKey
 import com.substrack.util.DateUtils
 
@@ -17,8 +18,9 @@ data class Subscription(
     val name: String = "",
     @ColumnInfo(name = "payment_amount")
     val paymentAmount: Double = 0.0,
-    @ColumnInfo(name = "is_active")
-    val isActive: Boolean = true,
+    // Lifecycle state (ACTIVE / SUSPENDED / TERMINATED), stored as the enum name
+    @ColumnInfo(name = "status")
+    val status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
     @ColumnInfo(name = "start_date")
     val startDate: Long = System.currentTimeMillis(),
     // Payment frequency (how often the user pays)
@@ -54,9 +56,34 @@ data class Subscription(
     // Custom reminder days (used when reminderType == CUSTOM)
     @ColumnInfo(name = "custom_reminder_days")
     val customReminderDays: Int? = null
-)
+) {
+    /**
+     * Convenience flag for legacy read sites (worker gate, scheduler, receiver,
+     * dashboard, totals): true only for [SubscriptionStatus.ACTIVE].
+     * SUSPENDED and TERMINATED subscriptions are excluded everywhere this is read.
+     */
+    @get:Ignore
+    val isActive: Boolean get() = status == SubscriptionStatus.ACTIVE
+}
 
 // ==================== Enums ====================
+
+/**
+ * Lifecycle state of a subscription.
+ *
+ * - [ACTIVE] — running, reminders and totals apply.
+ * - [SUSPENDED] — time-interrupted ("pozastavený"), resumable; excluded from
+ *   reminders and active totals.
+ * - [TERMINATED] — permanently ended ("zrušený"), restorable; excluded from
+ *   reminders and active totals.
+ *
+ * Hard delete ("smazaný") remains a row DELETE — it is not a state.
+ */
+enum class SubscriptionStatus {
+    ACTIVE,
+    SUSPENDED,
+    TERMINATED
+}
 
 /**
  * How often the user makes a payment.

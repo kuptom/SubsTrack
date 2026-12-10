@@ -296,6 +296,11 @@ Renew it now or cancel to avoid unwanted charges.</string>
     <string name="actions_snooze_7_days">In 7 days</string>
     <string name="actions_snooze_30_days">In 30 days</string>
     <string name="actions_terminate">Cancel service</string>
+    <string name="actions_suspend">Suspend subscription</string>
+    <string name="actions_resume">Resume subscription</string>
+    <string name="actions_restore">Restore subscription</string>
+    <string name="status_suspended">Suspended</string>
+    <string name="status_terminated">Terminated</string>
     <string name="actions_cancel_snooze">Cancel snooze</string>
     <string name="reminder_snoozed_until">Reminder snoozed until %1$s</string>
     <string name="snackbar_undo">Undo</string>
@@ -303,6 +308,9 @@ Renew it now or cancel to avoid unwanted charges.</string>
     <string name="snackbar_snoozed_days">Reminder snoozed for %1$d days</string>
     <string name="snackbar_prolonged">Contract extended by one billing period</string>
     <string name="snackbar_prolong_unavailable">Prolongation is not available</string>
+    <string name="snackbar_suspended">Subscription suspended</string>
+    <string name="snackbar_resumed">Subscription resumed</string>
+    <string name="snackbar_restored">Subscription restored</string>
 
     <!-- Plurals -->
     <plurals name="duration_days">

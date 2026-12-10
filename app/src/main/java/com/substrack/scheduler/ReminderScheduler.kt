@@ -196,7 +196,9 @@ object ReminderScheduler {
                 android.util.Log.e(TAG, "Failed to load subscriptions for cancellation", e)
                 return@launch
             }
-            for (sub in subs.filter { it.isActive }) {
+            // Cancel for ALL statuses — a SUSPENDED/TERMINATED subscription must not
+            // keep a stale alarm alive either.
+            for (sub in subs) {
                 cancelReminder(context, sub.id)
             }
         }

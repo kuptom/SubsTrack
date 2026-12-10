@@ -31,11 +31,11 @@ interface SubscriptionDao {
     suspend fun getSubscriptionById(id: Long): Subscription?
 
     /** Get all active subscriptions that are within their cancellation window. */
-    @Query("SELECT * FROM subscriptions WHERE is_active = 1 AND contract_duration_type != 'INDEFINITE' AND contract_duration_type != 'SPECIFIC_DATE' ORDER BY (contract_end_date - (SELECT CAST(strftime('%s', 'now') AS INTEGER) * 1000)) ASC")
+    @Query("SELECT * FROM subscriptions WHERE status = 'ACTIVE' AND contract_duration_type != 'INDEFINITE' AND contract_duration_type != 'SPECIFIC_DATE' ORDER BY (contract_end_date - (SELECT CAST(strftime('%s', 'now') AS INTEGER) * 1000)) ASC")
     fun getActiveSubscriptionsOrderedByExpiry(): Flow<List<Subscription>>
 
     /** Get subscriptions approaching expiry within a specific number of days. */
-    @Query("SELECT * FROM subscriptions WHERE is_active = 1 AND contract_duration_type != 'INDEFINITE' AND ((contract_end_date - (SELECT CAST(strftime('%s', 'now') AS INTEGER) * 1000)) / 86400000) BETWEEN :minDays AND :maxDays ORDER BY contract_end_date ASC")
+    @Query("SELECT * FROM subscriptions WHERE status = 'ACTIVE' AND contract_duration_type != 'INDEFINITE' AND ((contract_end_date - (SELECT CAST(strftime('%s', 'now') AS INTEGER) * 1000)) / 86400000) BETWEEN :minDays AND :maxDays ORDER BY contract_end_date ASC")
     fun getSubscriptionsWithinDays(minDays: Int, maxDays: Int): Flow<List<Subscription>>
 
     // ────────────────────────────────────────────────────────────────
@@ -65,12 +65,12 @@ interface SubscriptionDao {
     @Query(
         """
         INSERT INTO subscriptions
-            (id, name, payment_amount, is_active, start_date, payment_frequency,
+            (id, name, payment_amount, status, start_date, payment_frequency,
              contract_duration_type, contract_duration_value, contract_end_date,
              icon, currency, dismissed_until, last_notified_date,
              reminders_enabled, reminder_type, custom_reminder_days)
         VALUES
-            (:id, :name, :paymentAmount, :isActive, :startDate, :paymentFrequency,
+            (:id, :name, :paymentAmount, :status, :startDate, :paymentFrequency,
              :contractDurationType, :contractDurationValue, :contractEndDate,
              :icon, :currency, :dismissedUntil, :lastNotifiedDate,
              :remindersEnabled, :reminderType, :customReminderDays)
@@ -80,7 +80,7 @@ interface SubscriptionDao {
         id: Long,
         name: String,
         paymentAmount: Double,
-        isActive: Boolean,
+        status: String,
         startDate: Long,
         paymentFrequency: String,
         contractDurationType: String,
@@ -139,7 +139,7 @@ interface SubscriptionDao {
                 id = sub.id,
                 name = sub.name,
                 paymentAmount = sub.paymentAmount,
-                isActive = sub.isActive,
+                status = sub.status.name,
                 startDate = sub.startDate,
                 paymentFrequency = sub.paymentFrequency.name,
                 contractDurationType = sub.contractDurationType.name,
@@ -190,7 +190,7 @@ interface SubscriptionDao {
                 id = sub.id,
                 name = sub.name,
                 paymentAmount = sub.paymentAmount,
-                isActive = sub.isActive,
+                status = sub.status.name,
                 startDate = sub.startDate,
                 paymentFrequency = sub.paymentFrequency.name,
                 contractDurationType = sub.contractDurationType.name,
@@ -233,12 +233,12 @@ interface SubscriptionDao {
     @Query(
         """
         INSERT OR REPLACE INTO subscriptions
-            (id, name, payment_amount, is_active, start_date, payment_frequency,
+            (id, name, payment_amount, status, start_date, payment_frequency,
              contract_duration_type, contract_duration_value, contract_end_date,
              icon, currency, dismissed_until, last_notified_date,
              reminders_enabled, reminder_type, custom_reminder_days)
         VALUES
-            (:id, :name, :paymentAmount, :isActive, :startDate, :paymentFrequency,
+            (:id, :name, :paymentAmount, :status, :startDate, :paymentFrequency,
              :contractDurationType, :contractDurationValue, :contractEndDate,
              :icon, :currency, :dismissedUntil, :lastNotifiedDate,
              :remindersEnabled, :reminderType, :customReminderDays)
@@ -248,7 +248,7 @@ interface SubscriptionDao {
         id: Long,
         name: String,
         paymentAmount: Double,
-        isActive: Boolean,
+        status: String,
         startDate: Long,
         paymentFrequency: String,
         contractDurationType: String,
