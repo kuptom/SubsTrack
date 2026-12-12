@@ -1,21 +1,40 @@
 # SubsTrack
 
-**SubsTrack** is an Android application for tracking subscription services, managing costs, and receiving timely notifications before contract renewals or expirations.
+**SubsTrack** is an Android app for tracking subscriptions, managing costs, and receiving timely notifications before contract renewals or expirations. All data stays on your device — no cloud, no account, no tracking.
+
+![Kotlin](https://img.shields.io/badge/Kotlin-21-7F52FF?logo=kotlin&logoColor=white)
+![Android](https://img.shields.io/badge/Android-5.0%2B-3DDC84?logo=android&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-blue.svg)
+![Platform](https://img.shields.io/badge/Platform-Android%20API%2021%20to%2036-brightgreen)
+
+## Screenshots
+
+| Dashboard (EUR) | Subscription List |
+|-----------------|-------------------|
+| ![Dashboard](docs/screenshots/en_dashboard.png) | ![Subscription List](docs/screenshots/en_list.png) |
+
+| Subscription Actions | Settings |
+|----------------------|----------|
+| ![Actions](docs/screenshots/en_actions.png) | ![Settings](docs/screenshots/en_settings.png) |
+
+| Exchange Rates & Backup | |
+|-------------------------|--|
+| ![Exchange Rates](docs/screenshots/en_settings2.png) | |
 
 ## Features
 
-- **Subscription Management**: Add, edit, and delete subscription entries with details like name, cost, payment frequency, and currency.
-- **Dashboard**: Horizontally-scrolling view with year/month/week summaries, grouped by currency.
-- **Cost Tracking**: View annual/period costs grouped by currency, with clear breakdowns for each subscription.
-- **Contract Duration Types**: Support for fixed-duration contracts (days, months, years, specific date) and indefinite subscriptions.
-- **Smart Notifications**: Automatic background checks that send notifications when a contract is approaching its end date, with prolong/snooze actions from the notification panel.
-- **Reminder Settings**: Per-subscription reminder configuration (frequency, lead time) with per-currency yearly totals.
-- **Predefined Services**: Quick-add popular services (Netflix, Spotify, YouTube, etc.) with built-in icons; custom icons via emoji.
-- **Sorting**: Sort the subscription list by name, price, frequency, or expiry date (indefinite contracts always stay at the end).
-- **Localization**: English and Czech UI strings (`values/` and `values-cs/`); language preference persisted and applied at startup.
-- **Multi-Currency Support**: Track subscriptions in different currencies (CZK, EUR, USD, GBP, etc.) with symbol display.
-- **Theme**: Light / dark / system theme switching, persisted.
-- **Dismissal Control**: Temporarily dismiss notifications or permanently clear dismissals.
+- **Subscription Management** — Add, edit, suspend, or terminate subscriptions with name, cost, payment frequency, and currency
+- **Dashboard** — Horizontally-scrolling yearly/monthly/weekly summaries grouped by currency
+- **Multi-Currency Support** — Track in CZK, EUR, USD, GBP, PLN, CHF with per-currency totals
+- **Smart Notifications** — Multi-phase reminders (30 days → critical → final) with prolong/snooze actions from the notification panel
+- **Reminder Presets** — Per-subscription reminder configuration (1 week, 2 weeks, 30 days, 60 days, or custom)
+- **24 Predefined Services** — Quick-add popular services (Netflix, Spotify, YouTube, etc.) with built-in icons; custom emoji icons supported
+- **Contract Duration Types** — Fixed-duration contracts (days, months, years, specific date) and indefinite subscriptions
+- **Sorting** — Sort by name, price, frequency, or expiry date (indefinite contracts always at the end)
+- **Localization** — English and Czech UI; language preference persisted and applied at startup
+- **Theme** — Light / dark / system theme switching, persisted
+- **Backup & Restore** — JSON export/import with SHA-256 checksum, replace or merge modes
+- **Privacy First** — All data stored locally in Room (SQLite); no network calls, no analytics
 
 ## Tech Stack
 
@@ -25,50 +44,17 @@
 | **UI Framework** | Jetpack Compose (Material 3) |
 | **Database** | Room (SQLite) |
 | **Architecture** | MVVM with ViewModel + Flow-based state |
-| **Background Tasks** | WorkManager + AlarmManager (periodic checks and reminder alarms) |
+| **Background Tasks** | WorkManager + AlarmManager |
 | **Notifications** | Android NotificationManager with action buttons |
 | **Serialization** | Gson |
 | **Build System** | Gradle Kotlin DSL (KTS) |
 | **Code Generation** | KSP (Kotlin Symbol Processing) for Room |
 
-## Project Structure
-
-```
-SubsTrack/
-├── app/
-│   ├── src/main/java/com/substrack/
-│   │   ├── data/                    # Data layer
-│   │   │   ├── Subscription.kt      # Entity + extension functions
-│   │   │   ├── SubscriptionDao.kt   # Room DAO interface
-│   │   │   ├── SubscriptionDatabase.kt # Database singleton + migrations
-│   │   │   ├── AppLanguage.kt       # Supported languages (en/cs)
-│   │   │   ├── LanguagePreference.kt # Language preference persistence
-│   │   │   ├── SortOption.kt        # Sorting model + comparator
-│   │   │   ├── Currency.kt / Money.kt / CurrencyPreference.kt
-│   │   │   ├── ReminderConfig.kt    # Notification reminder config
-│   │   │   ├── NotificationHistory.kt, ThemePreference.kt
-│   │   │   └── PredefinedService.kt # Sealed class for service presets
-│   │   ├── ui/                      # MoneyInput field, reminder/settings screens
-│   │   ├── viewmodel/
-│   │   │   └── SubscriptionViewModel.kt  # ViewModel with Flow-based state
-│   │   ├── workers/
-│   │   │   └── ProlongationCheckWorker.kt # Background prolongation checker
-│   │   ├── scheduler/ReminderScheduler.kt, receiver/  # Alarm + notification actions
-│   │   ├── util/NotificationHelper.kt     # Notification creation & sending
-│   │   ├── DashboardSection.kt      # Scrollable year/month/week dashboard
-│   │   ├── MainActivity.kt          # Main UI entry point
-│   │   └── SubsTrackApp.kt          # Application class
-│   ├── src/main/res/                # Resources (values/, values-cs/, drawables, themes)
-│   └── build.gradle.kts             # App-level Gradle configuration
-├── docs/                            # Documentation (ARCHITECTURE, API, DEVELOPMENT)
-└── gradle/                          # Gradle wrapper
-```
-
 ## Building & Running
 
 ### Prerequisites
 
-- **Android Studio** (latest stable version recommended)
+- **Android Studio** (latest stable recommended)
 - **JDK 21** (configured in `app/build.gradle.kts`)
 - **Android SDK**: minSdk 21, targetSdk 36, compileSdk 36
 
@@ -91,21 +77,28 @@ SubsTrack/
 - **Minimum Android Version**: API 21 (Android 5.0 Lollipop)
 - **Target Android Version**: API 36
 - **Compile SDK**: API 36
-- **versionCode / versionName**: 1 / 1.0
 
-### Release signing
+## Project Structure
 
-Release builds read signing credentials from (in order of precedence):
-
-1. CI environment variables (`SUBSTrack_STORE_FILE`, `SUBSTrack_STORE_PASSWORD`, `SUBSTrack_KEY_ALIAS`, `SUBSTrack_KEY_PASSWORD`)
-2. `local.properties` (gitignored)
-3. `gradle.properties`
-
-The default keystore path is `../new_release.jks`. Do not commit real credentials — `local.properties` is excluded via `.gitignore`.
-
-## Database
-
-The app uses Room with a single table (`subscriptions`) at version 7. Six migrations exist for schema evolution. See [docs/API.md](docs/API.md#database-schema) for full schema details.
+```
+SubsTrack/
+├── app/
+│   ├── src/main/java/com/substrack/
+│   │   ├── data/                    # Data layer (entity, DAO, database, enums)
+│   │   ├── ui/                      # MoneyInput field, reminder/settings screens
+│   │   ├── viewmodel/               # SubscriptionViewModel with Flow-based state
+│   │   ├── workers/                 # ProlongationCheckWorker (WorkManager)
+│   │   ├── scheduler/               # ReminderScheduler (AlarmManager)
+│   │   ├── receiver/                # Broadcast receivers for notification actions
+│   │   ├── util/                    # NotificationHelper, DateUtils
+│   │   ├── DashboardSection.kt      # Scrollable year/month/week dashboard
+│   │   ├── MainActivity.kt          # Main UI entry point
+│   │   └── SubsTrackApp.kt          # Application class
+│   ├── src/main/res/                # Resources (values/, values-cs/, drawables, themes)
+│   └── build.gradle.kts             # App-level Gradle configuration
+├── docs/                            # Documentation (ARCHITECTURE, API, DEVELOPMENT)
+└── gradle/                          # Gradle wrapper
+```
 
 ## Testing
 
@@ -113,14 +106,56 @@ Tests are located in `app/src/test/java/com/substrack/`:
 
 - Unit tests for the ViewModel
 - DAO tests with in-memory Room database
-- UI component tests (SubsTrackScreenTest)
-- Tests for language selection, sorting, and other data-layer logic
+- UI component tests
+- Tests for language selection, sorting, backup/restore, and data-layer logic
 
-Run tests with:
 ```bash
+# All JVM tests (no device needed)
 ./gradlew test
+
+# Specific test class
+./gradlew test --tests "com.substrack.viewmodel.SubscriptionViewModelTest"
 ```
+
+## Documentation
+
+| Document | Description |
+|----------|-------------|
+| [Architecture](docs/ARCHITECTURE.md) | Detailed architecture, data flow, component interactions |
+| [API & Data Model](docs/API.md) | Data model, ViewModel API, database schema |
+| [Development Guide](docs/DEVELOPMENT.md) | Development setup, build instructions, testing guide |
+
+## Contributing
+
+Contributions are welcome! Please follow these steps:
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+Please ensure:
+- Code follows the existing MVVM architecture
+- UI changes use Jetpack Compose + Material 3
+- Tests are included for new data-layer logic
+- `./gradlew test` passes before submitting
+
+## Privacy
+
+SubsTrack stores all data locally on your device using Room (SQLite). The app:
+- Makes **no network calls**
+- Collects **no analytics or telemetry**
+- Requires **no account or sign-in**
+- Stores **no data in the cloud**
 
 ## License
 
-This project is for personal/internal use.
+This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+
+## Acknowledgments
+
+- [Jetpack Compose](https://developer.android.com/jetpack/compose) — Modern Android UI toolkit
+- [Room](https://developer.android.com/training/data-storage/room) — SQLite abstraction layer
+- [Material 3](https://m3.material.io/) — Material Design system
+- [WorkManager](https://developer.android.com/topic/libraries/architecture/workmanager) — Background task scheduling

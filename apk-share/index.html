@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SubsTrack — Testovací APK</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    color: #eaeaea;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 20px;
+    padding: 40px;
+    max-width: 480px;
+    width: 100%;
+    text-align: center;
+    backdrop-filter: blur(10px);
+  }
+  h1 { font-size: 2em; margin-bottom: 8px; }
+  .subtitle { color: #a0a0b8; margin-bottom: 30px; }
+  .btn {
+    display: inline-block;
+    background: linear-gradient(135deg, #7c4dff, #651fff);
+    color: white;
+    text-decoration: none;
+    padding: 16px 40px;
+    border-radius: 12px;
+    font-size: 1.1em;
+    font-weight: 600;
+    margin: 20px 0;
+    transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 4px 20px rgba(124,77,255,0.4);
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 25px rgba(124,77,255,0.6); }
+  .meta { color: #8888a0; font-size: 0.9em; margin-top: 20px; line-height: 1.8; }
+  .badge {
+    display: inline-block;
+    background: rgba(124,77,255,0.2);
+    color: #b39dff;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.8em;
+    margin: 4px;
+  }
+  .info {
+    background: rgba(255,255,255,0.03);
+    border-radius: 12px;
+    padding: 16px;
+    margin-top: 24px;
+    text-align: left;
+    font-size: 0.9em;
+    color: #a0a0b8;
+    line-height: 1.6;
+  }
+  .info strong { color: #eaeaea; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>📱 SubsTrack</h1>
+    <p class="subtitle">Testovací build — debug APK</p>
+
+    <div>
+      <span class="badge">Kotlin</span>
+      <span class="badge">Compose</span>
+      <span class="badge">Material 3</span>
+      <span class="badge">Dark theme</span>
+    </div>
+
+    <a class="btn" href="app-debug.apk" download>⬇ Stáhnout APK</a>
+
+    <div class="meta">
+      Velikost: 22.3 MB · Sestaveno: 11. 12. 2026<br>
+      Obsahuje: optimalizovaný dashboard (Rok/Měsíc/Týden), vzorová data
+    </div>
+
+    <div class="info">
+      <strong>Instalace:</strong><br>
+      1. Soubor otevřete na zařízení<br>
+      2. Povolte „Instalace neznámých aplikací", pokud se ptá<br>
+      3. Spusťte instalaci<br><br>
+      <strong>Poznámka:</strong> Debug build — podepsán debug klíčem, vhodný jen pro testování.
+    </div>
+  </div>
+</body>
+</html>

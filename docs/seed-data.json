@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "app": "substrack",
+  "appVersion": "1.0",
+  "createdAt": 1750000000000,
+  "counts": { "sub": 12, "events": 0 },
+  "checksum": "",
+  "preferences": {
+    "theme": "SYSTEM",
+    "language": "en",
+    "currency": "CZK",
+    "sort": { "key": "EXPIRY_DATE", "direction": "ASCENDING" }
+  },
+  "subscriptions": [
+    {
+      "id": 1, "name": "Netflix", "paymentAmount": 329.0, "status": "ACTIVE",
+      "startDate": 1735689600000, "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS", "contractDurationValue": 12,
+      "contractEndDate": null, "icon": "ic_service_netflix", "currency": "CZK",
+      "dismissedUntil": null, "lastNotifiedDate": null,
+      "remindersEnabled": true, "reminderType": "TWO_WEEKS", "customReminderDays": null
+    },
+    {
+      "id": 2, "name": "Spotify", "paymentAmount": 149.0, "status": "ACTIVE",
+      "startDate": 1730419200000, "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS", "contractDurationValue": 6,
+      "contractEndDate": null, "icon": "ic_service_spotify", "currency": "CZK",
+      "dismissedUntil": null, "lastNotifiedDate": null,
+      "remindersEnabled": true, "reminderType": "ONE_WEEK", "customReminderDays": null
+    },
+    {
+      "id": 3, "name": "YouTube Premium", "paymentAmount": 179.0, "status": "ACTIVE",
+      "startDate": 1743379200000, "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS", "contractDurationValue": 12,
+      "contractEndDate": null, "icon": "ic_service_youtube", "currency": "CZK",
+      "dismissedUntil": null, "lastNotifiedDate": null,
+      "remindersEnabled": true, "reminderType": "THIRTY_DAYS", "customReminderDays": null
+    },
+    {
+      "id": 4, "name": "Disney+", "paymentAmount": 249.0, "status": "ACTIVE",
+      "startDate": 1738368000000, "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS", "contractDurationValue": 12,
+      "contractEndDate": null, "icon": "ic_service_apple", "currency": "CZK",
+      "dismissedUntil": null, "lastNotifiedDate": null,
+      "remindersEnabled": true, "reminderType": "TWO_WEEKS", "customReminderDays": null
+    },
+    {
+      "id": 5, "name": "HBO Max", "paymentAmount": 299.0, "status": "ACTIVE",
+      "startDate": 1746057600000, "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS", "contractDurationValue": 12,
+      "contractEndDate": null, "icon": "ic_service_hbo", "currency": "CZK",
+      "dismissedUntil": null, "lastNotifiedDate": null,
+      "remindersEnabled": true, "reminderType": "TWO_WEEKS", "customReminderDays": null
+    },
+    {
+      "id": 6, "name": "Apple Music", "paymentAmount": 199.0, "status": "ACTIVE",
+      "startDate": 1727740800000, "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS", "contractDurationValue": 12,
+      "contractEndDate": null, "icon": "ic_service_applepodcasts", "currency": "CZK",
+      "dismissedUntil": null, "lastNotifiedDate": null,
+      "remindersEnabled": true, "reminderType": "TWO_WEEKS", "customReminderDays": null
+    },
+    {
+      "id": 7, "name": "Microsoft 365", "paymentAmount": 14.99, "status": "ACTIVE",
+      "startDate": 1733011200000, "paymentFrequency": "YEARLY",
+      "contractDurationType": "YEARS", "contractDurationValue": 1,
+      "contractEndDate": null, "icon": "ic_service_microsoft365", "currency": "EUR",
+      "dismissedUntil": null, "lastNotifiedDate": null,
+      "remindersEnabled": true, "reminderType": "THIRTY_DAYS", "customReminderDays": null
+    },
+    {
+      "id": 8, "name": "Google One", "paymentAmount": 3.49, "status": "ACTIVE",
+      "startDate": 1740787200000, "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS", "contractDurationValue": 12,
+      "contractEndDate": null, "icon": "ic_service_googleone", "currency": "USD",
+      "dismissedUntil": null, "lastNotifiedDate": null,
+      "remindersEnabled": true, "reminderType": "ONE_WEEK", "customReminderDays": null
+    },
+    {
+      "id": 9, "name": "Amazon Prime", "paymentAmount": 8.99, "status": "ACTIVE",
+      "startDate": 1748736000000, "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS", "contractDurationValue": 12,
+      "contractEndDate": null, "icon": "ic_service_amazonprimevideo", "currency": "USD",
+      "dismissedUntil": null, "lastNotifiedDate": null,
+      "remindersEnabled": true, "reminderType": "TWO_WEEKS", "customReminderDays": null
+    },
+    {
+      "id": 10, "name": "Telegram Premium", "paymentAmount": 4.99, "status": "ACTIVE",
+      "startDate": 1735689600000, "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS", "contractDurationValue": 12,
+      "contractEndDate": null, "icon": "ic_service_telegram", "currency": "USD",
+      "dismissedUntil": null, "lastNotifiedDate": null,
+      "remindersEnabled": true, "reminderType": "ONE_WEEK", "customReminderDays": null
+    },
+    {
+      "id": 11, "name": "Adobe Creative Cloud", "paymentAmount": 54.99, "status": "ACTIVE",
+      "startDate": 1725148800000, "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS", "contractDurationValue": 12,
+      "contractEndDate": null, "icon": "ic_service_adobecreativecloud", "currency": "EUR",
+      "dismissedUntil": null, "lastNotifiedDate": null,
+      "remindersEnabled": true, "reminderType": "THIRTY_DAYS", "customReminderDays": null
+    },
+    {
+      "id": 12, "name": "Steam", "paymentAmount": 0.0, "status": "ACTIVE",
+      "startDate": 1719792000000, "paymentFrequency": "MONTHLY",
+      "contractDurationType": "INDEFINITE", "contractDurationValue": 1,
+      "contractEndDate": null, "icon": "ic_service_steam", "currency": "CZK",
+      "dismissedUntil": null, "lastNotifiedDate": null,
+      "remindersEnabled": false, "reminderType": "TWO_WEEKS", "customReminderDays": null
+    }
+  ],
+  "events": [],
+  "warnings": []
+}
