@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -37,7 +38,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,7 +53,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -62,7 +61,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -83,9 +85,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.filter
 import com.substrack.data.Currency
-import com.substrack.data.ExchangeRateCalculator
-import com.substrack.data.ExchangeRatePreference
 import com.substrack.viewmodel.DashboardAggregates
+import com.substrack.viewmodel.PeriodCost
 import com.substrack.viewmodel.WeeklyExpiry
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -106,6 +107,11 @@ enum class DashboardPage { YEAR, MONTH, WEEK, ALL }
 @Composable
 fun DashboardSection(
     aggregates: DashboardAggregates,
+    /**
+     * Per-currency totals from the ViewModel. Kept for API compatibility with
+     * MainActivity; the accrual model no longer uses it — all dashboard amounts
+     * come pre-converted via [DashboardAggregates] base-currency fields.
+     */
     totalsByCurrency: Map<String, Double>,
     /** Minimum height of the pager pages; pages grow with content. Reduced in landscape/two-pane layouts. */
     pagerHeight: Dp = 300.dp,
@@ -145,14 +151,6 @@ fun DashboardSection(
                 if (page != selectedPage) selectedPage = page
             }
     }
-
-    // User-editable exchange rates ("CZK per 1 unit of currency") used to convert
-    // multi-currency totals into [DashboardAggregates.baseCurrency]. Collected here
-    // so callers (MainActivity) don't need to thread them through.
-    val context = LocalContext.current
-    val ratesToCzk by ExchangeRatePreference.getRatesFlow(context).collectAsState(
-        initial = ExchangeRatePreference.getRatesToCzk(context)
-    )
 
     val density = LocalDensity.current
     val swipeThresholdPx = remember(density) { with(density) { 48.dp.toPx() } }
@@ -229,8 +227,6 @@ fun DashboardSection(
             if (isCollapsed) {
                 CompactSummaryRow(
                     aggregates = aggregates,
-                    totalsByCurrency = totalsByCurrency,
-                    ratesToCzk = ratesToCzk,
                     selectedPage = selectedPage,
                     onExpand = onToggleCollapse
                 )
@@ -249,10 +245,10 @@ fun DashboardSection(
                         // Map via the enum itself (not raw indices) so reordering
                         // DashboardPage cannot silently misroute pages.
                         when (DashboardPage.entries.getOrElse(page) { DashboardPage.ALL }) {
-                            DashboardPage.YEAR -> YearPage(aggregates, totalsByCurrency, ratesToCzk, reduceMotion)
-                            DashboardPage.MONTH -> MonthPage(aggregates, ratesToCzk, reduceMotion)
-                            DashboardPage.WEEK -> WeekPage(aggregates, ratesToCzk, reduceMotion)
-                            DashboardPage.ALL -> AllPage(aggregates, ratesToCzk, reduceMotion)
+                            DashboardPage.YEAR -> YearPage(aggregates, reduceMotion)
+                            DashboardPage.MONTH -> MonthPage(aggregates, reduceMotion)
+                            DashboardPage.WEEK -> WeekPage(aggregates, reduceMotion)
+                            DashboardPage.ALL -> AllPage(aggregates)
                         }
                     }
                     IconButton(
@@ -272,14 +268,13 @@ fun DashboardSection(
 
 /**
  * Compact one-row summary shown while the dashboard is collapsed:
- * current page label + total amount (converted to the base currency) + expand icon.
- * The whole row acts as the expand trigger.
+ * current page label + combined "paid so far / projected total" figure
+ * (converted to the base currency) + expand icon. The whole row acts as the
+ * expand trigger. "All time" shows the lifetime paid amount only.
  */
 @Composable
 private fun CompactSummaryRow(
     aggregates: DashboardAggregates,
-    totalsByCurrency: Map<String, Double>,
-    ratesToCzk: Map<String, Double>,
     selectedPage: Int,
     onExpand: () -> Unit
 ) {
@@ -299,24 +294,26 @@ private fun CompactSummaryRow(
         2 -> stringResource(R.string.dashboard_week_title)
         else -> stringResource(R.string.dashboard_all_title)
     }
-    // Total shown must match the selected page: year → annual cost,
-    // month → real monthly cost, week → monthly cost of contracts expiring this week,
-    // all → lifetime spend across every tracked subscription.
-    // All converted into the base currency.
-    val total = remember(selectedPage, totalsByCurrency, aggregates, ratesToCzk) {
-        when (selectedPage) {
-            0 -> ExchangeRateCalculator.convertAll(totalsByCurrency, aggregates.baseCurrency, ratesToCzk)
-            1 -> aggregates.monthTotalsInBaseCurrency
-            2 -> aggregates.expiringThisWeek.sumOf { item ->
-                ExchangeRateCalculator.convert(
-                    item.monthlyCost,
-                    Currency.fromCode(item.subscription.currency),
-                    aggregates.baseCurrency,
-                    ratesToCzk
-                )
-            }
-            else -> aggregates.lifetimeSpentInBaseCurrency
-        }
+    // Accrual model: period pages show the combined "paid so far / projected
+    // total" figure; "All time" shows lifetime accrued only (no prediction).
+    // All amounts are pre-converted into the base currency by
+    // DashboardAggregation.compute — no currency mixing here.
+    val paid = when (selectedPage) {
+        0 -> aggregates.yearAccruedInBaseCurrency
+        1 -> aggregates.monthAccruedInBaseCurrency
+        2 -> aggregates.weekAccruedInBaseCurrency
+        else -> aggregates.lifetimeAccruedInBaseCurrency
+    }
+    val predicted = when (selectedPage) {
+        0 -> aggregates.yearPredictedTotalInBaseCurrency
+        1 -> aggregates.monthPredictedTotalInBaseCurrency
+        2 -> aggregates.weekPredictedTotalInBaseCurrency
+        else -> null
+    }
+    val figure = if (predicted != null) {
+        "${aggregates.baseCurrency.format(paid)} / ${aggregates.baseCurrency.format(predicted)}"
+    } else {
+        aggregates.baseCurrency.format(paid)
     }
 
     Surface(
@@ -340,13 +337,13 @@ private fun CompactSummaryRow(
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = aggregates.baseCurrency.format(total),
-                style = MaterialTheme.typography.titleMedium,
+                text = figure,
+                style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(3f)
             )
             Icon(
                 imageVector = Icons.Default.ExpandMore,
@@ -381,87 +378,224 @@ private fun rememberReduceMotionEnabled(): Boolean {
     }
 }
 
-// ──── Shared animated totals ──────────────────────────────────────────────────
+// ──── Period header figure + top-costs card ───────────────────────────────────
 
 /**
- * Renders the dashboard total as ONE animated number.
+ * Combined paid/predicted header figure for one dashboard period.
  *
- * - Empty totals → "—" placeholder.
- * - Single currency → formatted in that currency (unchanged behaviour).
- * - Multiple currencies → converted into [baseCurrency] via
- *   [ExchangeRateCalculator.convertAll] and shown as a single number, with a
- *   small caption explaining the conversion.
+ * Renders the amount paid so far and (optionally) the predicted total for the
+ * period, e.g. "10 100 Kč / 16 497 Kč", each with a small label underneath.
+ * Amounts must already be converted into [baseCurrency] — no currency mixing.
+ * Rendered directly, no entrance animation.
  */
 @Composable
-private fun BigTotals(
-    totalsByCurrency: Map<String, Double>,
+private fun PeriodHeaderFigure(
+    accrued: Double,
+    predicted: Double,
     baseCurrency: Currency,
-    ratesToCzk: Map<String, Double>,
-    reduceMotion: Boolean,
-    /**
-     * Pre-computed converted total (e.g. [DashboardAggregates.monthTotalsInBaseCurrency]).
-     * When non-null, it is used instead of recomputing the conversion here, keeping
-     * the ViewModel as the single source of truth.
-     */
-    precomputedTotal: Double? = null
+    showPrediction: Boolean
 ) {
-    if (totalsByCurrency.isEmpty()) {
-        Text(
-            text = "—",
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Bold,
-            fontSize = 36.sp
-        )
-        return
-    }
-
-    val spec: AnimationSpec<Float> = if (reduceMotion) snap() else tween(700)
-
-    if (totalsByCurrency.size == 1) {
-        val (code, total) = totalsByCurrency.entries.first()
-        val currency = Currency.fromCode(code)
-        // Key by currency code so the animator is never reassigned by list position.
-        key(code) {
-            val animated = animateFloatAsState(
-                targetValue = total.toFloat(),
-                animationSpec = spec,
-                label = "total_$code"
-            )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = currency.format(animated.value.toDouble()),
-                style = MaterialTheme.typography.headlineLarge,
+                text = baseCurrency.format(accrued),
+                style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
-                fontSize = 36.sp
+                maxLines = 1
+            )
+            Text(
+                text = stringResource(R.string.dashboard_chart_paid_so_far),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
             )
         }
-        return
+        if (showPrediction) {
+            Text(
+                text = "/",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = baseCurrency.format(predicted),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Text(
+                    text = stringResource(R.string.dashboard_chart_projected_total),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+        }
     }
+}
 
-    // Multiple currencies: convert everything into the base currency and show one number.
-    val computed = remember(totalsByCurrency, baseCurrency, ratesToCzk) {
-        ExchangeRateCalculator.convertAll(totalsByCurrency, baseCurrency, ratesToCzk)
+/**
+ * Proportional cost bar. Total length is proportional to this service's period
+ * total relative to the largest total in the list ([maxTotal]), so bar length
+ * encodes cost magnitude. Within the bar: SOLID (primary) segment = paid so
+ * far, DASHED (tertiary) segment = predicted remainder until the period end.
+ * When [showPrediction] is false (lifetime view) the bar is fully solid.
+ * Guards against division by zero (total <= 0 or maxTotal <= 0 draws nothing).
+ */
+@Composable
+private fun PeriodCostBar(
+    accrued: Double,
+    predictedRemaining: Double,
+    maxTotal: Double,
+    showPrediction: Boolean
+) {
+    val solidColor = MaterialTheme.colorScheme.primary
+    val predictedColor = MaterialTheme.colorScheme.tertiary
+    val total = accrued + predictedRemaining
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+    ) {
+        if (total <= 0.0 || maxTotal <= 0.0) return@Canvas
+        val y = size.height / 2f
+        val stroke = size.height
+        val barWidth = size.width * (total / maxTotal).toFloat().coerceIn(0f, 1f)
+        val paidWidth = barWidth * (accrued / total).toFloat().coerceIn(0f, 1f)
+        if (paidWidth > 0f) {
+            drawLine(
+                color = solidColor,
+                start = Offset(0f, y),
+                end = Offset(paidWidth, y),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round
+            )
+        }
+        if (showPrediction && predictedRemaining > 0.0) {
+            drawLine(
+                color = predictedColor,
+                start = Offset(paidWidth, y),
+                end = Offset(barWidth, y),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx()))
+            )
+        }
     }
-    val converted = precomputedTotal ?: computed
-    val animated = animateFloatAsState(
-        targetValue = converted.toFloat(),
-        animationSpec = spec,
-        label = "total_base"
-    )
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = baseCurrency.format(animated.value.toDouble()),
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold,
-            fontSize = 36.sp
+}
+
+/**
+ * One top-3 cost row: rank badge, service name, "(paid)" amount and the
+ * period total, with a two-segment bar (paid vs predicted remainder).
+ */
+@Composable
+private fun TopCostsRow(
+    index: Int,
+    cost: PeriodCost,
+    baseCurrency: Currency,
+    showPrediction: Boolean,
+    maxTotal: Double
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .semantics(mergeDescendants = true) {}
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "${index + 1}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = cost.subscription.name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = stringResource(
+                    R.string.dashboard_row_paid_label,
+                    baseCurrency.format(cost.accruedInBaseCurrency)
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = baseCurrency.format(cost.totalInBaseCurrency),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        PeriodCostBar(
+            accrued = cost.accruedInBaseCurrency,
+            predictedRemaining = cost.predictedRemainingInBaseCurrency,
+            maxTotal = maxTotal,
+            showPrediction = showPrediction
         )
-        Text(
-            text = stringResource(R.string.dashboard_totals_converted_note, baseCurrency.code),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    }
+}
+
+/**
+ * Top-3 services card with per-service paid/predicted amounts and two-segment
+ * bars. [showPrediction] = false renders the lifetime view (fully solid bars,
+ * no predicted segment).
+ */
+@Composable
+private fun TopCostsCard(
+    title: String,
+    costs: List<PeriodCost>,
+    baseCurrency: Currency,
+    showPrediction: Boolean
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            if (costs.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.dashboard_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                val maxTotal = costs.maxOfOrNull { it.totalInBaseCurrency } ?: 0.0
+                costs.forEachIndexed { index, cost ->
+                    TopCostsRow(index, cost, baseCurrency, showPrediction, maxTotal)
+                }
+            }
+        }
     }
 }
 
@@ -470,8 +604,6 @@ private fun BigTotals(
 @Composable
 private fun YearPage(
     aggregates: DashboardAggregates,
-    totalsByCurrency: Map<String, Double>,
-    ratesToCzk: Map<String, Double>,
     reduceMotion: Boolean
 ) {
     val currentYear = remember { java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) }
@@ -495,95 +627,22 @@ private fun YearPage(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        BigTotals(totalsByCurrency, aggregates.baseCurrency, ratesToCzk, reduceMotion)
+        PeriodHeaderFigure(
+            accrued = aggregates.yearAccruedInBaseCurrency,
+            predicted = aggregates.yearPredictedTotalInBaseCurrency,
+            baseCurrency = aggregates.baseCurrency,
+            showPrediction = true
+        )
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Top 3 by annualized cost (pre-computed in the ViewModel)
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text(
-                    text = stringResource(R.string.dashboard_top_by_annual),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                if (aggregates.topAnnual.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.dashboard_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    val maxAnnual = aggregates.topAnnual.maxOfOrNull { it.second } ?: 0.0
-                    // annualCost is already converted into the base currency by
-                    // DashboardAggregation.compute; rank, bar and amount all use it.
-                    aggregates.topAnnual.forEachIndexed { index, (sub, annualCost) ->
-                        val fraction = if (maxAnnual > 0) {
-                            (annualCost / maxAnnual).toFloat().coerceIn(0f, 1f)
-                        } else {
-                            0f
-                        }
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .semantics(mergeDescendants = true) {}
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                // Rank badge
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .background(
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            shape = CircleShape
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "${index + 1}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = sub.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = aggregates.baseCurrency.format(annualCost),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            // Relative-cost bar (relative to the most expensive of the top 3)
-                            LinearProgressIndicator(
-                                progress = { fraction },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                                gapSize = 0.dp
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        // Top 3 services by year cost (pre-computed in the ViewModel)
+        TopCostsCard(
+            title = stringResource(R.string.dashboard_top_by_annual),
+            costs = aggregates.yearTopCosts,
+            baseCurrency = aggregates.baseCurrency,
+            showPrediction = true
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -600,7 +659,6 @@ private fun YearPage(
 @Composable
 private fun MonthPage(
     aggregates: DashboardAggregates,
-    ratesToCzk: Map<String, Double>,
     reduceMotion: Boolean
 ) {
     // Month header: pattern comes from strings.xml, formatter created once.
@@ -625,12 +683,21 @@ private fun MonthPage(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        BigTotals(
-            aggregates.monthTotalsByCurrency,
-            aggregates.baseCurrency,
-            ratesToCzk,
-            reduceMotion,
-            precomputedTotal = aggregates.monthTotalsInBaseCurrency
+        PeriodHeaderFigure(
+            accrued = aggregates.monthAccruedInBaseCurrency,
+            predicted = aggregates.monthPredictedTotalInBaseCurrency,
+            baseCurrency = aggregates.baseCurrency,
+            showPrediction = true
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Top 3 services by month cost (pre-computed in the ViewModel)
+        TopCostsCard(
+            title = stringResource(R.string.dashboard_top_by_monthly),
+            costs = aggregates.monthTopCosts,
+            baseCurrency = aggregates.baseCurrency,
+            showPrediction = true
         )
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -764,13 +831,8 @@ private fun MonthRow(item: WeeklyExpiry) {
 @Composable
 private fun WeekPage(
     aggregates: DashboardAggregates,
-    ratesToCzk: Map<String, Double>,
     reduceMotion: Boolean
 ) {
-    val expiring = aggregates.expiringThisWeek
-    val shown = remember(expiring) { expiring.take(4) }
-    val moreCount = expiring.size - shown.size
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -786,114 +848,21 @@ private fun WeekPage(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text(
-            text = pluralStringResource(R.plurals.dashboard_weekly_ending, expiring.size, expiring.size),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
+        PeriodHeaderFigure(
+            accrued = aggregates.weekAccruedInBaseCurrency,
+            predicted = aggregates.weekPredictedTotalInBaseCurrency,
+            baseCurrency = aggregates.baseCurrency,
+            showPrediction = true
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        if (expiring.isEmpty()) {
-            Icon(
-                imageVector = Icons.Default.Subscriptions,
-                contentDescription = null,
-                modifier = Modifier.size(44.dp),
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.dashboard_no_weekly_ending),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            // Financial summary: total monthly cost of expiring subscriptions,
-            // converted into the base currency by BigTotals.
-            val weeklyTotals = remember(expiring) {
-                expiring
-                    .groupBy { it.subscription.currency }
-                    .mapValues { (_, items) -> items.sumOf { it.monthlyCost } }
-            }
-            Text(
-                text = stringResource(R.string.dashboard_weekly_total),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            BigTotals(weeklyTotals, aggregates.baseCurrency, ratesToCzk, reduceMotion)
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    shown.forEach { item ->
-                        WeekRow(item)
-                    }
-                    if (moreCount > 0) {
-                        Text(
-                            text = stringResource(R.string.dashboard_more, moreCount),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WeekRow(item: WeeklyExpiry) {
-    val sub = item.subscription
-    val currency = Currency.fromCode(sub.currency)
-    val whenText = if (item.daysUntilExpiry == 0) {
-        stringResource(R.string.dashboard_today)
-    } else {
-        pluralStringResource(R.plurals.dashboard_in_days, item.daysUntilExpiry, item.daysUntilExpiry)
-    }
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
-            .semantics(mergeDescendants = true) {}
-    ) {
-        DashboardIcon(sub.icon, contentDescription = sub.name, size = 24.dp)
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = sub.name,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = currency.format(item.monthlyCost),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Text(
-            text = whenText,
-            style = MaterialTheme.typography.bodySmall,
-            color = when (item.daysUntilExpiry) {
-                0 -> MaterialTheme.colorScheme.error
-                1 -> MaterialTheme.colorScheme.tertiary
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            fontWeight = when (item.daysUntilExpiry) {
-                0 -> FontWeight.Bold
-                1 -> FontWeight.SemiBold
-                else -> FontWeight.Normal
-            }
+        // Top 3 services by week cost (pre-computed in the ViewModel)
+        TopCostsCard(
+            title = stringResource(R.string.dashboard_top_by_week),
+            costs = aggregates.weekTopCosts,
+            baseCurrency = aggregates.baseCurrency,
+            showPrediction = true
         )
     }
 }
@@ -901,20 +870,19 @@ private fun WeekRow(item: WeeklyExpiry) {
 // ──── ALL page ────────────────────────────────────────────────────────────────
 
 /**
- * "All time" page: lifetime totals across EVERY tracked subscription
+ * "All time" page: lifetime accrued costs across EVERY tracked subscription
  * (active, suspended and terminated alike), the top-3 services by lifetime
  * cost, and the total number of tracked services. Mirrors [YearPage]'s skeleton.
  *
- * All amounts come pre-computed from [DashboardAggregates]:
- * - [DashboardAggregates.lifetimeSpentByCurrency] / [DashboardAggregates.lifetimeSpentInBaseCurrency]
- * - [DashboardAggregates.topLifetime] (already converted into the base currency)
- * - [DashboardAggregates.totalTrackedCount]
+ * The big total is [DashboardAggregates.lifetimeAccruedInBaseCurrency] —
+ * pro-rata accrued costs, ALL statuses, NO prediction component (lifetime has
+ * no period end), pre-converted into the base currency. The top-3 card uses
+ * [DashboardAggregates.lifetimeTopCosts] (all statuses, lifetime paid, fully
+ * solid bars).
  */
 @Composable
 private fun AllPage(
-    aggregates: DashboardAggregates,
-    ratesToCzk: Map<String, Double>,
-    reduceMotion: Boolean
+    aggregates: DashboardAggregates
 ) {
     Column(
         modifier = Modifier
@@ -931,101 +899,24 @@ private fun AllPage(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        BigTotals(
-            aggregates.lifetimeSpentByCurrency,
-            aggregates.baseCurrency,
-            ratesToCzk,
-            reduceMotion,
-            precomputedTotal = aggregates.lifetimeSpentInBaseCurrency
+        // Lifetime accrued (ALL statuses, no prediction) — pre-converted into
+        // the base currency by DashboardAggregation.compute.
+        PeriodHeaderFigure(
+            accrued = aggregates.lifetimeAccruedInBaseCurrency,
+            predicted = 0.0,
+            baseCurrency = aggregates.baseCurrency,
+            showPrediction = false
         )
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Top 3 by lifetime cost (pre-computed in the ViewModel, all statuses)
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text(
-                    text = stringResource(R.string.dashboard_top_lifetime),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                if (aggregates.topLifetime.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.dashboard_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    val maxLifetime = aggregates.topLifetime.maxOfOrNull { it.second } ?: 0.0
-                    // Lifetime spend is already converted into the base currency by
-                    // DashboardAggregation.compute; rank, bar and amount all use it.
-                    aggregates.topLifetime.forEachIndexed { index, (sub, lifetimeCost) ->
-                        val fraction = if (maxLifetime > 0) {
-                            (lifetimeCost / maxLifetime).toFloat().coerceIn(0f, 1f)
-                        } else {
-                            0f
-                        }
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .semantics(mergeDescendants = true) {}
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                // Rank badge
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .background(
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            shape = CircleShape
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "${index + 1}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = sub.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = aggregates.baseCurrency.format(lifetimeCost),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            // Relative-cost bar (relative to the most expensive of the top 3)
-                            LinearProgressIndicator(
-                                progress = { fraction },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                                gapSize = 0.dp
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        // Top 3 services by lifetime cost (pre-computed in the ViewModel, all statuses)
+        TopCostsCard(
+            title = stringResource(R.string.dashboard_top_lifetime),
+            costs = aggregates.lifetimeTopCosts,
+            baseCurrency = aggregates.baseCurrency,
+            showPrediction = false
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
 

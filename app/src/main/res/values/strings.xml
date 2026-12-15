@@ -213,18 +213,12 @@ Add your first one by tapping the button below.</string>
         <item quantity="one">%1$d contract ends this month</item>
         <item quantity="other">%1$d contracts end this month</item>
     </plurals>
-    <plurals name="dashboard_weekly_ending">
-        <item quantity="one">%1$d contract ends in 7 days</item>
-        <item quantity="other">%1$d contracts end in 7 days</item>
-    </plurals>
     <plurals name="dashboard_tracked_count">
         <item quantity="one">%1$d service tracked</item>
         <item quantity="other">%1$d services tracked</item>
     </plurals>
-    <string name="dashboard_weekly_total">Monthly cost of expiring</string>
     <string name="dashboard_month_ending_title">Expiring this month</string>
     <string name="dashboard_no_month_ending">No expirations this month</string>
-    <string name="dashboard_no_weekly_ending">No expirations this week</string>
     <string name="dashboard_year_total">Annual cost</string>
     <string name="dashboard_month_total">Monthly cost</string>
     <string name="dashboard_active_count">%1$d active</string>
@@ -238,7 +232,10 @@ Add your first one by tapping the button below.</string>
         <item quantity="other">in %1$d days</item>
     </plurals>
     <string name="dashboard_more">+%1$d more</string>
-    <string name="dashboard_totals_converted_note">Converted to %1$s using your exchange rates</string>
+    <string name="dashboard_chart_projected_total">Projected total</string>
+    <string name="dashboard_chart_paid_so_far">Paid so far</string>
+    <string name="dashboard_row_paid_label">(%1$s paid)</string>
+    <string name="dashboard_top_by_week">Top services per week</string>
     <string name="dashboard_year_header">%1$s %2$d</string>
     <string name="dashboard_month_header_pattern">MMMM yyyy</string>
     <string name="dashboard_collapse">Collapse dashboard</string>
