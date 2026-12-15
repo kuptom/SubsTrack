@@ -72,7 +72,9 @@ class StubSubscriptionDao(
         lastNotifiedDate: Long?,
         remindersEnabled: Boolean,
         reminderType: String,
-        customReminderDays: Int?
+        customReminderDays: Int?,
+        reminderDaysBefore: Int,
+        reminderTimeHour: Int
     ): Long = 0
 
     override suspend fun replaceAllAndImport(
@@ -82,23 +84,4 @@ class StubSubscriptionDao(
     override suspend fun mergeAllImports(
         subscriptionsToInsert: List<Subscription>
     ): ImportCounts = ImportCounts(subscriptions = 0)
-
-    override suspend fun insertSubscriptionWithId(
-        id: Long,
-        name: String,
-        paymentAmount: Double,
-        status: String,
-        startDate: Long,
-        paymentFrequency: String,
-        contractDurationType: String,
-        contractDurationValue: Int,
-        contractEndDate: Long?,
-        icon: String,
-        currency: String,
-        dismissedUntil: Long?,
-        lastNotifiedDate: Long?,
-        remindersEnabled: Boolean,
-        reminderType: String,
-        customReminderDays: Int?
-    ): Long = 0
 }

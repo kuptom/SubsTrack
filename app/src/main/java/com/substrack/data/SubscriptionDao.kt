@@ -57,12 +57,14 @@ interface SubscriptionDao {
             (id, name, payment_amount, status, start_date, payment_frequency,
              contract_duration_type, contract_duration_value, contract_end_date,
              icon, currency, dismissed_until, last_notified_date,
-             reminders_enabled, reminder_type, custom_reminder_days)
+             reminders_enabled, reminder_type, custom_reminder_days,
+             reminder_days_before, reminder_time_hour)
         VALUES
             (:id, :name, :paymentAmount, :status, :startDate, :paymentFrequency,
              :contractDurationType, :contractDurationValue, :contractEndDate,
              :icon, :currency, :dismissedUntil, :lastNotifiedDate,
-             :remindersEnabled, :reminderType, :customReminderDays)
+             :remindersEnabled, :reminderType, :customReminderDays,
+             :reminderDaysBefore, :reminderTimeHour)
         """
     )
     suspend fun insertSubscriptionRow(
@@ -81,7 +83,9 @@ interface SubscriptionDao {
         lastNotifiedDate: Long?,
         remindersEnabled: Boolean,
         reminderType: String,
-        customReminderDays: Int?
+        customReminderDays: Int?,
+        reminderDaysBefore: Int,
+        reminderTimeHour: Int
     ): Long
 
     /**
@@ -111,7 +115,9 @@ interface SubscriptionDao {
                 lastNotifiedDate = sub.lastNotifiedDate,
                 remindersEnabled = sub.remindersEnabled,
                 reminderType = sub.reminderType.name,
-                customReminderDays = sub.customReminderDays
+                customReminderDays = sub.customReminderDays,
+                reminderDaysBefore = sub.reminderDaysBefore,
+                reminderTimeHour = sub.reminderTimeHour
             )
             subCount++
         }
@@ -145,50 +151,14 @@ interface SubscriptionDao {
                 lastNotifiedDate = sub.lastNotifiedDate,
                 remindersEnabled = sub.remindersEnabled,
                 reminderType = sub.reminderType.name,
-                customReminderDays = sub.customReminderDays
+                customReminderDays = sub.customReminderDays,
+                reminderDaysBefore = sub.reminderDaysBefore,
+                reminderTimeHour = sub.reminderTimeHour
             )
             subCount++
         }
         return ImportCounts(subscriptions = subCount)
     }
-
-    /**
-     * Insert a subscription with an explicit id (used by backup/restore).
-     * INSERT OR REPLACE keeps re-imports idempotent and preserves ids so that
-     * related subscription_events rows stay consistent.
-     */
-    @Query(
-        """
-        INSERT OR REPLACE INTO subscriptions
-            (id, name, payment_amount, status, start_date, payment_frequency,
-             contract_duration_type, contract_duration_value, contract_end_date,
-             icon, currency, dismissed_until, last_notified_date,
-             reminders_enabled, reminder_type, custom_reminder_days)
-        VALUES
-            (:id, :name, :paymentAmount, :status, :startDate, :paymentFrequency,
-             :contractDurationType, :contractDurationValue, :contractEndDate,
-             :icon, :currency, :dismissedUntil, :lastNotifiedDate,
-             :remindersEnabled, :reminderType, :customReminderDays)
-        """
-    )
-    suspend fun insertSubscriptionWithId(
-        id: Long,
-        name: String,
-        paymentAmount: Double,
-        status: String,
-        startDate: Long,
-        paymentFrequency: String,
-        contractDurationType: String,
-        contractDurationValue: Int,
-        contractEndDate: Long?,
-        icon: String,
-        currency: String,
-        dismissedUntil: Long?,
-        lastNotifiedDate: Long?,
-        remindersEnabled: Boolean,
-        reminderType: String,
-        customReminderDays: Int?
-    ): Long
 
 }
 
