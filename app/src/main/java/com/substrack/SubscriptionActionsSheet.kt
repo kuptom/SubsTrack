@@ -17,13 +17,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -45,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,16 +71,16 @@ import kotlinx.coroutines.launch
 
 /**
  * "Subscription actions" bottom sheet — the single place where the
- * snooze / prolong / terminate / edit / reminder-settings decisions live.
+ * snooze / prolong / terminate / delete / edit / reminder-settings decisions live.
  *
  * Opened by tapping a subscription card and from the reminder-notification
  * deep link. The offered actions depend on the subscription's lifecycle
  * [com.substrack.data.SubscriptionStatus]:
  * - ACTIVE — prolong / snooze (while the reminder is active), suspend,
- *   terminate, edit, reminder settings.
- * - SUSPENDED — resume, terminate, edit (reminders are inert while suspended).
- * - TERMINATED — restore, edit.
- * Edit is always available.
+ *   terminate, delete, edit, reminder settings.
+ * - SUSPENDED — resume, terminate, delete, edit (reminders are inert while suspended).
+ * - TERMINATED — restore, delete, edit.
+ * Edit and delete are always available.
  *
  * All data mutations go through [SubscriptionViewModel]; alarm re-arming and
  * snackbar feedback are coordinated here with [ReminderScheduler] and
@@ -103,6 +108,7 @@ fun SubscriptionActionsSheet(
 ) {
     val context = LocalContext.current
     var showTerminateDialog by rememberSaveable(subscription.id) { mutableStateOf(false) }
+    var showDeleteDialog by rememberSaveable(subscription.id) { mutableStateOf(false) }
 
     val daysLeft = subscription.daysUntilContractExpiry()
     // Lifecycle state drives which actions are offered (see class KDoc).
@@ -256,8 +262,10 @@ fun SubscriptionActionsSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    // New single-trigger model: snooze = remind again tomorrow at the
+                    // subscription's reminderTimeHour (no fixed 7/30-day dismissals).
                     SnoozeChip(
-                        label = stringResource(R.string.actions_snooze_tomorrow_noon),
+                        label = stringResource(R.string.actions_snooze_tomorrow),
                         onClick = {
                             snoozeAndReschedule(
                                 scope = scope,
@@ -266,39 +274,28 @@ fun SubscriptionActionsSheet(
                                 context = context,
                                 subscription = subscription,
                                 onDismiss = onDismiss,
-                                snackbarMessage = context.getString(R.string.snackbar_snoozed_tomorrow)
-                            ) { id -> viewModel.snoozeUntilTomorrowNoon(id) }
-                        }
-                    )
-                    SnoozeChip(
-                        label = stringResource(R.string.actions_snooze_7_days),
-                        onClick = {
-                            snoozeAndReschedule(
-                                scope = scope,
-                                viewModel = viewModel,
-                                snackbarHostState = snackbarHostState,
-                                context = context,
-                                subscription = subscription,
-                                onDismiss = onDismiss,
-                                snackbarMessage = context.getString(R.string.snackbar_snoozed_days, 7)
-                            ) { id -> viewModel.dismissForDays(id, 7) }
-                        }
-                    )
-                    SnoozeChip(
-                        label = stringResource(R.string.actions_snooze_30_days),
-                        onClick = {
-                            snoozeAndReschedule(
-                                scope = scope,
-                                viewModel = viewModel,
-                                snackbarHostState = snackbarHostState,
-                                context = context,
-                                subscription = subscription,
-                                onDismiss = onDismiss,
-                                snackbarMessage = context.getString(R.string.snackbar_snoozed_days, 30)
-                            ) { id -> viewModel.dismissForDays(id, 30) }
+                                snackbarMessage = context.getString(R.string.snackbar_snoozed_tomorrow_time)
+                            ) { id -> viewModel.snoozeUntilTomorrow(id) }
                         }
                     )
                 }
+
+                // ── Cancel reminders (permanent — disables reminders + cancels the alarm) ──
+                SheetActionRow(
+                    icon = Icons.Default.NotificationsOff,
+                    label = stringResource(R.string.notification_action_cancel_reminders),
+                    onClick = {
+                        onDismiss()
+                        scope.launch {
+                            viewModel.updateReminderConfig(
+                                subscription.id,
+                                com.substrack.data.ReminderConfig(enabled = false)
+                            )
+                            ReminderScheduler.cancelReminder(context, subscription.id)
+                            NotificationHelper.cancelReminderNotification(context, subscription.id)
+                        }
+                    }
+                )
             }
 
             // ── Suspend (ACTIVE only, after snooze block, before Terminate) ──
@@ -351,10 +348,10 @@ fun SubscriptionActionsSheet(
                 )
             }
 
-            // ── Terminate (destructive, ACTIVE/SUSPENDED, confirmed) ──
+            // ── Terminate (soft delete — reversible, ACTIVE/SUSPENDED, confirmed) ──
             if (status == SubscriptionStatus.ACTIVE || status == SubscriptionStatus.SUSPENDED) {
                 SheetActionRow(
-                    icon = Icons.Default.Delete,
+                    icon = Icons.Default.Block,
                     label = stringResource(R.string.actions_terminate),
                     destructive = true,
                     onClick = { showTerminateDialog = true }
@@ -372,6 +369,16 @@ fun SubscriptionActionsSheet(
                     onEdit()
                 }
             )
+
+            // ── Delete (hard delete — removes the record permanently, confirmed) ──
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            SheetActionRow(
+                icon = Icons.Default.DeleteForever,
+                label = stringResource(R.string.delete),
+                destructive = true,
+                onClick = { showDeleteDialog = true }
+            )
+
             // ── Reminder settings (ACTIVE only — reminders are inert otherwise) ──
             if (status == SubscriptionStatus.ACTIVE) {
                 SheetActionRow(
@@ -387,8 +394,16 @@ fun SubscriptionActionsSheet(
     }
 
     if (showTerminateDialog) {
+        // Soft delete — informational tone: the subscription can be restored later.
         AlertDialog(
             onDismissRequest = { showTerminateDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
             title = { Text(stringResource(R.string.notification_confirm_terminate_title, subscription.name)) },
             text = { Text(stringResource(R.string.terminate_confirmation_message, subscription.name)) },
             confirmButton = {
@@ -403,13 +418,53 @@ fun SubscriptionActionsSheet(
                     }
                 }) {
                     Text(
-                        text = stringResource(R.string.notification_action_confirm_cancel),
+                        text = stringResource(R.string.terminate_confirm_button),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showTerminateDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showDeleteDialog) {
+        // Hard delete — warning tone: the action is irreversible.
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text(stringResource(R.string.confirm_delete_title)) },
+            text = { Text(stringResource(R.string.confirm_delete_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    onDismiss()
+                    scope.launch {
+                        viewModel.delete(subscription)
+                        ReminderScheduler.cancelReminder(context, subscription.id)
+                        NotificationHelper.cancelReminderNotification(context, subscription.id)
+                        snackbarHostState.showSnackbar(
+                            message = context.getString(R.string.snackbar_deleted)
+                        )
+                    }
+                }) {
+                    Text(
+                        text = stringResource(R.string.delete_confirm_button),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             }
@@ -543,7 +598,7 @@ private fun SubscriptionActionsHeader(subscription: Subscription, daysLeft: Int)
                         (if (daysLeft == 0) {
                             stringResource(R.string.prolongation_today)
                         } else {
-                            stringResource(R.string.prolongation_upcoming, daysLeft)
+                            pluralStringResource(R.plurals.prolongation_upcoming, daysLeft, daysLeft)
                         }),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

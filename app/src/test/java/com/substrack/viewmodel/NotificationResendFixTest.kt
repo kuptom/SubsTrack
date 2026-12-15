@@ -1,7 +1,6 @@
 package com.substrack.viewmodel
 
 import com.substrack.data.ContractDurationType
-import com.substrack.data.ReminderPhase
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionStatus
 import com.substrack.data.markAsNotified
@@ -19,54 +18,50 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for the notification re-send fix:
+ * Unit tests for the notification re-send semantics of the new single-trigger
+ * reminder model:
  *
- *  1) Subscription.markAsNotified() now stamps lastNotifiedDate AND clears a stale
- *     dismissedUntil (previously dismissedUntil was left in place, which could suppress
- *     legitimate follow-up reminders).
- *  2) SubscriptionViewModel.getSubscriptionsNeedingNotification() filtering:
- *       (a) a future dismissedUntil suppresses the subscription even if lastNotifiedDate
- *           is old (>24h) — so snoozed subs are not re-notified;
- *       (b) an expired dismissedUntil + old lastNotifiedDate (>24h) → the subscription
- *           IS eligible again.
+ *  1) Subscription.markAsNotified() stamps lastNotifiedDate AND clears a stale
+ *     dismissedUntil (previously dismissedUntil was left in place, which could
+ *     suppress legitimate follow-up reminders).
+ *  2) SubscriptionViewModel.getActiveSubscriptionsForReminders() — the input of
+ *     ProlongationCheckWorker — returns only ACTIVE subscriptions with reminders
+ *     enabled (INDEFINITE contracts are excluded via isRemindersEnabled).
  *  3) SubscriptionViewModel.markNotificationSent() persists markAsNotified():
  *     dismissedUntil == null and lastNotifiedDate ≈ now.
  *
  * Plain JVM tests (no Robolectric) following the SnoozeProlongateTest pattern:
- * hand-written in-memory DAO ([StubSubscriptionDao]) and a minimal [FakeContext]
- * (ContextWrapper(null) — the code paths under test do not read string resources).
+ * hand-written in-memory DAO ([StubSubscriptionDao]) and a minimal [StubContext].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NotificationResendFixTest {
 
     private val DAY_MS = 86_400_000L
 
-    /**
-     * Minimal Context fake. The code paths under test never read resources,
-     * so a null-backed ContextWrapper is sufficient here.
-     */
-    class FakeContext : android.content.ContextWrapper(null)
-
     private fun viewModelFor(dao: StubSubscriptionDao): SubscriptionViewModel =
-        SubscriptionViewModel(dao, FakeContext())
+        SubscriptionViewModel(dao, StubContext())
 
     /**
-     * Eligible fixture: active, reminders enabled (default), contract ending 100 days
-     * from now → daysLeft ≥ 0 and ReminderPhase.fromDaysLeft != null (WARN_30),
-     * far from any phase boundary.
+     * Fixture: active, reminders enabled (default), contract ending 100 days
+     * from now — far outside any reminder window, so the worker's window gate
+     * never interferes with the assertions below.
      */
     private fun eligibleSub(
         id: Long = 1L,
         dismissedUntil: Long? = null,
-        lastNotifiedDate: Long? = null
+        lastNotifiedDate: Long? = null,
+        status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
+        remindersEnabled: Boolean = true,
+        contractDurationType: ContractDurationType = ContractDurationType.SPECIFIC_DATE
     ): Subscription = Subscription(
         id = id,
         name = "resend-fix-test-$id",
-        contractDurationType = ContractDurationType.SPECIFIC_DATE,
-        contractEndDate = System.currentTimeMillis() + 100L * DAY_MS,
+        contractDurationType = contractDurationType,
+        contractEndDate = if (contractDurationType == ContractDurationType.INDEFINITE) null
+        else System.currentTimeMillis() + 100L * DAY_MS,
         startDate = System.currentTimeMillis(),
-        status = SubscriptionStatus.ACTIVE,
-        remindersEnabled = true,
+        status = status,
+        remindersEnabled = remindersEnabled,
         dismissedUntil = dismissedUntil,
         lastNotifiedDate = lastNotifiedDate
     )
@@ -111,80 +106,48 @@ class NotificationResendFixTest {
     }
 
     // ────────────────────────────────────────────────────────────
-    // getSubscriptionsNeedingNotification — filter predicate
+    // getActiveSubscriptionsForReminders — worker input filter
     // ────────────────────────────────────────────────────────────
 
     @Test
-    fun `(a) future dismissedUntil suppresses notification even with old lastNotifiedDate`() {
-        val now = System.currentTimeMillis()
-        val suppressed = eligibleSub(
-            id = 1L,
-            dismissedUntil = now + DAY_MS, // snoozed until tomorrow → suppressed
-            lastNotifiedDate = now - 3L * DAY_MS // stale last notification (> 24h ago)
-        )
-        val eligible = eligibleSub(id = 2L) // control: no dismissal, no prior notification
-        val dao = StubSubscriptionDao(listOf(suppressed, eligible))
+    fun `worker input includes only ACTIVE subscriptions with reminders enabled`() {
+        val active = eligibleSub(id = 1L)
+        val suspended = eligibleSub(id = 2L, status = SubscriptionStatus.SUSPENDED)
+        val terminated = eligibleSub(id = 3L, status = SubscriptionStatus.TERMINATED)
+        val disabled = eligibleSub(id = 4L, remindersEnabled = false)
+        val dao = StubSubscriptionDao(listOf(active, suspended, terminated, disabled))
         val viewModel = viewModelFor(dao)
 
-        val result = runBlocking { viewModel.getSubscriptionsNeedingNotification() }
+        val result = runBlocking { viewModel.getActiveSubscriptionsForReminders() }
 
-        val ids = result.map { it.first.id }
         assertEquals(
-            "only the non-dismissed subscription should need a notification",
-            listOf(2L),
-            ids
+            "only the ACTIVE, reminders-enabled subscription may reach the worker",
+            listOf(1L),
+            result.map { it.id }
         )
-        assertEquals(ReminderPhase.WARN_30, result.single().second)
     }
 
     @Test
-    fun `(a2) future dismissedUntil suppresses even with a recent lastNotifiedDate`() {
-        val now = System.currentTimeMillis()
-        val suppressed = eligibleSub(
-            id = 1L,
-            dismissedUntil = now + 2L * DAY_MS,
-            lastNotifiedDate = now - 1L * DAY_MS // both guards would suppress; single sub only
-        )
-        val dao = StubSubscriptionDao(listOf(suppressed))
+    fun `worker input excludes INDEFINITE contracts`() {
+        val indefinite = eligibleSub(id = 5L, contractDurationType = ContractDurationType.INDEFINITE)
+        val dao = StubSubscriptionDao(listOf(indefinite))
         val viewModel = viewModelFor(dao)
 
-        val result = runBlocking { viewModel.getSubscriptionsNeedingNotification() }
+        val result = runBlocking { viewModel.getActiveSubscriptionsForReminders() }
 
-        assertTrue("a snoozed subscription must never be re-notified", result.isEmpty())
+        assertTrue("INDEFINITE contracts never raise reminders", result.isEmpty())
     }
 
     @Test
-    fun `(b) expired dismissedUntil plus old lastNotifiedDate makes subscription eligible`() {
-        val now = System.currentTimeMillis()
-        val eligible = eligibleSub(
-            id = 1L,
-            dismissedUntil = now - DAY_MS, // dismissal expired yesterday
-            lastNotifiedDate = now - 3L * DAY_MS // last notified > 24h ago
-        )
-        val dao = StubSubscriptionDao(listOf(eligible))
+    fun `worker input yields nothing when every subscription is ineligible`() {
+        val suspended = eligibleSub(id = 1L, status = SubscriptionStatus.SUSPENDED)
+        val terminated = eligibleSub(id = 2L, status = SubscriptionStatus.TERMINATED)
+        val dao = StubSubscriptionDao(listOf(suspended, terminated))
         val viewModel = viewModelFor(dao)
 
-        val result = runBlocking { viewModel.getSubscriptionsNeedingNotification() }
+        val result = runBlocking { viewModel.getActiveSubscriptionsForReminders() }
 
-        assertEquals(1, result.size)
-        assertEquals(1L, result.single().first.id)
-        assertEquals(ReminderPhase.WARN_30, result.single().second)
-    }
-
-    @Test
-    fun `recent lastNotifiedDate within 24h suppresses re-notification`() {
-        val now = System.currentTimeMillis()
-        val recentlyNotified = eligibleSub(
-            id = 1L,
-            dismissedUntil = null,
-            lastNotifiedDate = now - 2L * 60L * 60L * 1000L // 2 hours ago (< 24h)
-        )
-        val dao = StubSubscriptionDao(listOf(recentlyNotified))
-        val viewModel = viewModelFor(dao)
-
-        val result = runBlocking { viewModel.getSubscriptionsNeedingNotification() }
-
-        assertTrue("a sub notified < 24h ago must not be re-notified", result.isEmpty())
+        assertTrue("SUSPENDED/TERMINATED subscriptions must never reach the worker", result.isEmpty())
     }
 
     // ────────────────────────────────────────────────────────────
@@ -212,21 +175,6 @@ class NotificationResendFixTest {
         assertTrue(
             "lastNotifiedDate should be ~now after send",
             stored.lastNotifiedDate != null && stored.lastNotifiedDate in before..after
-        )
-    }
-
-    @Test
-    fun `after markNotificationSent the sub is not re-notified within 24h`() {
-        val sub = eligibleSub(id = 7L, lastNotifiedDate = null)
-        val dao = StubSubscriptionDao(listOf(sub))
-        val viewModel = viewModelFor(dao)
-
-        runBlocking { viewModel.markNotificationSent(7L) }
-
-        val result = runBlocking { viewModel.getSubscriptionsNeedingNotification() }
-        assertTrue(
-            "just-notified subscription must be filtered out by the 24h guard",
-            result.none { it.first.id == 7L }
         )
     }
 

@@ -325,14 +325,14 @@ class SubscriptionEventRecordingTest {
     }
 
     @Test
-    fun `dismissForDays records a REMINDER_ACTION event`() = runBlocking {
+    fun `snoozeUntilTomorrow records a REMINDER_ACTION event`() = runBlocking {
         val dao = StubSubscriptionDao(listOf(subEndingIn100Days(id = 1L)))
         val events = StubSubscriptionEventDao()
         val vm = viewModelFor(dao, events)
 
-        val result = vm.dismissForDays(1L, 7)
+        val result = vm.snoozeUntilTomorrow(1L)
 
-        assertTrue("dismiss must persist a future dismissal", result != null)
+        assertTrue("snooze must persist a future dismissal", result != null)
         assertEquals(SubscriptionEventType.REMINDER_ACTION, events.inserted.single().eventType)
         assertEquals(1L, events.inserted.single().subscriptionId)
     }

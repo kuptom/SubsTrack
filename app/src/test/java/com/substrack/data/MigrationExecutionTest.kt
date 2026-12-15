@@ -470,11 +470,12 @@ class MigrationExecutionTest {
     // ------------------------------------------------------------------
 
     @Test
-    fun `migrations 15-16 16-17 17-18 are exposed on the companion object`() {
+    fun `migrations 15-16 16-17 17-18 18-19 are exposed on the companion object`() {
         val versions = companionMigrations().map { it.startVersion to it.endVersion }.toSet()
         assertTrue("MIGRATION_15_16 missing", 15 to 16 in versions)
         assertTrue("MIGRATION_16_17 missing", 16 to 17 in versions)
         assertTrue("MIGRATION_17_18 missing", 17 to 18 in versions)
+        assertTrue("MIGRATION_18_19 missing", 18 to 19 in versions)
     }
 
     /**
@@ -508,7 +509,7 @@ class MigrationExecutionTest {
     }
 
     @Test
-    fun `MIGRATIONS array registered with the database builder contains migrations 15-18`() {
+    fun `MIGRATIONS array registered with the database builder contains migrations 15-19`() {
         val array = readMigrationsArray()
         assertNotNull(
             "The private MIGRATIONS array must be readable via reflection " +
@@ -523,23 +524,24 @@ class MigrationExecutionTest {
             it as Migration
         }
 
-        // 1. The three newest migrations are actually registered (not just exposed
+        // 1. The newest migrations are actually registered (not just exposed
         //    on the companion) — a companion val omitted from MIGRATIONS would
         //    silently fall through to destructive recovery on real upgrades.
         val versions = registered.map { it.startVersion to it.endVersion }.toSet()
         assertTrue("MIGRATION_15_16 must be registered in MIGRATIONS", 15 to 16 in versions)
         assertTrue("MIGRATION_16_17 must be registered in MIGRATIONS", 16 to 17 in versions)
         assertTrue("MIGRATION_17_18 must be registered in MIGRATIONS", 17 to 18 in versions)
+        assertTrue("MIGRATION_18_19 must be registered in MIGRATIONS", 18 to 19 in versions)
 
-        // 2. The array covers versions 15..18 contiguously as its last entries:
-        //    15→16, 16→17, 17→18 in order, each exactly once.
-        val tail = registered.takeLast(3).map { it.startVersion to it.endVersion }
+        // 2. The array covers versions 15..19 contiguously as its last entries:
+        //    15→16, 16→17, 17→18, 18→19 in order, each exactly once.
+        val tail = registered.takeLast(4).map { it.startVersion to it.endVersion }
         assertEquals(
-            "The last three entries of MIGRATIONS must be 15→16, 16→17, 17→18 in order",
-            listOf(15 to 16, 16 to 17, 17 to 18),
+            "The last four entries of MIGRATIONS must be 15→16, 16→17, 17→18, 18→19 in order",
+            listOf(15 to 16, 16 to 17, 17 to 18, 18 to 19),
             tail
         )
-        for (v in 15 until 18) {
+        for (v in 15 until 19) {
             assertEquals(
                 "Version step $v→${v + 1} must appear exactly once in MIGRATIONS",
                 1, registered.count { it.startVersion == v && it.endVersion == v + 1 }
@@ -677,6 +679,90 @@ class MigrationExecutionTest {
             assertTrue("subscription_events must survive 17→18", tableExists(conn, "subscription_events"))
             assertTableMatchesSchema(conn, 18, "subscription_events")
             assertEquals("subscription_events rows must be untouched", beforeEvents, rowsAsMaps(conn, "subscription_events", "id"))
+
+            assertEquals(emptyList<String>(), foreignKeyCheckViolations(conn))
+            integrityOk(conn)
+        } finally {
+            conn.close()
+        }
+    }
+
+    /**
+     * v18 fixtures covering every reminder_type branch of the 18→19 backfill:
+     * ONE_WEEK, TWO_WEEKS, THIRTY_DAYS, SIXTY_DAYS, CUSTOM with days, CUSTOM
+     * without days (must fall back to the default 14).
+     */
+    private fun insertV18ReminderTypeFixtures(conn: Connection) {
+        val sql = "INSERT INTO subscriptions (id, name, payment_amount, status, start_date, " +
+            "payment_frequency, contract_duration_type, contract_duration_value, contract_end_date, " +
+            "icon, currency, dismissed_until, last_notified_date, reminders_enabled, " +
+            "reminder_type, custom_reminder_days) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        val rows = listOf(
+            Triple(1L, "ONE_WEEK", 7L),
+            Triple(2L, "TWO_WEEKS", null),
+            Triple(3L, "THIRTY_DAYS", null),
+            Triple(4L, "SIXTY_DAYS", null),
+            Triple(5L, "CUSTOM", 45L),
+            Triple(6L, "CUSTOM", null)
+        )
+        conn.prepareStatement(sql).use { st ->
+            for ((id, reminderType, customDays) in rows) {
+                st.setLong(1, id)
+                st.setString(2, "Služba $id")
+                st.setDouble(3, 100.0)
+                st.setString(4, "ACTIVE")
+                st.setLong(5, 1700000000000L)
+                st.setString(6, "MONTHLY")
+                st.setString(7, "MONTHS")
+                st.setLong(8, 12L)
+                st.setNull(9, Types.INTEGER)
+                st.setString(10, "")
+                st.setString(11, "CZK")
+                st.setNull(12, Types.INTEGER)
+                st.setNull(13, Types.INTEGER)
+                st.setLong(14, 1L)
+                st.setString(15, reminderType)
+                if (customDays == null) st.setNull(16, Types.INTEGER) else st.setLong(16, customDays)
+                st.executeUpdate()
+            }
+        }
+    }
+
+    @Test
+    fun `MIGRATION_18_19 adds reminder columns with defaults and backfills from reminder_type`() {
+        val conn = buildDbFromSchema(18)
+        try {
+            insertV18ReminderTypeFixtures(conn)
+            val beforeSubs = rowsAsMaps(conn, "subscriptions", "id")
+            assertEquals(6, beforeSubs.size)
+
+            runMigration(conn, migration(18, 19))
+
+            // 1. Final table shape matches the 19.json schema exactly.
+            assertTableMatchesSchema(conn, 19, "subscriptions")
+            assertTableMatchesSchema(conn, 19, "subscription_events")
+
+            // 2. Backfill: reminder_days_before mirrors reminderType/customReminderDays.
+            val expectedDays = mapOf(1L to 7L, 2L to 14L, 3L to 30L, 4L to 60L, 5L to 45L, 6L to 14L)
+            conn.createStatement().use { st ->
+                val rs = st.executeQuery("SELECT id, reminder_days_before, reminder_time_hour FROM subscriptions ORDER BY id")
+                while (rs.next()) {
+                    val id = (rs.getLong(1)).toLong()
+                    assertEquals("reminder_days_before for id=$id", expectedDays[id], rs.getLong(2))
+                    assertEquals("reminder_time_hour default for id=$id", 12L, rs.getLong(3))
+                }
+            }
+
+            // 3. Existing data untouched apart from the new columns.
+            val afterSubs = rowsAsMaps(conn, "subscriptions", "id")
+            assertEquals(6, afterSubs.size)
+            for (i in beforeSubs.indices) {
+                val b = beforeSubs[i]
+                val a = afterSubs[i]
+                for (col in b.keys) {
+                    assertEquals("Column '$col' of row ${b["id"]} must survive 18→19", b[col], a[col])
+                }
+            }
 
             assertEquals(emptyList<String>(), foreignKeyCheckViolations(conn))
             integrityOk(conn)

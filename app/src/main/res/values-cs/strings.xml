@@ -14,9 +14,10 @@
     <string name="period_yearly">Roční</string>
     <string name="save">Uložit</string>
     <string name="cancel">Zrušit</string>
-    <string name="delete">Smazat</string>
-    <string name="confirm_delete_title">Smazat předplatné?</string>
-    <string name="confirm_delete_message">Jste si jisti, že chcete smazat tuto položku?</string>
+    <string name="delete">Smazat natrvalo</string>
+    <string name="confirm_delete_title">Smazat předplatné natrvalo?</string>
+    <string name="confirm_delete_message">Tato akce je nevratná. Předplatné bude trvale odstraněno ze všech záznamů.</string>
+    <string name="delete_confirm_button">Smazat natrvalo</string>
     <string name="yes">Ano</string>
     <string name="no">Ne</string>
     <string name="no_subscriptions">Zatím nemáte žádná předplatná.
@@ -43,7 +44,11 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <!-- Notification -->
     <string name="notification_prolongation_title">Blížící se konec předplatného</string>
     <string name="notification_prolongation_content">%1$s: Plátka za %2$d dní (%3$s). Potřebujete zrušit?</string>
-    <string name="prolongation_upcoming">Prodloužení za %d dnů</string>
+    <plurals name="prolongation_upcoming">
+        <item quantity="one">Prodloužení za %d den</item>
+        <item quantity="few">Prodloužení za %d dny</item>
+        <item quantity="other">Prodloužení za %d dní</item>
+    </plurals>
     <string name="prolongation_today">Prodloužení dnes!</string>
     <string name="setup_notification_reminder">Nastavit upozornění na prolongaci</string>
     <string name="notification_channel_name">Reminder of subscription prolongation</string>
@@ -51,8 +56,8 @@ Přidejte první klepnutím na tlačítko níže.</string>
 
     <!-- Notification Actions -->
     <string name="notification_action_snooze">Odložit</string>
-    <string name="notification_action_prolongate">Prodloužit</string>
-    <string name="notification_action_terminate">Ukončit</string>
+    <string name="notification_action_cancel_reminders">Zrušit připomínky</string>
+    <string name="notification_label_reminder">Připomínka</string>
     <string name="notification_action_restore">Obnovit</string>
     <string name="notification_undo_title">Služba zrušena</string>
     <string name="notification_confirm_terminate_title">Zrušit %1$s?</string>
@@ -60,30 +65,9 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="notification_action_confirm_cancel">Potvrdit zrušení</string>
     <string name="notification_action_keep">Ponechat</string>
 
-    <!-- Snooze Picker -->
-    <string name="snooze_picker_title">Odložit připomínku</string>
-    <string name="snooze_picker_description">Kdy chcete dostávat další připomínku?</string>
-
     <!-- Terminate Confirmation -->
-    <string name="terminate_confirmation_message">Jste si jisti, že chcete zrušit předplatné %s? Služba bude deaktivována a žádná další připomínka nebude zaslána.</string>
-
-    <!-- Notification History Tab -->
-    <string name="notification_history_tab">Historie připomínek</string>
-    <string name="notification_history_empty">Zatím žádné připomínky.</string>
-    <string name="notification_history_sent_at">Odesláno</string>
-    <string name="notification_history_action">Akce</string>
-    <string name="notification_history_none">Přečteno</string>
-    <string name="notification_history_snooze">Odloženo</string>
-    <string name="notification_history_prolongate">Prodlouženo</string>
-    <string name="notification_history_terminate">Zrušeno</string>
-    <string name="notification_history_dismiss">Zahozeno</string>
-
-    <!-- Reminder Phase Labels (used in history) -->
-    <string name="phase_warn_30">Varování (30+ dní)</string>
-    <string name="phase_warn_14">Upozornění (14 dní)</string>
-    <string name="phase_urgent">Naléhavé (7 dní)</string>
-    <string name="phase_critical">Kritické (3 dny)</string>
-    <string name="phase_final">Poslední šance</string>
+    <string name="terminate_confirmation_message">Jste si jisti, že chcete zrušit předplatné %s? Služba bude označena jako ukončená a další připomínky nebudou odesílány. Službu lze kdykoli obnovit.</string>
+    <string name="terminate_confirm_button">Ukončit službu</string>
 
     <!-- Payment frequency -->
     <string name="payment_frequency">Frekvence placení</string>
@@ -140,51 +124,32 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="currency_label">Měna</string>
     <string name="select_currency">Vybrat měnu</string>
 
-    <!-- New Reminder System Strings -->
-    <string name="notification_action_dismiss_7d">Skrýt 7 dní</string>
-    <string name="notification_action_dismiss_30d">Skrýt 30 dní</string>
-    <string name="notification_action_cancel">Zrušit předplatné</string>
+    <!-- Exchange rates / base currency -->
+    <string name="settings_exchange_rates">Kurzy a základní měna</string>
+    <string name="settings_base_currency">Měna součtů na dashboardu</string>
+    <string name="settings_base_currency_desc">Použije se pro převod součtů, když služby používají různé měny</string>
+    <string name="settings_rate_format">1 %1$s = %2$s Kč</string>
+    <string name="settings_rate_label">1 %1$s = ? %2$s</string>
+    <string name="settings_rates_relative_note">Kurzy vzhledem k %1$s</string>
+    <string name="settings_reset_rates">Obnovit výchozí kurzy</string>
+    <string name="settings_rates_auto_save">Změny se ukládají automaticky</string>
 
     <!-- Reminder Settings Dialog -->
     <string name="reminder_settings_title">Nastavení připomínek</string>
     <string name="reminder_settings_enable">Zapnout připomínky</string>
 
-    <string name="reminder_settings_lock_screen">Zobrazit na zámku</string>
-    <string name="reminder_settings_phases">Fáze připomínek</string>
-    <string name="reminder_settings_add_phase">Přidat vlastní fázi</string>
-    <string name="reminder_settings_auto_snooze">Automatické odložení</string>
-    <string name="reminder_settings_max_snooze">Max. odložení (dny)</string>
-    <string name="reminder_settings_repeat_on_snooze">Opakovat při snooze</string>
-    <string name="reminder_phase_days">Dnů před koncem</string>
-    <string name="reminder_phase_label">Popis fáze</string>
     <string name="reminder_settings_section_reminders">Připomínky</string>
 
-    <string name="reminder_settings_timing">Časování</string>
-
-    <!-- Reminder History -->
-    <string name="reminder_history_title">Historie připomínek</string>
-    <string name="reminder_history_empty">Žádná historie připomínek</string>
-    <string name="reminder_history_empty_desc">Zde se zobrazí historie zaslaných připomínek.</string>
-    <string name="reminder_history_clear">Smazat historii</string>
-    <string name="reminder_history_clear_confirm">Opravdu chcete smazat historii připomínek?</string>
-    <string name="reminder_history_sent_at">Zasláno</string>
-    <string name="reminder_history_phase">Fáze</string>
-    <string name="reminder_history_action">Akce</string>
-    <string name="reminder_history_dismissed">Odloženo</string>
-    <string name="reminder_history_viewed">Zobrazeno</string>
+    <string name="reminder_settings_when">Kdy připomenout</string>
+    <string name="reminder_settings_time">Čas připomenutí</string>
 
     <!-- Notification Channels -->
     <string name="channel_general">Připomínky k předplatným</string>
-    <string name="channel_general_desc">Běžné připomínky před vypršením (30+ a 14 dní)</string>
-    <string name="channel_urgent">Naléhavé připomínky</string>
-    <string name="channel_urgent_desc">Naléhavé připomínky (7 a 3 dny)</string>
-    <string name="channel_final">Poslední šance</string>
-    <string name="channel_final_desc">Kritické připomínky — vypršení dnes nebo brzy</string>
+    <string name="channel_general_desc">Připomínka odeslaná v nastavený den spuštění</string>
     <string name="channel_action">Vyžaduje akci</string>
     <string name="channel_action_desc">Notifikace vyžadující okamžitou akci</string>
 
     <!-- Settings Screen -->
-    <string name="settings_reminder_history">Historie připomínek</string>
     <string name="settings_history_desc">Zobrazit historii událostí předplatného</string>
     <string name="settings_test_notification">Otestovat notifikaci</string>
     <string name="settings_test_notification_desc">Zobrazí testovací notifikaci pro ověření</string>
@@ -197,40 +162,74 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <!-- Reminder status / CTA -->
     <string name="reminder_sent">Připomenutí ODESLÁNO</string>
     <string name="reminder_active">Připomínka aktivní</string>
-    <string name="reminder_in_days">Připomenutí za %1$d dní</string>
+    <plurals name="reminder_in_days">
+        <item quantity="one">Připomenutí za %1$d den</item>
+        <item quantity="few">Připomenutí za %1$d dny</item>
+        <item quantity="other">Připomenutí za %1$d dní</item>
+    </plurals>
     <string name="add_first_subscription">Přidat předplatné</string>
 
     <!-- Dashboard -->
     <string name="dashboard_segment_year">Rok</string>
     <string name="dashboard_segment_month">Měsíc</string>
     <string name="dashboard_segment_week">Týden</string>
+    <string name="dashboard_segment_all">Vše</string>
     <string name="dashboard_year_title">Rok</string>
     <string name="dashboard_month_title">Měsíc</string>
     <string name="dashboard_week_title">Tento týden</string>
+    <string name="dashboard_all_title">Celkem</string>
     <plurals name="dashboard_active_subs">
         <item quantity="one">%1$d aktivní služba</item>
         <item quantity="few">%1$d aktivní služby</item>
         <item quantity="many">%1$d aktivních služeb</item>
         <item quantity="other">%1$d aktivních služeb</item>
     </plurals>
-    <string name="dashboard_month_ending">%1$d smluv končí tento měsíc</string>
-    <string name="dashboard_weekly_ending">%1$d smluv končí do 7 dnů</string>
+    <plurals name="dashboard_month_ending">
+        <item quantity="one">%1$d smluva končí tento měsíc</item>
+        <item quantity="few">%1$d smluvy končí tento měsíc</item>
+        <item quantity="other">%1$d smluv končí tento měsíc</item>
+    </plurals>
+    <plurals name="dashboard_weekly_ending">
+        <item quantity="one">%1$d smluva končí do 7 dnů</item>
+        <item quantity="few">%1$d smluvy končí do 7 dnů</item>
+        <item quantity="other">%1$d smluv končí do 7 dnů</item>
+    </plurals>
+    <plurals name="dashboard_tracked_count">
+        <item quantity="one">%1$d služba sledována</item>
+        <item quantity="few">%1$d služby sledovány</item>
+        <item quantity="other">%1$d služeb sledováno</item>
+    </plurals>
+    <string name="dashboard_weekly_total">Měsíční náklady končících</string>
+    <string name="dashboard_month_ending_title">Končící tento měsíc</string>
+    <string name="dashboard_no_month_ending">Žádné expirace tento měsíc</string>
     <string name="dashboard_no_weekly_ending">Žádné expirace tento týden</string>
-    <string name="dashboard_next_expiry">Nejbližší expirace</string>
-    <string name="dashboard_days_left">%1$d dní</string>
     <string name="dashboard_year_total">Roční náklad</string>
     <string name="dashboard_month_total">Měsíční náklad</string>
     <string name="dashboard_active_count">%1$d aktivních</string>
     <string name="dashboard_top_by_annual">Top služby za rok</string>
     <string name="dashboard_top_by_monthly">Top služby za měsíc</string>
+    <string name="dashboard_top_lifetime">Nejdražší služby celkem</string>
     <string name="dashboard_empty">Zatím žádná předplatná</string>
-    <string name="dashboard_no_expiry">Žádná expirace</string>
     <string name="dashboard_today">Dnes</string>
-    <string name="dashboard_in_days">v %1$d dnech</string>
+    <plurals name="dashboard_in_days">
+        <item quantity="one">v %1$d dni</item>
+        <item quantity="other">v %1$d dnech</item>
+    </plurals>
     <string name="dashboard_more">+%1$d další</string>
+    <string name="dashboard_totals_converted_note">Převezeno na %1$s podle vašich kurzů</string>
     <string name="dashboard_year_header">%1$s %2$d</string>
     <string name="dashboard_month_header_pattern">MMMM yyyy</string>
+    <string name="dashboard_collapse">Sbalit dashboard</string>
+    <string name="dashboard_expand">Rozbalit dashboard</string>
     <string name="sort_title">Řazení služeb</string>
+    <string name="sort_filter_title">Řazení a filtrování</string>
+    <string name="filter_title">Filtrování</string>
+    <string name="filter_all">Vše</string>
+    <string name="filter_currency_title">Měna</string>
+    <string name="filter_empty_title">Žádná předplatná neodpovídají filtru</string>
+    <string name="filter_reset">Zrušit filtr</string>
+    <string name="sort_section_title">Řazení</string>
+    <string name="status_active">Aktivní</string>
     <string name="sort_expiry_date">Datum konce smlouvy</string>
     <string name="sort_name">Název</string>
     <string name="sort_price">Cena (měsíčně)</string>
@@ -260,11 +259,29 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="notification_more_count">+%d další</string>
 
     <!-- Notification message templates -->
-    <string name="notification_message_general">%1$s končí za %2$d dní (%3$s).
-Máte čas na zrušení nebo prodloužení.</string>
-    <string name="notification_message_14">%1$s: zbývá %2$d dní. Zvažte zrušení nebo prodloužení.</string>
-    <string name="notification_message_7">%1$s končí za %2$d dní! Poslední šance na výpověď.</string>
-    <string name="notification_message_3">Zbývají pouze %1$d dny! Okamžitě zvažte prodloužení nebo ukončení.</string>
+    <plurals name="notification_message_general">
+        <item quantity="one">%1$s končí za %2$d den (%3$s).
+Máte čas na zrušení nebo prodloužení.</item>
+        <item quantity="few">%1$s končí za %2$d dny (%3$s).
+Máte čas na zrušení nebo prodloužení.</item>
+        <item quantity="other">%1$s končí za %2$d dní (%3$s).
+Máte čas na zrušení nebo prodloužení.</item>
+    </plurals>
+    <plurals name="notification_message_14">
+        <item quantity="one">%1$s: zbývá %2$d den. Zvažte zrušení nebo prodloužení.</item>
+        <item quantity="few">%1$s: zbývá %2$d dny. Zvažte zrušení nebo prodloužení.</item>
+        <item quantity="other">%1$s: zbývá %2$d dní. Zvažte zrušení nebo prodloužení.</item>
+    </plurals>
+    <plurals name="notification_message_7">
+        <item quantity="one">%1$s končí za %2$d den! Poslední šance na výpověď.</item>
+        <item quantity="few">%1$s končí za %2$d dny! Poslední šance na výpověď.</item>
+        <item quantity="other">%1$s končí za %2$d dní! Poslední šance na výpověď.</item>
+    </plurals>
+    <plurals name="notification_message_3">
+        <item quantity="one">Zbývají pouze %1$d den! Okamžitě zvažte prodloužení nebo ukončení.</item>
+        <item quantity="few">Zbývají pouze %1$d dny! Okamžitě zvažte prodloužení nebo ukončení.</item>
+        <item quantity="other">Zbývají pouze %1$d dní! Okamžitě zvažte prodloužení nebo ukončení.</item>
+    </plurals>
     <string name="notification_message_final">%1$s končí dnes (%2$s)!
 Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
 
@@ -272,7 +289,11 @@ Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
     <string name="action_details_snooze_until">Odloženo do %1$s</string>
     <string name="action_details_snooze_7d">Odloženo na 7 dní</string>
     <string name="action_details_snooze_30d">Odloženo na 30 dní</string>
-    <string name="action_details_snooze_days">Odloženo na %1$d dní</string>
+    <plurals name="action_details_snooze_days">
+        <item quantity="one">Odloženo na %1$d den</item>
+        <item quantity="few">Odloženo na %1$d dny</item>
+        <item quantity="other">Odloženo na %1$d dní</item>
+    </plurals>
     <string name="action_details_snooze_cancelled">Odložení zrušeno</string>
     <string name="action_details_snoozed_hours">Odloženo o %d hodin</string>
     <string name="action_details_prolongated">Prodlouženo o %s</string>
@@ -312,24 +333,34 @@ Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
     <string name="actions_prolong_period">Prodloužit o 1 období</string>
     <string name="actions_snooze_reminder">Odložit upomínku</string>
     <string name="actions_snooze_tomorrow_noon">Zítra v poledne</string>
+    <string name="actions_snooze_tomorrow">Odložit na zítra</string>
     <string name="actions_snooze_7_days">Za 7 dní</string>
     <string name="actions_snooze_30_days">Za 30 dní</string>
-    <string name="actions_terminate">Ukončit službu</string>
+    <string name="actions_terminate">Ukončit službu (lze obnovit)</string>
     <string name="actions_suspend">Pozastavit předplatné</string>
     <string name="actions_resume">Obnovit předplatné</string>
     <string name="actions_restore">Obnovit předplatné</string>
     <string name="status_suspended">Pozastaveno</string>
     <string name="status_terminated">Zrušeno</string>
+    <string name="status_warning">Výpovědní okno</string>
+    <string name="status_urgent">Urgentní</string>
+    <string name="status_expired">Vypršelo</string>
     <string name="actions_cancel_snooze">Zrušit odložení</string>
     <string name="reminder_snoozed_until">Upomínka odložena do %1$s</string>
     <string name="snackbar_undo">Vrátit zpět</string>
     <string name="snackbar_snoozed_tomorrow">Upomínka odložena do zítra v 12:00</string>
-    <string name="snackbar_snoozed_days">Upomínka odložena na %1$d dní</string>
+    <string name="snackbar_snoozed_tomorrow_time">Upomínka odložena do zítra v čas připomenutí</string>
+    <plurals name="snackbar_snoozed_days">
+        <item quantity="one">Upomínka odložena na %1$d den</item>
+        <item quantity="few">Upomínka odložena na %1$d dny</item>
+        <item quantity="other">Upomínka odložena na %1$d dní</item>
+    </plurals>
     <string name="snackbar_prolonged">Smlouva prodloužena o jedno platební období</string>
     <string name="snackbar_prolong_unavailable">Prodloužení není k dispozici</string>
     <string name="snackbar_suspended">Předplatné pozastaveno</string>
     <string name="snackbar_resumed">Předplatné obnoveno</string>
     <string name="snackbar_restored">Předplatné obnoveno</string>
+    <string name="snackbar_deleted">Předplatné smazáno</string>
 
     <!-- Plurals -->
     <plurals name="duration_days">
@@ -419,4 +450,37 @@ Tento soubor obsahuje osobní údaje. Uchovávejte ho bezpečně.</string>
     <string name="backup_loading">Načítání…</string>
     <string name="backup_import_warnings_summary">%1$d upozornění — některé položky byly přeskočeny</string>
     <string name="backup_import_skipped_summary">Přeskočeno položek: %1$d</string>
+
+    <!-- Notification History Tab -->
+    <string name="notification_history_tab">Historie připomínek</string>
+    <string name="notification_history_empty">Zatím žádné připomínky.</string>
+    <string name="notification_history_sent_at">Odesláno</string>
+    <string name="notification_history_action">Akce</string>
+    <string name="notification_history_none">Přečteno</string>
+    <string name="notification_history_snooze">Odloženo</string>
+    <string name="notification_history_prolongate">Prodlouženo</string>
+    <string name="notification_history_terminate">Zrušeno</string>
+    <string name="notification_history_dismiss">Zahozeno</string>
+
+    <!-- Reminder History -->
+    <string name="reminder_history_title">Historie připomínek</string>
+    <string name="reminder_history_empty">Žádná historie připomínek</string>
+    <string name="reminder_history_empty_desc">Zde bude zobrazena historie odeslaných připomínek.</string>
+    <string name="reminder_history_clear">Vymazat historii</string>
+    <string name="reminder_history_clear_confirm">Opravdu chcete vymazat historii připomínek?</string>
+    <string name="reminder_history_sent_at">Odesláno</string>
+    <string name="reminder_history_action">Akce</string>
+    <string name="reminder_history_dismissed">Odloženo</string>
+    <string name="reminder_history_viewed">Zobrazeno</string>
+
+    <!-- Reminder settings (lock screen / timing) -->
+    <string name="reminder_settings_lock_screen">Zobrazit na uzamykací obrazovce</string>
+    <string name="reminder_settings_timing">Načasování</string>
+
+    <!-- Settings screen -->
+    <string name="settings_reminder_history">Historie připomínek</string>
+
+    <!-- Snooze Picker -->
+    <string name="snooze_picker_title">Odložit připomínku</string>
+    <string name="snooze_picker_description">Kdy chcete přijmout další připomínku?</string>
 </resources>

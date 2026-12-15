@@ -55,7 +55,19 @@ data class Subscription(
     val reminderType: ReminderType = ReminderType.TWO_WEEKS,
     // Custom reminder days (used when reminderType == CUSTOM)
     @ColumnInfo(name = "custom_reminder_days")
-    val customReminderDays: Int? = null
+    val customReminderDays: Int? = null,
+    /**
+     * How many days before contract expiry the reminder fires — a single trigger
+     * day. One reminder per subscription, on the trigger day at [reminderTimeHour].
+     */
+    @ColumnInfo(name = "reminder_days_before")
+    val reminderDaysBefore: Int = 14,
+    /**
+     * Hour of day (0–23) at which the reminder notification is sent.
+     * Default 12:00.
+     */
+    @ColumnInfo(name = "reminder_time_hour")
+    val reminderTimeHour: Int = 12
 ) {
     /**
      * Convenience flag for legacy read sites (worker gate, scheduler, receiver,
@@ -104,119 +116,6 @@ enum class ContractDurationType {
     YEARS,       // number of years from start
     SPECIFIC_DATE, // ends at a specific date
     INDEFINITE   // no fixed end date, no prolongation reminder
-}
-
-/**
- * Notification phases for multi-stage reminders (used for history tracking).
- */
-enum class ReminderPhase {
-    WARN_30,    // First warning (30+ days)
-    WARN_14,    // Second warning (14-29 days)
-    URGENT,     // Urgent (7-13 days)
-    CRITICAL,   // Critical (3-6 days)
-    FINAL;      // Final (0-2 days)
-
-    fun daysThreshold(): Int = when(this) {
-        WARN_30 -> 30
-        WARN_14 -> 14
-        URGENT -> 7
-        CRITICAL -> 3
-        FINAL -> 0
-    }
-
-    /**
-     * Days before expiry at which this phase's reminder trigger should fire,
-     * derived from the SAME boundaries as [phaseForLeadTime] (requires leadDays > 0).
-     *
-     * Derivation — the trigger fires on the FIRST day (smallest daysLeft) on which
-     * [phaseForLeadTime] maps to this phase:
-     *  - WARN_30:  daysLeft >= leadDays   -> offset = leadDays
-     *  - WARN_14:  fraction >= 0.5        -> offset = ceil(leadDays * 1/2)
-     *  - URGENT:   fraction >= 0.25       -> offset = ceil(leadDays * 1/4)
-     *  - CRITICAL: fraction >= 1/6        -> offset = ceil(leadDays / 6)
-     *  - FINAL:    fraction < 1/6         -> offset = 0 (start-of-day of expiry day)
-     *
-     * Ceilings use exact integer arithmetic: ceil(n/d) = (n + d - 1) / d.
-     * If the boundaries in [phaseForLeadTime] change, this function MUST be updated
-     * in lockstep — ReminderPhaseLeadTimeTest asserts the invariant
-     * phaseForLeadTime(leadDays, leadTimeOffsetDays(leadDays)) == this phase.
-     *
-     * Note: for very short lead times (e.g. leadDays = 7) the CRITICAL window
-     * [leadDays/6, leadDays/4) may contain no integer day, making CRITICAL
-     * unreachable from [phaseForLeadTime]; the offset then coincides with the
-     * first reachable phase (URGENT).
-     */
-    fun leadTimeOffsetDays(leadDays: Int): Int {
-        if (leadDays <= 0) return 0
-        return when (this) {
-            WARN_30 -> leadDays
-            WARN_14 -> (leadDays + 1) / 2    // ceil(leadDays * 1/2)
-            URGENT -> (leadDays + 3) / 4     // ceil(leadDays * 1/4)
-            CRITICAL -> (leadDays + 5) / 6   // ceil(leadDays / 6)
-            FINAL -> 0
-        }
-    }
-
-    companion object {
-        /**
-         * reminderType-aware phase mapping.
-         *
-         * Maps [daysLeft] to a reminder phase relative to the subscription's
-         * configured lead time ([leadDays], i.e. reminderType.getReminderDays):
-         * - leadDays <= 0 (e.g. CUSTOM without customReminderDays set): falls back
-         *   to the legacy fixed thresholds via [fromDaysLeft].
-         * - daysLeft >= leadDays: [WARN_30] — the single "first reminder at lead time" phase.
-         * - Otherwise the phase is chosen by the fraction of lead time elapsed:
-         *   fraction = daysLeft / leadDays
-         *   fraction >= 0.5  -> [WARN_14]
-         *   fraction >= 0.25 -> [URGENT]
-         *   fraction >= 1/6  -> [CRITICAL]
-         *   else             -> [FINAL]
-         *
-         * Returns null when [daysLeft] is negative (subscription already expired).
-         */
-        fun phaseForLeadTime(leadDays: Int, daysLeft: Int): ReminderPhase? {
-            if (daysLeft < 0) return null
-            if (leadDays <= 0) return fromDaysLeft(daysLeft)
-            if (daysLeft >= leadDays) return WARN_30
-            val fraction = daysLeft.toDouble() / leadDays
-            return when {
-                fraction >= 0.5 -> WARN_14
-                fraction >= 0.25 -> URGENT
-                fraction >= 1.0 / 6.0 -> CRITICAL
-                else -> FINAL
-            }
-        }
-
-        fun fromDaysLeft(daysLeft: Int): ReminderPhase? {
-            return when {
-                daysLeft >= 30 -> WARN_30
-                daysLeft >= 14 -> WARN_14
-                daysLeft >= 7  -> URGENT
-                daysLeft >= 3  -> CRITICAL
-                daysLeft >= 0  -> FINAL
-                else -> null
-            }
-        }
-
-        fun getNextPhase(current: ReminderPhase?): ReminderPhase? {
-            return when(current) {
-                null, WARN_30 -> WARN_14
-                WARN_14 -> URGENT
-                URGENT -> CRITICAL
-                CRITICAL -> FINAL
-                FINAL -> null
-            }
-        }
-
-        fun getLabel(context: android.content.Context, phase: ReminderPhase): String = when(phase) {
-            WARN_30 -> context.getString(com.substrack.R.string.phase_warn_30)
-            WARN_14 -> context.getString(com.substrack.R.string.phase_warn_14)
-            URGENT -> context.getString(com.substrack.R.string.phase_urgent)
-            CRITICAL -> context.getString(com.substrack.R.string.phase_critical)
-            FINAL -> context.getString(com.substrack.R.string.phase_final)
-        }
-    }
 }
 
 /**
@@ -293,6 +192,20 @@ fun Subscription.getAnnualizedCost(): Double {
     val months = getContractDurationMonths()
     if (months == Int.MAX_VALUE) return getAnnualCost()
     return getContractTotalCost() * (12.0 / months)
+}
+
+/**
+ * The single reminder trigger day for the new single-trigger reminder system:
+ * start-of-day of the contract expiry minus [reminderDaysBefore] days.
+ * Returns null for INDEFINITE contracts (no expiry, no reminder).
+ *
+ * DST-safe: uses [DateUtils.shiftDays] (Calendar arithmetic on the normalized
+ * start-of-day), never raw millisecond math.
+ */
+fun Subscription.getReminderTriggerDayMillis(): Long? {
+    if (contractDurationType == ContractDurationType.INDEFINITE) return null
+    val expiryDay = DateUtils.startOfDay(getContractExpirationDate())
+    return DateUtils.shiftDays(expiryDay, -reminderDaysBefore)
 }
 
 /**
@@ -447,39 +360,13 @@ fun Subscription.clearDismissal(): Subscription {
 }
 
 /**
- * Timestamp of tomorrow at 12:00 local time — the target of the "snooze until
- * tomorrow noon" action. DST-safe (uses Calendar arithmetic, not raw milliseconds).
- *
- * Extracted from [dismissUntilTomorrowNoon] so the ViewModel can snooze a
- * subscription by explicit timestamp without holding an entity instance.
- */
-fun tomorrowNoonMillis(fromMillis: Long = System.currentTimeMillis()): Long {
-    val calendar = java.util.Calendar.getInstance().apply {
-        timeInMillis = fromMillis
-        add(java.util.Calendar.DAY_OF_MONTH, 1)
-        set(java.util.Calendar.HOUR_OF_DAY, 12)
-        set(java.util.Calendar.MINUTE, 0)
-        set(java.util.Calendar.SECOND, 0)
-        set(java.util.Calendar.MILLISECOND, 0)
-    }
-    return calendar.timeInMillis
-}
-
-/**
- * Dismiss notifications until tomorrow noon (12:00).
- */
-fun Subscription.dismissUntilTomorrowNoon(): Subscription {
-    return copy(dismissedUntil = tomorrowNoonMillis())
-}
-
-/**
  * Clamp a dismissal/snooze timestamp so it never extends past the contract expiry
  * (start of the contract's last day — [DateUtils.startOfDay] of the expiry date).
  *
- * Without this clamp, a long dismissal (e.g. 30 days) on a subscription expiring
- * sooner would keep the FINAL reminder suppressed past expiry (the worker filters
- * daysLeft < 0) and leave the snooze alarm armed at dismissedUntil + buffer,
- * waking the app for an already-expired subscription.
+ * Without this clamp, a long dismissal on a subscription expiring sooner would
+ * keep the reminder suppressed past expiry (the worker filters daysLeft < 0) and
+ * leave the snooze alarm armed at dismissedUntil + buffer, waking the app for an
+ * already-expired subscription.
  *
  * INDEFINITE contracts have no expiry and never raise reminders
  * ([isRemindersEnabled] is false for them), so their dismissal timestamps are
@@ -488,16 +375,6 @@ fun Subscription.dismissUntilTomorrowNoon(): Subscription {
 fun Subscription.clampDismissalUntil(untilMillis: Long): Long {
     if (contractDurationType == ContractDurationType.INDEFINITE) return untilMillis
     return untilMillis.coerceAtMost(DateUtils.startOfDay(getContractExpirationDate()))
-}
-
-/**
- * Dismiss notifications for a specified number of days, clamped to the contract
- * expiry (see [clampDismissalUntil]) so the FINAL reminder is never swallowed
- * and the re-armed alarm never fires after the contract has ended.
- */
-fun Subscription.dismissForDays(days: Int): Subscription {
-    val until = System.currentTimeMillis() + (days * 86_400_000L)
-    return copy(dismissedUntil = clampDismissalUntil(until))
 }
 
 /**
@@ -534,7 +411,12 @@ fun Subscription.isRemindersEnabled(): Boolean {
  *  - reminders are enabled ([isRemindersEnabled], which also excludes INDEFINITE
  *    contracts, for which prolongation is a no-op),
  *  - the contract has not expired (daysLeft >= 0), and
- *  - the contract is inside its reminder window (daysLeft <= reminderDays).
+ *  - the contract is inside its reminder window (daysLeft <= reminderDaysBefore).
+ *
+ * [reminderDaysBefore] is the SINGLE source of truth for the reminder lead
+ * time (single-trigger model). The legacy reminderType/customReminderDays
+ * columns are kept for backward compatibility/migration only and must not
+ * drive reminder behavior.
  *
  * Used by the actions sheet (SubscriptionActionsSheet) and by the notification
  * code (NotificationHelper button set, NotificationActionReceiver re-validation)
@@ -544,7 +426,7 @@ fun Subscription.isReminderActive(): Boolean {
     if (!isRemindersEnabled()) return false
     val daysLeft = daysUntilContractExpiry()
     if (daysLeft < 0) return false
-    return daysLeft <= reminderType.getReminderDays(customReminderDays)
+    return daysLeft <= reminderDaysBefore
 }
 
 /**
@@ -557,13 +439,4 @@ fun Subscription.isSnoozed(nowMillis: Long = System.currentTimeMillis()): Boolea
     return dismissedUntil > nowMillis
 }
 
-/**
- * Check if this subscription should trigger a reminder based on its config.
- */
-fun Subscription.needsReminderCheck(): Boolean {
-    if (!isRemindersEnabled()) return false
-    if (daysUntilContractExpiry() < 0) return false
-    val dismissedUntil = dismissedUntil
-    if (dismissedUntil != null && System.currentTimeMillis() < dismissedUntil) return false
-    return true
-}
+

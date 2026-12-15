@@ -1,0 +1,17 @@
+SubsTrack helps you keep track of all your subscriptions and never get surprised by an unwanted renewal again.
+
+FEATURES
+• Subscription management — add, edit, suspend, or terminate subscriptions with name, cost, payment frequency, and currency
+• Dashboard — yearly/monthly/weekly cost summaries grouped by currency
+• Multi-currency support — CZK, EUR, USD, GBP, PLN, CHF with per-currency totals and custom exchange rates
+• Smart reminders — configurable reminders before contract end with prolong/snooze actions directly from the notification
+• 24 predefined services — quick-add popular services with built-in icons; custom emoji icons supported
+• Contract duration types — fixed-duration contracts (days, months, years, specific date) or indefinite
+• Sorting and filtering — by name, price, expiry date, currency, and status
+• Backup and restore — JSON export/import with checksum, replace or merge modes
+• English and Czech UI, light/dark/system theme
+
+PRIVACY FIRST
+All data is stored locally on your device. No cloud, no account, no tracking, no ads, no network permissions. Your subscription data never leaves your phone.
+
+SubsTrack is open source (MIT license).

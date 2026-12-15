@@ -1,9 +1,12 @@
 package com.substrack.viewmodel
 
+import android.content.ContextWrapper
+import android.content.res.Resources
 import com.substrack.data.ContractDurationType
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionDao
-import com.substrack.data.dismissUntilTomorrowNoon
+import com.substrack.data.getContractExpirationDate
+import com.substrack.util.DateUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -21,21 +24,21 @@ import org.junit.Test
 import java.util.Calendar
 
 /**
- * Unit tests for the notification-action ViewModel functions:
- *  1) SubscriptionViewModel.snoozeUntilTomorrowNoon — dismissedUntil set to tomorrow 12:00
- *     local time; no crash / no writes for a non-existent id.
- *  2) SubscriptionViewModel.prolongateSubscription — contract extended by one period
- *     (MONTHS type), dismissal cleared; INDEFINITE is a no-op; the Boolean return value
- *     distinguishes success from no-op (INDEFINITE / missing id).
- *  3) Generic snoozeUntil / dismissForDays / cancelSnooze — the ViewModel operations behind
- *     the Subscription actions sheet and the notification action buttons: dismissedUntil
- *     handling, no-op guards, and the undo-restore round-trip.
+ * Unit tests for the notification-action ViewModel functions of the new
+ * single-trigger reminder model:
+ *  1) SubscriptionViewModel.snoozeUntilTomorrow — dismissedUntil set to TOMORROW
+ *     at the subscription's configured reminderTimeHour (replaces the old
+ *     hardcoded-noon snooze); clamped to the contract expiry like any snooze.
+ *  2) SubscriptionViewModel.prolongateSubscription — contract extended by one
+ *     period (MONTHS type), dismissal cleared; INDEFINITE is a no-op; the Boolean
+ *     return value distinguishes success from no-op.
+ *  3) Generic snoozeUntil / cancelSnooze — the ViewModel operations behind the
+ *     Subscription actions sheet and the notification action buttons:
+ *     dismissedUntil handling, no-op guards, and the undo-restore round-trip.
  *
- * No Robolectric — plain JVM tests following the pattern in NotificationSystemTest:
- * hand-written in-memory DAO ([StubSubscriptionDao]) and a fake [FakeContext] that supplies
- * the string/plural resources the ViewModel reads when recording history
- * (android.jar stub methods are not mocked, so every Context/Resources method invoked by
- * production code is overridden here).
+ * No Robolectric — plain JVM tests: hand-written in-memory DAO
+ * ([StubSubscriptionDao]) and a fake [FakeContext] supplying the string/plural
+ * resources the ViewModel reads when recording history.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SnoozeProlongateTest {
@@ -56,6 +59,12 @@ class SnoozeProlongateTest {
      */
     class FakeContext : android.content.ContextWrapper(null) {
         override fun getResources(): android.content.res.Resources = FakeResources()
+
+        // The ViewModel constructor eagerly reads SharedPreferences via
+        // FilterPreference.getFilterFlow(context) — provide an in-memory store
+        // instead of delegating to the (null) base context.
+        override fun getSharedPreferences(name: String, mode: Int): android.content.SharedPreferences =
+            InMemorySharedPreferences()
     }
 
     /** Resources fake supplying the plural string used in prolongation history details. */
@@ -72,11 +81,11 @@ class SnoozeProlongateTest {
     private fun viewModelFor(dao: SubscriptionDao): SubscriptionViewModel =
         SubscriptionViewModel(dao, FakeContext())
 
-    /** Expected "tomorrow 12:00 local" — same Calendar computation as the production extension. */
-    private fun tomorrowNoonMillis(): Long {
+    /** Local [hour]:00 on the calendar day [daysFromToday] days after today. */
+    private fun dayAtHour(daysFromToday: Int, hour: Int): Long {
         val calendar = Calendar.getInstance().apply {
-            add(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 12)
+            timeInMillis = DateUtils.shiftDays(System.currentTimeMillis(), daysFromToday)
+            set(Calendar.HOUR_OF_DAY, hour)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
@@ -84,17 +93,19 @@ class SnoozeProlongateTest {
         return calendar.timeInMillis
     }
 
-    /** Contract ending 100 days from now — safely inside WARN_30, far from phase boundaries. */
+    /** Contract ending 100 days from now — far outside any reminder window. */
     private fun subEndingIn100Days(
         id: Long = 1L,
         dismissedUntil: Long? = null,
-        lastNotifiedDate: Long? = null
+        lastNotifiedDate: Long? = null,
+        reminderTimeHour: Int = 12
     ): Subscription = Subscription(
         id = id,
         name = "snooze-test",
         contractDurationType = ContractDurationType.SPECIFIC_DATE,
         contractEndDate = System.currentTimeMillis() + 100L * DAY_MS,
         startDate = System.currentTimeMillis(),
+        reminderTimeHour = reminderTimeHour,
         dismissedUntil = dismissedUntil,
         lastNotifiedDate = lastNotifiedDate
     )
@@ -110,56 +121,109 @@ class SnoozeProlongateTest {
     }
 
     // ────────────────────────────────────────────────────────────
-    // snoozeUntilTomorrowNoon
+    // snoozeUntilTomorrow — tomorrow at reminderTimeHour
     // ────────────────────────────────────────────────────────────
 
     @Test
-    fun `snooze sets dismissedUntil to tomorrow 12 local time`() {
-        val sub = subEndingIn100Days(id = 42L)
-        val dao = StubSubscriptionDao(listOf(sub))
-        val viewModel = viewModelFor(dao)
+    fun `snoozeUntilTomorrow sets dismissedUntil to tomorrow at reminderTimeHour`() {
+        for (hour in listOf(12, 9, 0, 23)) {
+            val sub = subEndingIn100Days(id = 42L, reminderTimeHour = hour)
+            val dao = StubSubscriptionDao(listOf(sub))
+            val viewModel = viewModelFor(dao)
 
-        // Expected value computed from the pre-update entity via the same extension,
-        // plus an independent Calendar-based expectation (guards against both agreeing
-        // on a wrong formula).
-        val expectedViaExtension = sub.dismissUntilTomorrowNoon().dismissedUntil
-        val expectedViaCalendar = tomorrowNoonMillis()
+            val returned = runBlocking { viewModel.snoozeUntilTomorrow(42L) }
 
-        runBlocking { viewModel.snoozeUntilTomorrowNoon(42L) }
-
-        val stored = runBlocking { dao.getSubscriptionById(42L) }
-        assertTrue("subscription should still exist after snooze", stored != null)
-        assertEquals("dismissedUntil should be tomorrow 12:00 (extension formula)", expectedViaExtension, stored!!.dismissedUntil)
-        assertEquals("dismissedUntil should be tomorrow 12:00 (independent Calendar)", expectedViaCalendar, stored.dismissedUntil)
-        assertTrue("dismissedUntil must be in the future", stored.dismissedUntil!! > System.currentTimeMillis())
-        // Only the target subscription was updated, exactly once.
-        assertEquals(1, dao.updated.size)
-        assertEquals(42L, dao.updated.single().id)
+            val expected = dayAtHour(1, hour)
+            assertEquals("hour=$hour: returned value must be tomorrow at reminderTimeHour", expected, returned)
+            val stored = runBlocking { dao.getSubscriptionById(42L) }
+            assertTrue("subscription should still exist after snooze", stored != null)
+            assertEquals("hour=$hour: dismissedUntil must be tomorrow at reminderTimeHour", expected, stored!!.dismissedUntil)
+            assertTrue("dismissedUntil must be in the future", stored.dismissedUntil!! > System.currentTimeMillis())
+        }
     }
 
     @Test
-    fun `snooze replaces an existing dismissal`() {
+    fun `snoozeUntilTomorrow replaces an existing dismissal`() {
         val pastDismissal = System.currentTimeMillis() - 10L * DAY_MS
         val sub = subEndingIn100Days(id = 8L, dismissedUntil = pastDismissal)
         val dao = StubSubscriptionDao(listOf(sub))
         val viewModel = viewModelFor(dao)
 
-        runBlocking { viewModel.snoozeUntilTomorrowNoon(8L) }
+        runBlocking { viewModel.snoozeUntilTomorrow(8L) }
 
         val stored = runBlocking { dao.getSubscriptionById(8L) }
-        assertEquals(tomorrowNoonMillis(), stored!!.dismissedUntil)
+        assertEquals(dayAtHour(1, 12), stored!!.dismissedUntil)
     }
 
     @Test
-    fun `snooze with non-existent id does nothing`() {
+    fun `snoozeUntilTomorrow is clamped to the contract expiry`() {
+        // Contract expiring in 2 days: tomorrow's reminder time is still within
+        // the contract, so the snooze is kept as-is.
+        val twoDays = Subscription(
+            id = 9L,
+            name = "clamp-snooze",
+            contractDurationType = ContractDurationType.DAYS,
+            contractDurationValue = 2,
+            startDate = System.currentTimeMillis(),
+            reminderTimeHour = 12
+        )
+        val dao = StubSubscriptionDao(listOf(twoDays))
+        val viewModel = viewModelFor(dao)
+
+        val returned = runBlocking { viewModel.snoozeUntilTomorrow(9L) }
+
+        assertEquals(dayAtHour(1, 12), returned)
+        assertEquals(dayAtHour(1, 12), runBlocking { dao.getSubscriptionById(9L) }!!.dismissedUntil)
+    }
+
+    @Test
+    fun `snoozeUntilTomorrow on the expiry day clears the dismissal and returns null`() {
+        // Contract expiring today: tomorrow's reminder time clamps to the start
+        // of today, which has already elapsed — the dismissal must be cleared and
+        // null returned so no stale alarm is armed.
+        val today = DateUtils.startOfDay(System.currentTimeMillis())
+        val sub = Subscription(
+            id = 10L,
+            name = "expiry-day-snooze",
+            contractDurationType = ContractDurationType.SPECIFIC_DATE,
+            startDate = today - 10L * DAY_MS,
+            contractEndDate = today,
+            reminderTimeHour = 12
+        )
+        val dao = StubSubscriptionDao(listOf(sub))
+        val viewModel = viewModelFor(dao)
+
+        val returned = runBlocking { viewModel.snoozeUntilTomorrow(10L) }
+
+        assertNull("snooze on the expiry day must be a no-op returning null", returned)
+        val stored = runBlocking { dao.getSubscriptionById(10L) }!!
+        assertNull("dismissal must be cleared, not stored in the past", stored.dismissedUntil)
+    }
+
+    @Test
+    fun `snoozeUntilTomorrow with non-existent id does nothing and returns null`() {
         val sub = subEndingIn100Days(id = 1L)
         val dao = StubSubscriptionDao(listOf(sub))
         val viewModel = viewModelFor(dao)
 
-        runBlocking { viewModel.snoozeUntilTomorrowNoon(999L) } // must not crash
+        val returned = runBlocking { viewModel.snoozeUntilTomorrow(999L) } // must not crash
 
+        assertNull("missing id must return null", returned)
         assertTrue("no subscription update expected", dao.updated.isEmpty())
         assertEquals(1, dao.current.size)
+    }
+
+    @Test
+    fun `snoozeUntilTomorrow clears lastNotifiedDate so the reminder can re-fire promptly`() {
+        val sub = subEndingIn100Days(id = 60L).copy(lastNotifiedDate = System.currentTimeMillis())
+        val dao = StubSubscriptionDao(listOf(sub))
+        val viewModel = viewModelFor(dao)
+
+        runBlocking { viewModel.snoozeUntilTomorrow(60L) }
+
+        val updated = runBlocking { dao.getSubscriptionById(60L) }!!
+        assertNull("snooze must clear lastNotifiedDate", updated.lastNotifiedDate)
+        assertNotNull("snooze must set dismissedUntil", updated.dismissedUntil)
     }
 
     // ────────────────────────────────────────────────────────────
@@ -264,7 +328,7 @@ class SnoozeProlongateTest {
     }
 
     // ────────────────────────────────────────────────────────────
-    // Generic snoozeUntil / dismissForDays / cancelSnooze
+    // Generic snoozeUntil / cancelSnooze
     // (backs the Subscription actions sheet and the notification actions)
     // ────────────────────────────────────────────────────────────
 
@@ -290,50 +354,6 @@ class SnoozeProlongateTest {
         val viewModel = viewModelFor(dao)
 
         val returned = runBlocking { viewModel.snoozeUntil(999L, System.currentTimeMillis() + DAY_MS) }
-
-        assertNull("missing id must return null", returned)
-        assertTrue("no subscription update expected", dao.updated.isEmpty())
-    }
-
-    @Test
-    fun `snoozeUntilTomorrowNoon returns the persisted dismissal timestamp`() {
-        val sub = subEndingIn100Days(id = 52L)
-        val dao = StubSubscriptionDao(listOf(sub))
-        val viewModel = viewModelFor(dao)
-
-        val returned = runBlocking { viewModel.snoozeUntilTomorrowNoon(52L) }
-
-        assertEquals(tomorrowNoonMillis(), returned)
-        val stored = runBlocking { dao.getSubscriptionById(52L) }
-        assertEquals("persisted dismissal must match the returned timestamp", returned, stored!!.dismissedUntil)
-    }
-
-    @Test
-    fun `dismissForDays sets dismissedUntil for the requested duration`() {
-        val sub = subEndingIn100Days(id = 53L)
-        val dao = StubSubscriptionDao(listOf(sub))
-        val viewModel = viewModelFor(dao)
-
-        val before = System.currentTimeMillis()
-        val returned = runBlocking { viewModel.dismissForDays(53L, 7) }
-        val after = System.currentTimeMillis()
-
-        assertNotNull("dismissForDays must return the persisted dismissal timestamp", returned)
-        assertTrue(
-            "dismissedUntil should be ~7 days out (got $returned)",
-            returned!! in (before + 7L * DAY_MS)..(after + 7L * DAY_MS)
-        )
-        val stored = runBlocking { dao.getSubscriptionById(53L) }
-        assertEquals(returned, stored!!.dismissedUntil)
-    }
-
-    @Test
-    fun `dismissForDays with non-existent id does nothing and returns null`() {
-        val sub = subEndingIn100Days(id = 1L)
-        val dao = StubSubscriptionDao(listOf(sub))
-        val viewModel = viewModelFor(dao)
-
-        val returned = runBlocking { viewModel.dismissForDays(999L, 30) }
 
         assertNull("missing id must return null", returned)
         assertTrue("no subscription update expected", dao.updated.isEmpty())
@@ -383,50 +403,5 @@ class SnoozeProlongateTest {
         val restored = runBlocking { dao.getSubscriptionById(58L) }
         assertEquals(snapshot, restored)
         assertNull("undo must clear dismissedUntil", restored!!.dismissedUntil)
-    }
-
-    @Test
-    fun `dismissForDays with a non-standard duration sets dismissedUntil accordingly`() {
-        // Guards the generic dismiss path: the dismissedUntil must reflect the
-        // arbitrary day count.
-        val sub = subEndingIn100Days(id = 59L)
-        val dao = StubSubscriptionDao(listOf(sub))
-        val viewModel = viewModelFor(dao)
-        val before = System.currentTimeMillis()
-
-        runBlocking { viewModel.dismissForDays(59L, 3) }
-
-        val updated = runBlocking { dao.getSubscriptionById(59L) }!!
-        val expected = before + 3L * DAY_MS
-        assertTrue(
-            "dismissedUntil should be ~3 days out",
-            updated.dismissedUntil!! - expected in -60_000L..60_000L
-        )
-    }
-
-    @Test
-    fun `snooze clears lastNotifiedDate so the reminder can re-fire promptly`() {
-        val sub = subEndingIn100Days(id = 60L).copy(lastNotifiedDate = System.currentTimeMillis())
-        val dao = StubSubscriptionDao(listOf(sub))
-        val viewModel = viewModelFor(dao)
-
-        runBlocking { viewModel.snoozeUntilTomorrowNoon(60L) }
-
-        val updated = runBlocking { dao.getSubscriptionById(60L) }!!
-        assertNull("snooze must clear lastNotifiedDate", updated.lastNotifiedDate)
-        assertNotNull("snooze must set dismissedUntil", updated.dismissedUntil)
-    }
-
-    @Test
-    fun `dismissForDays clears lastNotifiedDate so the reminder can re-fire promptly`() {
-        val sub = subEndingIn100Days(id = 61L).copy(lastNotifiedDate = System.currentTimeMillis())
-        val dao = StubSubscriptionDao(listOf(sub))
-        val viewModel = viewModelFor(dao)
-
-        runBlocking { viewModel.dismissForDays(61L, 7) }
-
-        val updated = runBlocking { dao.getSubscriptionById(61L) }!!
-        assertNull("dismiss must clear lastNotifiedDate", updated.lastNotifiedDate)
-        assertNotNull("dismiss must set dismissedUntil", updated.dismissedUntil)
     }
 }

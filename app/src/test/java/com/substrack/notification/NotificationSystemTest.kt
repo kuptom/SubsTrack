@@ -1,124 +1,178 @@
 package com.substrack.notification
 
 import com.substrack.data.ContractDurationType
-import com.substrack.data.ReminderPhase
-import com.substrack.data.ReminderType
 import com.substrack.data.Subscription
-import com.substrack.data.SubscriptionDao
 import com.substrack.data.SubscriptionStatus
 import com.substrack.scheduler.ReminderScheduler
 import com.substrack.util.DateUtils
 import com.substrack.util.NotificationHelper
-import com.substrack.viewmodel.StubSubscriptionDao
-import com.substrack.viewmodel.StubContext
-import com.substrack.viewmodel.SubscriptionViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
+import java.util.Calendar
 
 /**
- * Unit tests for the notification-system changes:
- *  1) ReminderScheduler.getPhaseTriggerMillis — per-phase trigger thresholds + past-trigger null
- *  2) NotificationHelper.undoNotificationId — undo id is stable, >= 200_000_000, no collisions
- *  3) SubscriptionViewModel.getSubscriptionsNeedingNotification — phase/dismissal/terminated filter
+ * Unit tests for the notification system:
+ *  1) ReminderScheduler.getReminderTriggerMillis — the single-trigger model:
+ *     start-of-day(expiry) − reminderDaysBefore days + reminderTimeHour, with
+ *     null for INDEFINITE / disabled / non-positive lead time / past trigger /
+ *     dismissal covering today's reminder moment.
+ *  2) NotificationHelper.undoNotificationId — undo id is stable, >= 200_000_000, no collisions.
  *
- * No Robolectric — plain JVM tests (android.jar stubs). The ViewModel is exercised through
- * its public API (with a hand-written in-memory DAO) so the tests run on the JVM.
+ * No Robolectric — plain JVM tests (android.jar stubs).
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class NotificationSystemTest {
 
     private val DAY_MS = 86_400_000L
     private val HOUR_MS = 3_600_000L
 
     // ────────────────────────────────────────────────────────────
-    //  Test 1: getPhaseTriggerMillis
+    //  Test 1: getReminderTriggerMillis
     // ────────────────────────────────────────────────────────────
 
-    /** Subscription with a contract end date 40 days in the future (SPECIFIC_DATE). */
-    private fun futureSpecSub(
-        endDate: Long = System.currentTimeMillis() + 40L * DAY_MS,
+    /** SPECIFIC_DATE subscription ending [endDate]; contract started 90 days earlier. */
+    private fun sub(
+        endDate: Long,
+        reminderDaysBefore: Int = 14,
+        reminderTimeHour: Int = 12,
         remindersEnabled: Boolean = true,
-        reminderType: ReminderType = ReminderType.CUSTOM,
-        customReminderDays: Int? = null
+        dismissedUntil: Long? = null,
+        indefinite: Boolean = false
     ): Subscription {
         return Subscription(
             name = "Notification System Test",
             status = SubscriptionStatus.ACTIVE,
             remindersEnabled = remindersEnabled,
-            reminderType = reminderType,
-            customReminderDays = customReminderDays,
-            contractDurationType = ContractDurationType.SPECIFIC_DATE,
-            contractEndDate = endDate,
-            startDate = endDate - 40L * DAY_MS
+            dismissedUntil = dismissedUntil,
+            contractDurationType = if (indefinite) ContractDurationType.INDEFINITE else ContractDurationType.SPECIFIC_DATE,
+            contractEndDate = if (indefinite) null else endDate,
+            reminderDaysBefore = reminderDaysBefore,
+            reminderTimeHour = reminderTimeHour,
+            startDate = endDate - 90L * DAY_MS
         )
     }
 
-    // Expiry is normalized to local start-of-day (inclusive day convention),
-    // so phase triggers are computed from the normalized expiry via DST-safe
-    // calendar-day arithmetic (DateUtils.shiftDays), not raw millisecond math.
-    private fun normalizedExpiry(endDate: Long): Long = DateUtils.startOfDay(endDate)
-
-    @Test
-    fun `WARN_30 trigger is contract end date minus 30 days`() {
-        val endDate = System.currentTimeMillis() + 40L * DAY_MS
-        val sub = futureSpecSub(endDate)
-        assertEquals(DateUtils.shiftDays(normalizedExpiry(endDate), -30), ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.WARN_30))
+    /** Local [hour]:00 on the calendar day containing [dayMillis] (no coercion). */
+    private fun atHour(dayMillis: Long, hour: Int): Long {
+        return Calendar.getInstance().apply {
+            timeInMillis = DateUtils.startOfDay(dayMillis)
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
     }
 
-    @Test
-    fun `WARN_14 trigger is contract end date minus 14 days`() {
-        val endDate = System.currentTimeMillis() + 40L * DAY_MS
-        val sub = futureSpecSub(endDate)
-        assertEquals(DateUtils.shiftDays(normalizedExpiry(endDate), -14), ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.WARN_14))
-    }
+    private val farFutureEnd: Long
+        get() = System.currentTimeMillis() + 40L * DAY_MS
 
     @Test
-    fun `URGENT trigger is contract end date minus 7 days`() {
-        val endDate = System.currentTimeMillis() + 40L * DAY_MS
-        val sub = futureSpecSub(endDate)
-        assertEquals(DateUtils.shiftDays(normalizedExpiry(endDate), -7), ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.URGENT))
-    }
-
-    @Test
-    fun `CRITICAL trigger is contract end date minus 3 days`() {
-        val endDate = System.currentTimeMillis() + 40L * DAY_MS
-        val sub = futureSpecSub(endDate)
-        assertEquals(DateUtils.shiftDays(normalizedExpiry(endDate), -3), ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.CRITICAL))
-    }
-
-    @Test
-    fun `FINAL trigger is start-of-day of the expiry day (last active day)`() {
-        val endDate = System.currentTimeMillis() + 40L * DAY_MS
-        val sub = futureSpecSub(endDate)
-        assertEquals(normalizedExpiry(endDate), ReminderScheduler.getPhaseTriggerMillis(sub, ReminderPhase.FINAL))
-    }
-
-    @Test
-    fun `returns null when the computed trigger is in the past`() {
-        // Contract ended an hour ago — every phase's trigger is in the past.
-        val sub = futureSpecSub(endDate = System.currentTimeMillis() - HOUR_MS)
-        for (phase in ReminderPhase.values()) {
-            assertNull("phase $phase should return null for past trigger", ReminderScheduler.getPhaseTriggerMillis(sub, phase))
+    fun `trigger is expiry minus reminderDaysBefore days at reminderTimeHour`() {
+        val combos = listOf(
+            Triple(14, 12, 40L), // default single-trigger preset
+            Triple(7, 9, 40L),
+            Triple(30, 0, 40L),
+            Triple(1, 23, 40L),
+            Triple(60, 8, 100L)
+        )
+        for ((daysBefore, hour, daysOut) in combos) {
+            val endDate = System.currentTimeMillis() + daysOut * DAY_MS
+            val s = sub(endDate, reminderDaysBefore = daysBefore, reminderTimeHour = hour)
+            val expected = atHour(DateUtils.shiftDays(DateUtils.startOfDay(endDate), -daysBefore), hour)
+            assertEquals(
+                "daysBefore=$daysBefore hour=$hour",
+                expected,
+                ReminderScheduler.getReminderTriggerMillis(s)
+            )
         }
     }
 
     @Test
-    fun `returns null when reminders are disabled`() {
-        val sub = futureSpecSub(remindersEnabled = false)
-        for (phase in ReminderPhase.values()) {
-            assertNull("disabled reminders should return null for $phase", ReminderScheduler.getPhaseTriggerMillis(sub, phase))
-        }
+    fun `trigger day is computed from the normalized start-of-day expiry`() {
+        // endDate carries an arbitrary time-of-day; the trigger must be anchored to
+        // start-of-day(expiry) shifted by whole calendar days, not raw millis math.
+        val endDate = System.currentTimeMillis() + 40L * DAY_MS + 17L * HOUR_MS
+        val s = sub(endDate, reminderDaysBefore = 14, reminderTimeHour = 12)
+        val expected = atHour(DateUtils.shiftDays(DateUtils.startOfDay(endDate), -14), 12)
+        assertEquals(expected, ReminderScheduler.getReminderTriggerMillis(s))
+    }
+
+    @Test
+    fun `INDEFINITE contract returns null`() {
+        val s = sub(farFutureEnd, indefinite = true)
+        assertNull(ReminderScheduler.getReminderTriggerMillis(s))
+    }
+
+    @Test
+    fun `disabled reminders return null`() {
+        val s = sub(farFutureEnd, remindersEnabled = false)
+        assertNull(ReminderScheduler.getReminderTriggerMillis(s))
+    }
+
+    @Test
+    fun `non-positive reminderDaysBefore returns null`() {
+        assertNull(ReminderScheduler.getReminderTriggerMillis(sub(farFutureEnd, reminderDaysBefore = 0)))
+        assertNull(ReminderScheduler.getReminderTriggerMillis(sub(farFutureEnd, reminderDaysBefore = -5)))
+    }
+
+    @Test
+    fun `trigger in the past returns null`() {
+        // Expiry yesterday with a 14-day lead time: trigger day is 15 days ago.
+        val yesterday = DateUtils.startOfDay(System.currentTimeMillis()) - DAY_MS
+        assertNull(ReminderScheduler.getReminderTriggerMillis(sub(yesterday, reminderDaysBefore = 14)))
+        // Expiry today at hour 0: trigger is today midnight — always elapsed.
+        val today = DateUtils.startOfDay(System.currentTimeMillis())
+        assertNull(ReminderScheduler.getReminderTriggerMillis(sub(today, reminderDaysBefore = 1, reminderTimeHour = 0)))
+    }
+
+    @Test
+    fun `dismissal extending past today's reminder time returns null`() {
+        val hour = 12
+        // Snoozed until tomorrow — extends past today's 12:00 reminder moment.
+        val snoozedTomorrow = atHour(DateUtils.shiftDays(System.currentTimeMillis(), 1), hour)
+        assertNull(ReminderScheduler.getReminderTriggerMillis(sub(farFutureEnd, reminderTimeHour = hour, dismissedUntil = snoozedTomorrow)))
+    }
+
+    @Test
+    fun `dismissal exactly at today's reminder time does not suppress (snooze day)`() {
+        val hour = 12
+        // Dismissal exactly AT today's reminder moment is the snooze-day case:
+        // snooze re-arms the alarm at exactly dismissedUntil == reminderMoment,
+        // so the reminder MUST fire (strict > comparison).
+        val exactlyAtReminder = atHour(System.currentTimeMillis(), hour)
+        val trigger = ReminderScheduler.getReminderTriggerMillis(
+            sub(farFutureEnd, reminderTimeHour = hour, dismissedUntil = exactlyAtReminder)
+        )
+        assertEquals(atHour(DateUtils.shiftDays(farFutureEnd, -14), hour), trigger)
+    }
+
+    @Test
+    fun `dismissal before today's reminder time does not suppress the trigger`() {
+        val hour = 12
+        // Dismissal set earlier today (before 12:00) must not swallow today's reminder.
+        val beforeReminder = atHour(System.currentTimeMillis(), hour - 1) + 59L * 60L * 1000L
+        val trigger = ReminderScheduler.getReminderTriggerMillis(
+            sub(farFutureEnd, reminderTimeHour = hour, dismissedUntil = beforeReminder)
+        )
+        assertEquals(atHour(DateUtils.shiftDays(farFutureEnd, -14), hour), trigger)
+    }
+
+    @Test
+    fun `reminderTimeHour outside 0 to 23 is coerced`() {
+        val endDate = farFutureEnd
+        val triggerDay = DateUtils.shiftDays(DateUtils.startOfDay(endDate), -14)
+        assertEquals(
+            "hour 25 must be coerced to 23",
+            atHour(triggerDay, 23),
+            ReminderScheduler.getReminderTriggerMillis(sub(endDate, reminderTimeHour = 25))
+        )
+        assertEquals(
+            "hour -1 must be coerced to 0",
+            atHour(triggerDay, 0),
+            ReminderScheduler.getReminderTriggerMillis(sub(endDate, reminderTimeHour = -1))
+        )
     }
 
     // ────────────────────────────────────────────────────────────
@@ -181,105 +235,5 @@ class NotificationSystemTest {
             // Reminder notification id == subscription.id.toInt().
             assertNotEquals("test id collides with reminder id for subscription $id", id.toInt(), testId)
         }
-    }
-
-    // ────────────────────────────────────────────────────────────
-    //  Test 3: getSubscriptionsNeedingNotification (via the ViewModel)
-    // ────────────────────────────────────────────────────────────
-
-    /**
-     * Build the ViewModel via its public constructor with a no-op [StubContext].
-     * getSubscriptionsNeedingNotification only reads the DAO and clock, never the context.
-     */
-    private fun viewModelFor(dao: SubscriptionDao): SubscriptionViewModel =
-        SubscriptionViewModel(dao, StubContext())
-
-    private fun activeSub(
-        id: Long,
-        endDate: Long = System.currentTimeMillis() + 10L * DAY_MS,
-        dismissedUntil: Long? = null,
-        lastNotifiedDate: Long? = null,
-        remindersEnabled: Boolean = true,
-        status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
-        reminderType: ReminderType = ReminderType.CUSTOM,
-        customReminderDays: Int? = null
-    ): Subscription {
-        return Subscription(
-            id = id,
-            name = "sub-$id",
-            status = status,
-            remindersEnabled = remindersEnabled,
-            reminderType = reminderType,
-            customReminderDays = customReminderDays,
-            contractDurationType = ContractDurationType.SPECIFIC_DATE,
-            contractEndDate = endDate,
-            startDate = System.currentTimeMillis(),
-            dismissedUntil = dismissedUntil,
-            lastNotifiedDate = lastNotifiedDate
-        )
-    }
-
-    @Before
-    fun setMainDispatcher() {
-        Dispatchers.setMain(StandardTestDispatcher())
-    }
-
-    @After
-    fun resetMainDispatcher() {
-        Dispatchers.resetMain()
-    }
-
-    private fun needsNotification(vararg subs: Subscription): List<Pair<Subscription, ReminderPhase>> {
-        val dao = StubSubscriptionDao(subs.toList())
-        val viewModel = viewModelFor(dao)
-        return runBlocking { viewModel.getSubscriptionsNeedingNotification() }
-    }
-
-    @Test
-    fun `subscription with dismissedUntil in the future is excluded`() {
-        val sub = activeSub(id = 1L, dismissedUntil = System.currentTimeMillis() + 24L * HOUR_MS)
-        val result = needsNotification(sub)
-        assertTrue("expected empty result, got $result", result.isEmpty())
-    }
-
-    @Test
-    fun `subscription with dismissedUntil in the past is included`() {
-        val sub = activeSub(id = 2L, dismissedUntil = System.currentTimeMillis() - 24L * HOUR_MS)
-        val result = needsNotification(sub)
-        assertEquals(1, result.size)
-        assertEquals(2L, result.first().first.id)
-        // 10 days left with legacy fixed thresholds (leadDays <= 0) → URGENT
-        assertEquals(ReminderPhase.URGENT, result.first().second)
-    }
-
-    @Test
-    fun `terminated subscription is excluded`() {
-        val sub = activeSub(id = 3L, status = SubscriptionStatus.TERMINATED)
-        val result = needsNotification(sub)
-        assertTrue("expected empty result, got $result", result.isEmpty())
-    }
-
-    @Test
-    fun `disabled reminders subscription is excluded`() {
-        val sub = activeSub(id = 4L, remindersEnabled = false)
-        val result = needsNotification(sub)
-        assertTrue("expected empty result, got $result", result.isEmpty())
-    }
-
-    @Test
-    fun `recently notified subscription is excluded`() {
-        val sub = activeSub(id = 5L, lastNotifiedDate = System.currentTimeMillis() - 1L * HOUR_MS)
-        val result = needsNotification(sub)
-        assertTrue("expected empty result, got $result", result.isEmpty())
-    }
-
-    @Test
-    fun `eligible subscription is included with correct phase`() {
-        val sub = activeSub(id = 6L)
-        val result = needsNotification(sub)
-        assertEquals(1, result.size)
-        assertEquals(6L, result.first().first.id)
-        // 10 days left with legacy fixed thresholds (leadDays <= 0) → URGENT
-        assertEquals(ReminderPhase.URGENT, result.first().second)
     }
 }

@@ -1,0 +1,17 @@
+SubsTrack vám pomůže přehledně sledovat všechna vaše předplatná a už vás nikdy nepřekvapí nechtěná obnova.
+
+FUNKCE
+• Správa předplatných — přidávejte, upravujte, pozastavujte nebo rušte předplatná s názvem, cenou, frekvencí placení a měnou
+• Dashboard — přehledy nákladů za rok/měsíc/týden seskupené podle měny
+• Více měn — CZK, EUR, USD, GBP, PLN, CHF s vlastními kurzy
+• Chytré připomínky — nastavitelná upozornění před koncem smlouvy s akcemi prodloužit/odložit přímo z notifikace
+• 24 předpřipravených služeb — rychlé přidání oblíbených služeb s vestavěnými ikonami; podporována vlastní emoji ikona
+• Typy délek smluv — pevná délka (dny, měsíce, roky, konkrétní datum) nebo neurčitá
+• Řazení a filtrování — podle názvu, ceny, data konce, měny a stavu
+• Zálohování a obnovy — JSON export/import s kontrolním součtem, režim nahradit nebo sloučit
+• České a anglické UI, světlý/tmavý/systémový motiv
+
+SOUKROMÍ PŘEDNÍ
+Všechna data jsou uložena pouze ve vašem zařízení. Žádný cloud, žádný účet, žádné sledování, žádné reklamy, žádná síťová oprávnění. Data předplatných nikdy neopustí váš telefon.
+
+SubsTrack je open source (licence MIT).

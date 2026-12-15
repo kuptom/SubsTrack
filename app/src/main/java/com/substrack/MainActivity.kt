@@ -14,13 +14,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.Image
@@ -29,12 +32,16 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.ui.window.DialogProperties
+
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
@@ -43,8 +50,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Settings
@@ -67,6 +73,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Slider
@@ -91,13 +100,19 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.substrack.data.ThemePreference
 import com.substrack.data.ThemeSetting
+import com.substrack.data.Currency
+import com.substrack.data.ExchangeRatePreference
 import com.substrack.data.SortDirection
 import com.substrack.data.SortKey
 import com.substrack.data.SortOption
+import com.substrack.data.SubscriptionFilter
+import com.substrack.data.filterSubscriptions
 import com.substrack.data.sortSubscriptions
 import com.substrack.viewmodel.DashboardAggregates
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -115,10 +130,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -192,7 +211,39 @@ object SubsTrackTheme {
         error = Color(0xFFAB4543),
         surfaceVariant = Color(0xFFE7E0EC),
     )
+
+    /**
+     * Semantic subscription-state colors. Each state gets a dedicated hue so the
+     * card (accent stripe, tint, chip, status dot) is recognizable at a glance;
+     * light/dark variants are chosen for sufficient contrast on their surface.
+     */
+    data class StatusPalette(
+        val ok: Color,
+        val warn: Color,
+        val urgent: Color,
+        val paused: Color,
+        val ended: Color,
+    )
+
+    val LightStatusPalette = StatusPalette(
+        ok = Color(0xFF2E7D32),
+        warn = Color(0xFF9A6700),
+        urgent = Color(0xFFC62828),
+        paused = Color(0xFF1565C0),
+        ended = Color(0xFF616161),
+    )
+
+    val DarkStatusPalette = StatusPalette(
+        ok = Color(0xFF81C784),
+        warn = Color(0xFFFFB74D),
+        urgent = Color(0xFFEF9A9A),
+        paused = Color(0xFF90CAF9),
+        ended = Color(0xFFB0B0B0),
+    )
 }
+
+/** Theme-aware [SubsTrackTheme.StatusPalette], provided by [SubsTrackTheme]. */
+val LocalStatusPalette = staticCompositionLocalOf { SubsTrackTheme.LightStatusPalette }
 
 @Composable
 fun SubsTrackTheme(
@@ -220,10 +271,14 @@ fun SubsTrackTheme(
         onDispose { }
     }
 
-    MaterialTheme(
-        colorScheme = if (isDark) SubsTrackTheme.DarkColorScheme else SubsTrackTheme.LightColorScheme,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalStatusPalette provides if (isDark) SubsTrackTheme.DarkStatusPalette else SubsTrackTheme.LightStatusPalette
+    ) {
+        MaterialTheme(
+            colorScheme = if (isDark) SubsTrackTheme.DarkColorScheme else SubsTrackTheme.LightColorScheme,
+            content = content
+        )
+    }
 }
 
 /**
@@ -340,9 +395,9 @@ fun SubsTrackApp(
     val totalsByCurrency by viewModel.currencyGroupedTotals.collectAsState(initial = emptyMap())
     val dashboardAggregates by viewModel.dashboardAggregates.collectAsState()
     val sortOption by viewModel.sortOption.collectAsState()
+    val filterOption by viewModel.filterOption.collectAsState()
 
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
-    var showDeleteDialog by remember { mutableStateOf<Subscription?>(null) }
     // Saveable identity (not the entity) so the edit dialog survives process death
     var editingSubscriptionId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Saveable identity (not the entity) so the subscription actions sheet survives process death
@@ -391,92 +446,25 @@ fun SubsTrackApp(
         }
     }
 
-    if (showAddDialog) {
-        AddSubscriptionDialog(
-            onDismiss = { showAddDialog = false },
-            onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, icon, currency ->
-                scope.launch {
-                    viewModel.insert(
-                        Subscription(
-                            name = name,
-                            paymentAmount = paymentAmount,
-                            paymentFrequency = paymentFrequency,
-                            contractDurationType = contractDurationType,
-                            contractDurationValue = contractDurationValue,
-                            contractEndDate = contractEndDate,
-                            startDate = startDate,
-                            reminderType = reminderType,
-                            customReminderDays = customReminderDays,
-                            icon = icon,
-                            currency = currency
-                        )
-                    )
-                }
-                showAddDialog = false
-            }
-        )
-    }
-
-    showDeleteDialog?.let { sub ->
-        DeleteConfirmationDialog(
-            onDismiss = { showDeleteDialog = null },
-            onConfirm = {
-                scope.launch {
-                    viewModel.delete(sub)
-                }
-                showDeleteDialog = null
-            }
-        )
-    }
-
-    subscriptions.firstOrNull { it.id == editingSubscriptionId }?.let { sub ->
-        EditSubscriptionDialog(
-            subscription = sub,
-            onDismiss = { editingSubscriptionId = null },
-            onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, icon, currency ->
-                scope.launch {
-                    viewModel.editSubscription(
-                        Subscription(
-                            id = sub.id,
-                            name = name,
-                            paymentAmount = paymentAmount,
-                            paymentFrequency = paymentFrequency,
-                            contractDurationType = contractDurationType,
-                            contractDurationValue = contractDurationValue,
-                            contractEndDate = contractEndDate,
-                            status = sub.status,
-                            startDate = startDate,
-                            reminderType = reminderType,
-                            customReminderDays = customReminderDays,
-                            icon = icon,
-                            currency = currency
-                        )
-                    )
-                }
-                editingSubscriptionId = null
-            }
-        )
-    }
-
     showReminderSettings?.let { sub ->
         // Get the actual reminder config from the subscription
         val initialConfig = sub.getReminderConfig()
         
         ReminderSettingsDialog(
             initialConfig = initialConfig,
-            initialReminderType = sub.reminderType,
+            initialDaysBefore = sub.reminderDaysBefore,
+            initialTimeHour = sub.reminderTimeHour,
             onDismiss = { showReminderSettings = null },
-            onConfirm = { config, reminderType ->
+            onConfirm = { config, daysBefore, timeHour ->
                 scope.launch {
                     // Save the updated reminder config to database
                     viewModel.updateReminderConfig(sub.id, config)
-                    // Persist a timing change and reschedule the reminder alarm so the
-                    // new lead time takes effect (same pattern as the prolong action).
-                    if (reminderType != sub.reminderType) {
-                        viewModel.updateReminderType(sub.id, reminderType)
-                        ReminderScheduler.cancelReminder(context, sub.id)
-                        ReminderScheduler.scheduleAllReminders(context, viewModel)
-                    }
+                    // Persist the single-trigger settings and reschedule the reminder
+                    // alarm so the new timing takes effect (same pattern as the prolong
+                    // action).
+                    viewModel.updateReminderSettings(sub.id, daysBefore, timeHour)
+                    ReminderScheduler.cancelReminder(context, sub.id)
+                    ReminderScheduler.scheduleAllReminders(context, viewModel)
                 }
                 showReminderSettings = null
             }
@@ -499,32 +487,111 @@ fun SubsTrackApp(
         )
     }
 
-    if (showHistoryScreen) {
-        EventHistoryScreen(onBack = { showHistoryScreen = false }, viewModel = viewModel)
-    } else if (showBackupScreen) {
-        BackupScreen(onBack = { showBackupScreen = false }, viewModel = viewModel)
-    } else if (showSettings) {
-        SettingsScreen(
-            onBack = { showSettings = false },
-            onBackupClick = { showBackupScreen = true },
-            onHistoryClick = { showHistoryScreen = true }
-        )
-    } else {
-        SubsTrackScreen(
-            subscriptions = subscriptions,
-            totalsByCurrency = totalsByCurrency,
-            dashboardAggregates = dashboardAggregates,
-            sortOption = sortOption,
-            onSortKeyClick = { viewModel.setSortKey(it) },
-            onSortDirectionChange = { viewModel.setSortDirection(it) },
-            onAddClick = { showAddDialog = true },
-            onEditClick = { editingSubscriptionId = it.id },
-            onDeleteClick = { showDeleteDialog = it },
-            onSubscriptionClick = { actionsSheetSubscriptionId = it.id },
-            onSettingsClick = { showSettings = true },
-            snackbarHostState = snackbarHostState,
-            modifier = modifier.fillMaxSize()
-        )
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (showHistoryScreen) {
+            EventHistoryScreen(onBack = { showHistoryScreen = false }, viewModel = viewModel)
+        } else if (showBackupScreen) {
+            BackupScreen(onBack = { showBackupScreen = false }, viewModel = viewModel)
+        } else if (showSettings) {
+            SettingsScreen(
+                onBack = { showSettings = false },
+                onBackupClick = { showBackupScreen = true },
+                onHistoryClick = { showHistoryScreen = true }
+            )
+        } else {
+            SubsTrackScreen(
+                subscriptions = subscriptions,
+                totalsByCurrency = totalsByCurrency,
+                dashboardAggregates = dashboardAggregates,
+                sortOption = sortOption,
+                onSortKeyClick = { viewModel.setSortKey(it) },
+                onSortDirectionChange = { viewModel.setSortDirection(it) },
+                filterOption = filterOption,
+                onToggleStatus = { viewModel.toggleStatusFilter(it) },
+                onToggleCurrency = { viewModel.toggleCurrencyFilter(it) },
+                onClearStatusFilter = { viewModel.clearStatusFilter() },
+                onResetFilters = { viewModel.resetFilters() },
+                onAddClick = { showAddDialog = true },
+                onSubscriptionClick = { actionsSheetSubscriptionId = it.id },
+                onSettingsClick = { showSettings = true },
+                snackbarHostState = snackbarHostState,
+                modifier = modifier.fillMaxSize()
+            )
+        }
+
+        // Fullscreen modal overlays — rendered after the screen chain so they
+        // draw on top of it.
+        if (showAddDialog) {
+            AddSubscriptionDialog(
+                onDismiss = { showAddDialog = false },
+                onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, icon, currency ->
+                    scope.launch {
+                        viewModel.insert(
+                            Subscription(
+                                name = name,
+                                paymentAmount = paymentAmount,
+                                paymentFrequency = paymentFrequency,
+                                contractDurationType = contractDurationType,
+                                contractDurationValue = contractDurationValue,
+                                contractEndDate = contractEndDate,
+                                startDate = startDate,
+                                // Legacy columns kept for backward compatibility only;
+                                // reminderDaysBefore is the single source of truth for
+                                // reminder lead time (single-trigger model).
+                                reminderType = reminderType,
+                                customReminderDays = customReminderDays,
+                                reminderDaysBefore = reminderType.getReminderDays(customReminderDays),
+                                icon = icon,
+                                currency = currency
+                            )
+                        )
+                        // Arm the reminder alarm for the new row. scheduleAllReminders
+                        // reads the DAO directly, so no explicit id is needed here.
+                        ReminderScheduler.scheduleAllReminders(context, viewModel)
+                    }
+                    showAddDialog = false
+                }
+            )
+        }
+        subscriptions.firstOrNull { it.id == editingSubscriptionId }?.let { sub ->
+            EditSubscriptionDialog(
+                subscription = sub,
+                onDismiss = { editingSubscriptionId = null },
+                onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, icon, currency ->
+                    scope.launch {
+                        // Copy the existing subscription and override only the fields
+                        // the wizard edits, so reminder/snooze state (dismissedUntil,
+                        // lastNotifiedDate, remindersEnabled, reminderTimeHour) and
+                        // anything else not edited here is preserved.
+                        viewModel.editSubscription(
+                            sub.copy(
+                                name = name,
+                                paymentAmount = paymentAmount,
+                                paymentFrequency = paymentFrequency,
+                                contractDurationType = contractDurationType,
+                                contractDurationValue = contractDurationValue,
+                                contractEndDate = contractEndDate,
+                                startDate = startDate,
+                                // Legacy columns kept for backward compatibility only;
+                                // reminderDaysBefore is the single source of truth for
+                                // reminder lead time (single-trigger model).
+                                reminderType = reminderType,
+                                customReminderDays = customReminderDays,
+                                reminderDaysBefore = reminderType.getReminderDays(customReminderDays),
+                                icon = icon,
+                                currency = currency
+                            )
+                        )
+                        // Re-arm the reminder alarm so edited reminder settings /
+                        // contract end date take effect immediately (same pattern as
+                        // the reminder settings dialog and SubscriptionActionsSheet).
+                        ReminderScheduler.cancelReminder(context, sub.id)
+                        ReminderScheduler.scheduleAllReminders(context, viewModel)
+                    }
+                    editingSubscriptionId = null
+                }
+            )
+        }
     }
 }
 
@@ -539,15 +606,33 @@ fun SubsTrackScreen(
     sortOption: SortOption,
     onSortKeyClick: (SortKey) -> Unit,
     onSortDirectionChange: (SortDirection) -> Unit,
+    filterOption: SubscriptionFilter,
+    onToggleStatus: (SubscriptionStatus) -> Unit,
+    onToggleCurrency: (String) -> Unit,
+    onClearStatusFilter: () -> Unit,
+    onResetFilters: () -> Unit,
     onAddClick: () -> Unit,
-    onEditClick: (Subscription) -> Unit,
-    onDeleteClick: (Subscription) -> Unit,
     onSubscriptionClick: (Subscription) -> Unit,
     onSettingsClick: () -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier
 ) {
     var showSortSheet by remember { mutableStateOf(false) }
+    // Dashboard collapse state survives configuration changes and process death.
+    var dashboardCollapsed by rememberSaveable { mutableStateOf(false) }
+
+    // Apply the list filter before sorting/rendering. The raw list drives the
+    // dashboard and the "filtered-empty" empty state; the filtered list feeds
+    // the subscription list itself.
+    val filteredSubscriptions = remember(subscriptions, filterOption) {
+        filterSubscriptions(subscriptions, filterOption)
+    }
+
+    // Distinct currency codes present in the list — the currency filter chips
+    // are only offered when there is more than one currency to choose from.
+    val distinctCurrencies = remember(subscriptions) {
+        subscriptions.map { it.currency }.distinct().sorted()
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -565,8 +650,11 @@ fun SubsTrackScreen(
                     IconButton(onClick = { showSortSheet = true }) {
                         Icon(
                             imageVector = Icons.Default.FilterList,
-                            contentDescription = stringResource(R.string.sort_title),
-                            tint = MaterialTheme.colorScheme.onSurface
+                            // Highlight the icon while any filter constraint is active
+                            // so the user can tell the list is filtered at a glance.
+                            contentDescription = stringResource(R.string.sort_filter_title),
+                            tint = if (filterOption.isActive) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface
                         )
                     }
                     IconButton(onClick = onSettingsClick) {
@@ -599,39 +687,88 @@ fun SubsTrackScreen(
             }
         },
         content = { padding ->
-            Column(
+            BoxWithConstraints(
                 modifier = modifier
                     .padding(padding)
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(16.dp)
             ) {
-                // Dashboard (year/month/week summary) — hidden when there are no subscriptions
-                if (subscriptions.isNotEmpty()) {
-                    DashboardSection(
-                        aggregates = dashboardAggregates,
-                        totalsByCurrency = totalsByCurrency
-                    )
+                if (maxWidth >= 600.dp) {
+                    // ── Landscape / tablet: two-pane layout ──
+                    // Left: dashboard (fixed ~320dp, scrollable). Right: subscription list.
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        if (subscriptions.isNotEmpty()) {
+                            DashboardSection(
+                                aggregates = dashboardAggregates,
+                                totalsByCurrency = totalsByCurrency,
+                                pagerHeight = 200.dp,
+                                collapsed = dashboardCollapsed,
+                                onToggleCollapse = { dashboardCollapsed = !dashboardCollapsed },
+                                modifier = Modifier
+                                    .width(320.dp)
+                                    .fillMaxHeight()
+                            )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.width(16.dp))
+                        }
+
+                        SubscriptionList(
+                            subscriptions = filteredSubscriptions,
+                            sortOption = sortOption,
+                            // The "filtered-empty" state only applies when the raw list
+                            // is non-empty; a truly empty list keeps the generic EmptyState.
+                            filterActive = filterOption.isActive && subscriptions.isNotEmpty(),
+                            onResetFilters = onResetFilters,
+                            onSubscriptionClick = onSubscriptionClick,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                } else {
+                    // ── Portrait: dashboard on top, list below (unchanged) ──
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        // Dashboard (year/month/week summary) — hidden when there are no subscriptions
+                        if (subscriptions.isNotEmpty()) {
+                            DashboardSection(
+                                aggregates = dashboardAggregates,
+                                totalsByCurrency = totalsByCurrency,
+                                collapsed = dashboardCollapsed,
+                                onToggleCollapse = { dashboardCollapsed = !dashboardCollapsed }
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+
+                        // Subscription list
+                        SubscriptionList(
+                            subscriptions = filteredSubscriptions,
+                            sortOption = sortOption,
+                            // The "filtered-empty" state only applies when the raw list
+                            // is non-empty; a truly empty list keeps the generic EmptyState.
+                            filterActive = filterOption.isActive && subscriptions.isNotEmpty(),
+                            onResetFilters = onResetFilters,
+                            onSubscriptionClick = onSubscriptionClick
+                        )
+                    }
                 }
-
-                // Subscription list
-                SubscriptionList(
-                    subscriptions = subscriptions,
-                    sortOption = sortOption,
-                    onEditClick = onEditClick,
-                    onDeleteClick = onDeleteClick,
-                    onSubscriptionClick = onSubscriptionClick
-                )
             }
         }
     )
 
     if (showSortSheet) {
-        SortBottomSheet(
+        SortFilterBottomSheet(
             sortOption = sortOption,
             onSortKeyClick = onSortKeyClick,
             onSortDirectionChange = onSortDirectionChange,
+            filterOption = filterOption,
+            distinctCurrencies = distinctCurrencies,
+            onToggleStatus = onToggleStatus,
+            onToggleCurrency = onToggleCurrency,
+            onClearStatusFilter = onClearStatusFilter,
+            onResetFilters = onResetFilters,
             onDismiss = { showSortSheet = false }
         )
     }
@@ -643,16 +780,32 @@ fun SubsTrackScreen(
 fun SubscriptionList(
     subscriptions: List<Subscription>,
     sortOption: SortOption,
-    onEditClick: (Subscription) -> Unit,
-    onDeleteClick: (Subscription) -> Unit,
-    onSubscriptionClick: (Subscription) -> Unit
+    filterActive: Boolean = false,
+    onResetFilters: () -> Unit = {},
+    onSubscriptionClick: (Subscription) -> Unit,
+    modifier: Modifier = Modifier.fillMaxSize()
 ) {
     if (subscriptions.isEmpty()) {
-        EmptyState()
+        if (filterActive) {
+            // Raw list is non-empty but the filter removed everything —
+            // offer a dedicated state with a one-tap reset.
+            FilterEmptyState(onResetFilters = onResetFilters)
+        } else {
+            EmptyState()
+        }
     } else {
-        val sortedSubscriptions = sortSubscriptions(subscriptions, sortOption)
+        // PRICE sorting must compare costs converted into the user's base currency
+        // (same source of truth the dashboard uses), not raw amounts.
+        val context = LocalContext.current
+        val baseCurrency by ExchangeRatePreference.getBaseCurrencyFlow(context).collectAsState(
+            initial = ExchangeRatePreference.getBaseCurrency(context)
+        )
+        val ratesToCzk by ExchangeRatePreference.getRatesFlow(context).collectAsState(
+            initial = ExchangeRatePreference.getRatesToCzk(context)
+        )
+        val sortedSubscriptions = sortSubscriptions(subscriptions, sortOption, baseCurrency, ratesToCzk)
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = modifier,
             contentPadding = PaddingValues(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -660,11 +813,43 @@ fun SubscriptionList(
                 SubscriptionItem(
                     subscription = subscription,
                     onCardClick = { onSubscriptionClick(subscription) },
-                    onEditClick = { onEditClick(subscription) },
-                    onDeleteClick = { onDeleteClick(subscription) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+        }
+    }
+}
+
+/**
+ * Empty state shown when the subscription list is non-empty but the active
+ * filter excludes everything. Offers a one-tap reset instead of the generic
+ * "no subscriptions" state.
+ */
+@Composable
+fun FilterEmptyState(onResetFilters: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.FilterList,
+            contentDescription = null,
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.filter_empty_title),
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        TextButton(onClick = onResetFilters) {
+            Text(stringResource(R.string.filter_reset))
         }
     }
 }
@@ -700,209 +885,227 @@ fun EmptyState() {
 fun SubscriptionItem(
     subscription: Subscription,
     onCardClick: () -> Unit,
-    onEditClick: () -> Unit,
-    onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val daysLeft = subscription.daysUntilContractExpiry()
-    val isInWindow = subscription.isWithinCancellationWindow()
-    
-    val prolongationColor = when {
-        isInWindow && daysLeft <= 1 -> Color(0xFFFF5252) // Red - urgent
-        isInWindow -> Color(0xFFFFC107) // Yellow - warning
-        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-    }
+    val cardState = resolveCardState(subscription)
+    val statusColor = cardState.color
+    val isActive = subscription.status == SubscriptionStatus.ACTIVE
 
-    // Whole card opens the Subscription actions sheet; the edit/delete
-    // IconButtons below consume their own taps (nested clickables).
+    // Whole card opens the Subscription actions sheet (edit / delete live there).
     Card(
         modifier = modifier.clickable(onClick = onCardClick),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            // Opaque blend of the state color into the surface: a subtle tint that
+            // reads as healthy / warning / urgent / paused / ended in both themes.
+            containerColor = lerp(MaterialTheme.colorScheme.surface, statusColor, 0.07f)
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth()
+        // IntrinsicSize.Min lets the wrap-content Card give the Row a definite
+        // height so the accent stripe can fill it (fillMaxHeight alone is a no-op
+        // under infinite max-height constraints).
+        Row(modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            // Accent stripe: the strongest at-a-glance state signal; the Card clips
+            // it to its rounded corners.
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
+                    .fillMaxHeight()
+                    .width(5.dp)
+                    .background(statusColor)
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth()
             ) {
-                // Icon (drawable for predefined services, emoji for custom)
-                if (subscription.icon.isNotBlank()) {
-                    val context = LocalContext.current
-                    val iconResId = context.resolveIconResId(subscription.icon)
-                    if (iconResId != 0) {
-                        Image(
-                            painter = painterResource(iconResId),
-                            contentDescription = null,
-                            modifier = Modifier.size(32.dp)
-                        )
-                    } else {
-                        Text(
-                            text = subscription.icon,
-                            fontSize = 32.sp,
-                            modifier = Modifier.width(48.dp),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(
-                        text = subscription.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    val curr = com.substrack.data.Currency.fromCode(subscription.currency)
-                    Text(
-                        text = "${curr.format(subscription.paymentAmount)} / ${
-                            when (subscription.paymentFrequency) {
-                                PaymentFrequency.DAILY -> stringResource(R.string.payment_frequency_daily)
-                                PaymentFrequency.WEEKLY -> stringResource(R.string.payment_frequency_weekly)
-                                PaymentFrequency.MONTHLY -> stringResource(R.string.payment_frequency_monthly)
-                                PaymentFrequency.YEARLY -> stringResource(R.string.payment_frequency_yearly)
-                            }
-                        } · ${curr.format(subscription.getAnnualizedCost())}${stringResource(R.string.per_year_suffix)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = onEditClick,
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = stringResource(R.string.edit),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onDeleteClick,
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = stringResource(R.string.delete),
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-
-            // Status row: prolongation + reminder state. Tinted while the
-            // subscription is inside its reminder window (actionable → tap the card
-            // to open the Subscription actions sheet). No longer clickable itself —
-            // reminder settings moved into the actions sheet. daysLeft >= 0 so a
-            // contract expiring today still shows its status row ("Renewal today!").
-            // SUSPENDED / TERMINATED subscriptions get a simple status badge instead
-            // (expiry / days-left is misleading for them).
-            if (subscription.status != SubscriptionStatus.ACTIVE) {
-                val badgeLabel = if (subscription.status == SubscriptionStatus.SUSPENDED) {
-                    stringResource(R.string.status_suspended)
-                } else {
-                    stringResource(R.string.status_terminated)
-                }
-                val badgeColor = if (subscription.status == SubscriptionStatus.SUSPENDED) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
-                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(16.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .background(badgeColor, androidx.compose.foundation.shape.CircleShape)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = badgeLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = badgeColor,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            } else if (daysLeft >= 0) {
-                val reminderDays = subscription.reminderType.getReminderDays(subscription.customReminderDays)
-                val reminderActive = subscription.isReminderActive()
-                val snoozedUntil = subscription.dismissedUntil?.takeIf { it > System.currentTimeMillis() }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            if (reminderActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                            else Color.Transparent
-                        )
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .background(prolongationColor, androidx.compose.foundation.shape.CircleShape)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    // daysUntilContractExpiry returns 0 for "expires today", so the
-                    // "today" boundary is daysLeft == 0 (was off-by-one at == 1).
-                    val prolongationPart = if (daysLeft == 0) {
-                        stringResource(R.string.prolongation_today)
-                    } else {
-                        stringResource(R.string.prolongation_upcoming, daysLeft)
-                    }
-                    val reminderPart = if (snoozedUntil != null) {
-                        stringResource(R.string.reminder_snoozed_until, DateUtils.formatDateTime(snoozedUntil))
-                    } else if (daysLeft <= reminderDays) {
-                        if (subscription.lastNotifiedDate != null) {
-                            stringResource(R.string.reminder_sent)
+                    // Icon (drawable for predefined services, emoji for custom).
+                    // Desaturated + dimmed while the subscription is not ACTIVE.
+                    if (subscription.icon.isNotBlank()) {
+                        val context = LocalContext.current
+                        val iconResId = context.resolveIconResId(subscription.icon)
+                        if (iconResId != 0) {
+                            Image(
+                                painter = painterResource(iconResId),
+                                contentDescription = null,
+                                colorFilter = if (isActive) null else ColorFilter.colorMatrix(
+                                    ColorMatrix().apply { setToSaturation(0f) }
+                                ),
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .then(if (isActive) Modifier else Modifier.alpha(0.6f))
+                            )
                         } else {
-                            stringResource(R.string.reminder_active)
+                            Text(
+                                text = subscription.icon,
+                                fontSize = 32.sp,
+                                modifier = Modifier
+                                    .width(48.dp)
+                                    .then(if (isActive) Modifier else Modifier.alpha(0.6f)),
+                                textAlign = TextAlign.Center
+                            )
                         }
-                    } else {
-                        stringResource(R.string.reminder_in_days, daysLeft - reminderDays)
+                        Spacer(modifier = Modifier.width(12.dp))
                     }
-                    Text(
-                        text = "$prolongationPart · $reminderPart",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = prolongationColor,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Column(
                         modifier = Modifier.weight(1f)
-                    )
+                    ) {
+                        Text(
+                            text = subscription.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val curr = com.substrack.data.Currency.fromCode(subscription.currency)
+                        Text(
+                            text = "${curr.format(subscription.paymentAmount)} / ${
+                                when (subscription.paymentFrequency) {
+                                    PaymentFrequency.DAILY -> stringResource(R.string.payment_frequency_daily)
+                                    PaymentFrequency.WEEKLY -> stringResource(R.string.payment_frequency_weekly)
+                                    PaymentFrequency.MONTHLY -> stringResource(R.string.payment_frequency_monthly)
+                                    PaymentFrequency.YEARLY -> stringResource(R.string.payment_frequency_yearly)
+                                }
+                            } · ${curr.format(subscription.getAnnualizedCost())}${stringResource(R.string.per_year_suffix)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    // Status chip: colored pill naming the lifecycle / urgency state.
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = subscription.formatContractExpiryDate(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .background(statusColor.copy(alpha = 0.16f), RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = cardState.chipLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = statusColor,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Status row: prolongation + reminder state for ACTIVE contracts with
+                // an end date. INDEFINITE contracts carry no expiry info (chip only);
+                // expired contracts show just their expiry date in the urgent color.
+                // SUSPENDED / TERMINATED are covered by the chip alone.
+                val showStatusRow = isActive &&
+                    subscription.contractDurationType != ContractDurationType.INDEFINITE
+                if (showStatusRow) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .background(statusColor, CircleShape)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        if (daysLeft < 0) {
+                            // Expired: only the expiry date, in the urgent color.
+                            Text(
+                                text = subscription.formatContractExpiryDate(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = statusColor,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            // Single source of truth: reminderDaysBefore (the legacy
+                            // reminderType/customReminderDays columns no longer drive
+                            // reminder behavior).
+                            val reminderDays = subscription.reminderDaysBefore
+                            val snoozedUntil = subscription.dismissedUntil?.takeIf { it > System.currentTimeMillis() }
+                            // daysUntilContractExpiry returns 0 for "expires today", so the
+                            // "today" boundary is daysLeft == 0 (was off-by-one at == 1).
+                            val prolongationPart = if (daysLeft == 0) {
+                                stringResource(R.string.prolongation_today)
+                            } else {
+                                pluralStringResource(R.plurals.prolongation_upcoming, daysLeft, daysLeft)
+                            }
+                            val reminderPart = if (snoozedUntil != null) {
+                                stringResource(R.string.reminder_snoozed_until, DateUtils.formatDateTime(snoozedUntil))
+                            } else if (daysLeft <= reminderDays) {
+                                if (subscription.lastNotifiedDate != null) {
+                                    stringResource(R.string.reminder_sent)
+                                } else {
+                                    stringResource(R.string.reminder_active)
+                                }
+                            } else {
+                                pluralStringResource(R.plurals.reminder_in_days, daysLeft - reminderDays, daysLeft - reminderDays)
+                            }
+                            Text(
+                                text = "$prolongationPart · $reminderPart",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = statusColor,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = subscription.formatContractExpiryDate(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            )
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * Visual state of a subscription card: the single source of truth for the accent
+ * stripe, card tint, status chip and status-row dot, so every card visual agrees
+ * on the state in both light and dark themes.
+ */
+private data class CardVisualState(
+    val color: Color,
+    val chipLabel: String,
+)
+
+@Composable
+private fun resolveCardState(subscription: Subscription): CardVisualState {
+    val palette = LocalStatusPalette.current
+    val daysLeft = subscription.daysUntilContractExpiry()
+    val isInWindow = subscription.isWithinCancellationWindow()
+    return when {
+        subscription.status == SubscriptionStatus.SUSPENDED ->
+            CardVisualState(palette.paused, stringResource(R.string.status_suspended))
+        subscription.status == SubscriptionStatus.TERMINATED ->
+            CardVisualState(palette.ended, stringResource(R.string.status_terminated))
+        subscription.contractDurationType == ContractDurationType.INDEFINITE ->
+            CardVisualState(palette.ok, stringResource(R.string.contract_duration_indefinite))
+        daysLeft < 0 ->
+            CardVisualState(palette.urgent, stringResource(R.string.status_expired))
+        isInWindow && daysLeft <= 1 ->
+            CardVisualState(palette.urgent, stringResource(R.string.status_urgent))
+        isInWindow ->
+            CardVisualState(palette.warn, stringResource(R.string.status_warning))
+        else ->
+            CardVisualState(palette.ok, stringResource(R.string.status_active))
     }
 }
 
@@ -1024,6 +1227,64 @@ private fun createEndDateByYears(startDate: Long, years: Int): Long {
 
 // ──── Contract Period Selector ─────────────────────────────────────────────────
 
+/** Single segment in a [SelectionSegmentedRow]. */
+private data class SelectionSegment(
+    val label: String
+)
+
+/**
+ * Shared Material 3 segmented-control row used for single-choice selections
+ * (payment frequency, contract quick presets). Selected segment gets a
+ * secondaryContainer fill + check icon; unselected segments keep an outline.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionSegmentedRow(
+    segments: List<SelectionSegment>,
+    selectedIndex: Int?,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    SingleChoiceSegmentedButtonRow(
+        modifier = modifier.fillMaxWidth(),
+        space = 6.dp
+    ) {
+        segments.forEachIndexed { index, segment ->
+            val isSelected = index == selectedIndex
+            SegmentedButton(
+                selected = isSelected,
+                onClick = { onSelect(index) },
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize(),
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = segments.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    inactiveContainerColor = MaterialTheme.colorScheme.surface,
+                    inactiveContentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                icon = {
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            ) {
+                Text(
+                    text = segment.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
 /**
  * Main composable for selecting contract period with live summary.
  * Replaces the old ContractDurationType selector + start date + end date fields.
@@ -1139,37 +1400,24 @@ fun ContractPeriodSelector(
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp)
         )
 
-        val presets = generateQuickPresets(context, startDate, endDate)
-        val allPresetLabels = presets.map { it.first }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            presets.forEachIndexed { index, (label, presetDate) ->
-                val isSelected = presetDate != null && endDate == presetDate
-
-                OutlinedButton(
-                    onClick = {
-                        presetDate?.let { onEndDateChanged(it) } ?: onIndefiniteToggled()
-                    },
-                    modifier = Modifier.weight(1f).height(36.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    shape = MaterialTheme.shapes.extraSmall
-                ) {
-                    Text(
-                        text = label,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                        maxLines = 1
-                    )
-                }
-            }
+        val presets = remember(startDate, endDate) {
+            generateQuickPresets(context, startDate, endDate)
         }
+        val selectedPresetIndex = presets.indexOfFirst { (_, presetDate) ->
+            if (presetDate != null) endDate == presetDate
+            else endDate == null || endDate == Long.MAX_VALUE
+        }.takeIf { it >= 0 }
+
+        SelectionSegmentedRow(
+            segments = presets.map { (label, _) ->
+                SelectionSegment(label = label)
+            },
+            selectedIndex = selectedPresetIndex,
+            onSelect = { index ->
+                val presetDate = presets[index].second
+                presetDate?.let { onEndDateChanged(it) } ?: onIndefiniteToggled()
+            }
+        )
 
         // ── Live summary panel ────────────────────────────────────────────
         Spacer(modifier = Modifier.height(12.dp))
@@ -1337,43 +1585,40 @@ fun ContractPeriodSelector(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Reminder type options (row-based, same pattern as Quick Presets)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                // Reminder type options (row-based, same pattern as Quick Presets).
+                // Presets are derived from the shared ReminderType.presets list so this
+                // wizard and the reminder settings dialog can never drift.
+                val presetChips: @Composable (ReminderType) -> Unit = { preset ->
                     FilterChip(
-                        selected = reminderType == ReminderType.ONE_WEEK && customReminderDays == null,
-                        onClick = { onReminderTypeChanged(ReminderType.ONE_WEEK, null) },
-                        label = { Text(stringResource(R.string.reminder_one_week)) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilterChip(
-                        selected = reminderType == ReminderType.TWO_WEEKS && customReminderDays == null,
-                        onClick = { onReminderTypeChanged(ReminderType.TWO_WEEKS, null) },
-                        label = { Text(stringResource(R.string.reminder_two_weeks)) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilterChip(
-                        selected = reminderType == ReminderType.THIRTY_DAYS && customReminderDays == null,
-                        onClick = { onReminderTypeChanged(ReminderType.THIRTY_DAYS, null) },
-                        label = { Text(stringResource(R.string.reminder_thirty_days)) },
+                        selected = reminderType == preset && customReminderDays == null,
+                        onClick = { onReminderTypeChanged(preset, null) },
+                        label = {
+                            Text(
+                                when (preset) {
+                                    ReminderType.ONE_WEEK -> stringResource(R.string.reminder_one_week)
+                                    ReminderType.TWO_WEEKS -> stringResource(R.string.reminder_two_weeks)
+                                    ReminderType.THIRTY_DAYS -> stringResource(R.string.reminder_thirty_days)
+                                    ReminderType.SIXTY_DAYS -> stringResource(R.string.reminder_sixty_days)
+                                    ReminderType.CUSTOM -> stringResource(R.string.reminder_custom)
+                                }
+                            )
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilterChip(
-                        selected = reminderType == ReminderType.SIXTY_DAYS && customReminderDays == null,
-                        onClick = { onReminderTypeChanged(ReminderType.SIXTY_DAYS, null) },
-                        label = { Text(stringResource(R.string.reminder_sixty_days)) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    ReminderType.presets.take(3).forEach { presetChips(it) }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ReminderType.presets.drop(3).forEach { presetChips(it) }
                     FilterChip(
                         selected = reminderType == ReminderType.CUSTOM,
                         onClick = {
@@ -1509,10 +1754,14 @@ private fun SubscriptionFormModal(
     val priceValid = paymentAmount.isNotEmpty() && paymentAmount.toDoubleOrNull()?.let { it > 0.0 } == true
     val isValid = name.isNotBlank() && priceValid
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+    // Rendered as a fullscreen overlay inside the ACTIVITY window, not as a
+    // Compose Dialog. On some devices (verified on ASUS I006D, 1080x2400,
+    // gesture nav) the dialog window's content frame stays inset by the system
+    // bars while Compose measures the content against the full screen size,
+    // which pushed the bottom bar (Cancel/Continue) off-screen. The activity
+    // window is edge-to-edge and dispatches system-bar/IME insets correctly,
+    // so the inset modifiers below position the bars on every display.
+    Box(modifier = Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
@@ -1522,6 +1771,7 @@ private fun SubscriptionFormModal(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .statusBarsPadding()
                         .padding(start = 4.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1589,35 +1839,19 @@ private fun SubscriptionFormModal(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
                         )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            PaymentFrequency.entries.forEach { freq ->
-                                OutlinedButton(
-                                    onClick = { paymentFrequency = freq },
-                                    modifier = Modifier.weight(1f).height(36.dp),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = if (paymentFrequency == freq)
-                                            MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                                    ),
-                                    shape = MaterialTheme.shapes.extraSmall
-                                ) {
-                                    Text(
-                                        text = when (freq) {
-                                            PaymentFrequency.DAILY -> stringResource(R.string.payment_frequency_daily)
-                                            PaymentFrequency.WEEKLY -> stringResource(R.string.payment_frequency_weekly)
-                                            PaymentFrequency.MONTHLY -> stringResource(R.string.payment_frequency_monthly)
-                                            PaymentFrequency.YEARLY -> stringResource(R.string.payment_frequency_yearly)
-                                        },
-                                        fontSize = 12.sp,
-                                        fontWeight = if (paymentFrequency == freq) FontWeight.Medium else FontWeight.Normal,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
+                        val frequencyLabels = listOf(
+                            stringResource(R.string.payment_frequency_daily),
+                            stringResource(R.string.payment_frequency_weekly),
+                            stringResource(R.string.payment_frequency_monthly),
+                            stringResource(R.string.payment_frequency_yearly)
+                        )
+                        SelectionSegmentedRow(
+                            segments = PaymentFrequency.entries.map { freq ->
+                                SelectionSegment(label = frequencyLabels[freq.ordinal])
+                            },
+                            selectedIndex = paymentFrequency.ordinal,
+                            onSelect = { index -> paymentFrequency = PaymentFrequency.entries[index] }
+                        )
 
                         // ── Price ─────────────────────────────────────────
                         com.substrack.ui.MoneyInput(
@@ -1659,6 +1893,8 @@ private fun SubscriptionFormModal(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
                         .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1768,7 +2004,7 @@ fun EditSubscriptionDialog(
         startCustomReminderDays = subscription.customReminderDays,
         startSelectedServiceIcon = subscription.icon,
         startSelectedCurrency = subscription.currency,
-        isStartDateEditable = false,
+        isStartDateEditable = true,
         onDismiss = onDismiss,
         onConfirm = onConfirm
     )
@@ -1785,14 +2021,16 @@ fun SimpleDatePickerDialog(
 ) {
     val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
     val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = initialDate
+        // DatePicker expects UTC-midnight millis; convert the local timestamp.
+        initialSelectedDateMillis = DateUtils.toUtcMillis(initialDate)
     )
 
     Dialog(onDismissRequest = onDismiss) {
+        Box(modifier = Modifier.padding(16.dp)) {
         Surface(
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.width(420.dp)
+            modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp)
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Text(
@@ -1840,6 +2078,7 @@ fun SimpleDatePickerDialog(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -2414,51 +2653,20 @@ private val commonIconList = listOf(
 
 
 
-// ──── Delete Confirmation Dialog ───────────────────────────────────────────────
-
-@Composable
-fun DeleteConfirmationDialog(
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.confirm_delete_title),
-                style = MaterialTheme.typography.headlineSmall
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.confirm_delete_message),
-                style = MaterialTheme.typography.bodyMedium
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    stringResource(R.string.yes),
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.no))
-            }
-        }
-    )
-}
-
-// ──── Sort Bottom Sheet ───────────────────────────────────────────────────────
+// ──── Sort & Filter Bottom Sheet ──────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SortBottomSheet(
+private fun SortFilterBottomSheet(
     sortOption: SortOption,
     onSortKeyClick: (SortKey) -> Unit,
     onSortDirectionChange: (SortDirection) -> Unit,
+    filterOption: SubscriptionFilter,
+    distinctCurrencies: List<String>,
+    onToggleStatus: (SubscriptionStatus) -> Unit,
+    onToggleCurrency: (String) -> Unit,
+    onClearStatusFilter: () -> Unit,
+    onResetFilters: () -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(
@@ -2469,11 +2677,98 @@ private fun SortBottomSheet(
         // Material3's default bottom safe-area inset (safeDrawing, Bottom) keeps it above the navbar.
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
+        // The sheet stacks filter chips + sort rows + direction buttons, which can
+        // exceed the viewport on small screens or large font scales — scroll it.
+        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         Text(
-            text = stringResource(R.string.sort_title),
+            text = stringResource(R.string.sort_filter_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 8.dp)
+        )
+
+        // ── Filter section ──────────────────────────────────────────────────
+        Text(
+            text = stringResource(R.string.filter_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 4.dp)
+        )
+
+        // Status chips. "Vše" is selected when no status constraint is active;
+        // tapping a status chip toggles it (which deselects "Vše").
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = filterOption.statuses.isEmpty(),
+                // Status-only reset: the currency filter is intentionally kept.
+                onClick = onClearStatusFilter,
+                label = { Text(stringResource(R.string.filter_all)) }
+            )
+            FilterChip(
+                selected = SubscriptionStatus.ACTIVE in filterOption.statuses,
+                onClick = { onToggleStatus(SubscriptionStatus.ACTIVE) },
+                label = { Text(stringResource(R.string.status_active)) }
+            )
+            FilterChip(
+                selected = SubscriptionStatus.SUSPENDED in filterOption.statuses,
+                onClick = { onToggleStatus(SubscriptionStatus.SUSPENDED) },
+                label = { Text(stringResource(R.string.status_suspended)) }
+            )
+            FilterChip(
+                selected = SubscriptionStatus.TERMINATED in filterOption.statuses,
+                onClick = { onToggleStatus(SubscriptionStatus.TERMINATED) },
+                label = { Text(stringResource(R.string.status_terminated)) }
+            )
+        }
+
+        // Currency chips — offered when the list contains more than one currency,
+        // or whenever a currency filter is already active (so a persisted filter
+        // stays visible and clearable even if the list now holds a single currency).
+        if (distinctCurrencies.size >= 2 || filterOption.currencies.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.filter_currency_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 24.dp, top = 12.dp, end = 24.dp, bottom = 4.dp)
+            )
+            // Prefer symbols, but fall back to the code when two currencies
+            // share the same symbol so the chips stay distinguishable.
+            val symbolCounts = distinctCurrencies.groupingBy { code ->
+                Currency.fromCode(code).symbol
+            }.eachCount()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                distinctCurrencies.forEach { code ->
+                    val currency = Currency.fromCode(code)
+                    val label = if (symbolCounts[currency.symbol] == 1) currency.symbol else code
+                    FilterChip(
+                        selected = code in filterOption.currencies,
+                        onClick = { onToggleCurrency(code) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
+
+        // ── Sort section (unchanged behaviour) ──────────────────────────────
+        Text(
+            text = stringResource(R.string.sort_section_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 24.dp, top = 4.dp, end = 24.dp, bottom = 4.dp)
         )
 
         SortKey.entries.forEach { key ->
@@ -2512,6 +2807,7 @@ private fun SortBottomSheet(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+        } // end scrollable Column
     }
 }
 

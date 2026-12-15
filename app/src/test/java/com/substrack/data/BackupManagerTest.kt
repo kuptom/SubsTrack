@@ -81,7 +81,11 @@ class BackupManagerTest {
         paymentAmount: Double = 199.0,
         paymentFrequency: String = "MONTHLY",
         contractDurationType: String = "MONTHS",
-        reminderType: String = "TWO_WEEKS"
+        reminderType: String = "TWO_WEEKS",
+        // New single-trigger reminder fields. Null = omit from the JSON,
+        // simulating an old backup file without these fields.
+        reminderDaysBefore: Int? = null,
+        reminderTimeHour: Int? = null
     ): JsonObject = JsonObject().apply {
         addProperty("id", id)
         addProperty("name", name)
@@ -99,6 +103,8 @@ class BackupManagerTest {
         addProperty("remindersEnabled", true)
         addProperty("reminderType", reminderType)
         add("customReminderDays", null)
+        if (reminderDaysBefore != null) addProperty("reminderDaysBefore", reminderDaysBefore)
+        if (reminderTimeHour != null) addProperty("reminderTimeHour", reminderTimeHour)
     }
 
     // ── Tests ──────────────────────────────────────────────────────
@@ -221,5 +227,80 @@ class BackupManagerTest {
         } catch (e: BackupFormatException) {
             assertTrue(e.message!!.contains("checksum", ignoreCase = true))
         }
+    }
+
+    // ── Single-trigger reminder fields (reminderDaysBefore / reminderTimeHour) ──
+
+    @Test
+    fun newReminderFieldsAreExportedToBackupDto() {
+        val sub = Subscription(
+            reminderDaysBefore = 60,
+            reminderTimeHour = 9
+        )
+
+        // toBackupDto is a member extension of the BackupManager object.
+        val dto = with(BackupManager) { sub.toBackupDto() }
+
+        assertEquals(60, dto.reminderDaysBefore)
+        assertEquals(9, dto.reminderTimeHour)
+        // Legacy fields are still mirrored for forward compatibility.
+        assertEquals("TWO_WEEKS", dto.reminderType)
+    }
+
+    @Test
+    fun newReminderFieldsAreImportedFromBackupDto() {
+        val dto = SubscriptionBackupDto(
+            reminderType = "CUSTOM",
+            customReminderDays = 7,
+            reminderDaysBefore = 30,
+            reminderTimeHour = 18
+        )
+
+        val entity = with(BackupManager) { dto.toEntity() }
+
+        assertEquals(30, entity.reminderDaysBefore)
+        assertEquals(18, entity.reminderTimeHour)
+    }
+
+    @Test
+    fun oldBackupWithoutNewReminderFieldsDefaultsTo14And12() {
+        // subscriptionDtoJson omits reminderDaysBefore/reminderTimeHour when null,
+        // simulating a backup file written by an older app version.
+        val subs = JsonArray().apply { add(subscriptionDtoJson()) }
+        val json = buildValidBackupJson(subs)
+
+        val result = BackupManager.loadAndValidate(json)
+
+        val dto = result.subscriptions[0]
+        assertEquals(14, dto.reminderDaysBefore)
+        assertEquals(12, dto.reminderTimeHour)
+        assertTrue("Expected no warnings, got: ${result.warnings}", result.warnings.isEmpty())
+    }
+
+    @Test
+    fun newReminderFieldsRoundTripThroughParseAndEntityMapping() {
+        val subs = JsonArray().apply {
+            add(subscriptionDtoJson(reminderDaysBefore = 45, reminderTimeHour = 7))
+        }
+        val json = buildValidBackupJson(subs, includeChecksum = false)
+
+        val result = BackupManager.loadAndValidate(json)
+        val entity = with(BackupManager) { result.subscriptions[0].toEntity() }
+
+        assertEquals(45, entity.reminderDaysBefore)
+        assertEquals(7, entity.reminderTimeHour)
+    }
+
+    @Test
+    fun outOfRangeReminderValuesAreClampedOnImport() {
+        val dto = SubscriptionBackupDto(
+            reminderDaysBefore = -5,
+            reminderTimeHour = 99
+        )
+
+        val entity = with(BackupManager) { dto.toEntity() }
+
+        assertEquals(0, entity.reminderDaysBefore)
+        assertEquals(23, entity.reminderTimeHour)
     }
 }

@@ -21,7 +21,7 @@ import org.junit.Test
  *  1) [SubscriptionViewModel.suspendSubscription] / [SubscriptionViewModel.resumeSubscription]
  *     / [SubscriptionViewModel.terminateSubscription] / [SubscriptionViewModel.restoreSubscription]
  *     transition rules (including no-ops from invalid source states).
- *  2) Worker gate: [SubscriptionViewModel.getSubscriptionsNeedingNotification] excludes
+ *  2) Worker input: [SubscriptionViewModel.getActiveSubscriptionsForReminders] excludes
  *     SUSPENDED (and TERMINATED) subscriptions via the `isActive` filter.
  *
  * Plain JVM tests: hand-written in-memory DAO ([StubSubscriptionDao]) and a no-op [StubContext].
@@ -225,34 +225,34 @@ class SubscriptionLifecycleTest {
     }
 
     // ────────────────────────────────────────────────────────────
-    // Worker gate (getSubscriptionsNeedingNotification)
+    // Worker input (getActiveSubscriptionsForReminders)
     // ────────────────────────────────────────────────────────────
 
     @Test
-    fun `worker gate excludes SUSPENDED and TERMINATED subscriptions and includes ACTIVE`() = runBlocking {
+    fun `worker input excludes SUSPENDED and TERMINATED subscriptions and includes ACTIVE`() = runBlocking {
         val active = sub(1L, SubscriptionStatus.ACTIVE, name = "Active")
         val suspended = sub(2L, SubscriptionStatus.SUSPENDED, name = "Suspended")
         val terminated = sub(3L, SubscriptionStatus.TERMINATED, name = "Terminated")
         val dao = StubSubscriptionDao(listOf(active, suspended, terminated))
         val viewModel = viewModelFor(dao)
 
-        val needing = viewModel.getSubscriptionsNeedingNotification()
+        val needing = viewModel.getActiveSubscriptionsForReminders()
 
         assertEquals(
             "only the ACTIVE subscription may be notified",
             listOf(1L),
-            needing.map { it.first.id }
+            needing.map { it.id }
         )
     }
 
     @Test
-    fun `worker gate yields nothing when every subscription is non-ACTIVE`() = runBlocking {
+    fun `worker input yields nothing when every subscription is non-ACTIVE`() = runBlocking {
         val suspended = sub(1L, SubscriptionStatus.SUSPENDED)
         val terminated = sub(2L, SubscriptionStatus.TERMINATED)
         val dao = StubSubscriptionDao(listOf(suspended, terminated))
         val viewModel = viewModelFor(dao)
 
-        val needing = viewModel.getSubscriptionsNeedingNotification()
+        val needing = viewModel.getActiveSubscriptionsForReminders()
 
         assertTrue("SUSPENDED/TERMINATED subscriptions must never reach the worker", needing.isEmpty())
     }

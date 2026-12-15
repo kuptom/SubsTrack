@@ -13,7 +13,7 @@ import java.io.File
  */
 @Database(
     entities = [Subscription::class, SubscriptionEvent::class],
-    version = 18,
+    version = 19,
     exportSchema = true
 )
 abstract class SubscriptionDatabase : RoomDatabase() {
@@ -395,12 +395,35 @@ abstract class SubscriptionDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Phase-1 of the notification system rebuild: single-trigger
+                // reminder settings. ADD COLUMN only (no DROP/RENAME — safe on all
+                // SQLite versions). reminder_days_before is backfilled from the
+                // legacy reminderType/customReminderDays pair (ReminderType mapping:
+                // ONE_WEEK=7, TWO_WEEKS=14, THIRTY_DAYS=30, SIXTY_DAYS=60,
+                // CUSTOM=custom_reminder_days; fallback 14 for unset/invalid).
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN reminder_days_before INTEGER NOT NULL DEFAULT 14")
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN reminder_time_hour INTEGER NOT NULL DEFAULT 12")
+                db.execSQL("""
+                    UPDATE subscriptions SET reminder_days_before = CASE reminder_type
+                        WHEN 'ONE_WEEK' THEN 7
+                        WHEN 'TWO_WEEKS' THEN 14
+                        WHEN 'THIRTY_DAYS' THEN 30
+                        WHEN 'SIXTY_DAYS' THEN 60
+                        WHEN 'CUSTOM' THEN COALESCE(custom_reminder_days, 14)
+                        ELSE 14
+                    END
+                """.trimIndent())
+            }
+        }
+
         private val MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
             MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
             MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
             MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
-            MIGRATION_17_18
+            MIGRATION_17_18, MIGRATION_18_19
         )
 
         fun getDatabase(context: Context): SubscriptionDatabase {
@@ -413,9 +436,10 @@ abstract class SubscriptionDatabase : RoomDatabase() {
          * Build the database and force-open it so that Room's schema validation
          * (identity hash check, migration validation) runs inside the try/catch here.
          * Note: build() alone is lazy and never throws, so the old try/catch around
-         * build() was dead code. On identity-hash mismatch, Room throws regardless of
-         * fallbackToDestructiveMigration(), so recovery is: best-effort file backup,
-         * deleteDatabase, rebuild.
+         * build() was dead code. A missing migration now throws IllegalStateException
+         * on open (no silent destructive fallback), so recovery is: best-effort file
+         * backup, deleteDatabase, rebuild — and if that also fails, a fatal
+         * IllegalStateException is thrown. No silent table drops.
          */
         private fun buildWithRecovery(context: Context): SubscriptionDatabase {
             return try {
@@ -443,7 +467,6 @@ abstract class SubscriptionDatabase : RoomDatabase() {
                 "subscription_database"
             )
                 .addMigrations(*MIGRATIONS)
-                .fallbackToDestructiveMigration()
                 .build()
             // Force the DB open so schema validation happens before we return. If the
             // force-open throws (e.g. identity-hash mismatch), close the instance we already
@@ -474,11 +497,11 @@ abstract class SubscriptionDatabase : RoomDatabase() {
         }
 
         /**
-         * Export current subscriptions to a backup table before destructive migration.
+         * Export current subscriptions to a backup table.
          *
-         * NOTE: currently unused — the onDestructiveMigration callback that called it was
-         * removed because at that point the tables are already dropped (backup would be
-         * empty) and opening a DB inside the callback is risky. Kept for potential future use.
+         * NOTE: currently unused. There is no destructive migration fallback anymore
+         * (a missing migration throws IllegalStateException on open instead of dropping
+         * tables), so this helper has no automatic trigger. Kept for potential future use.
          */
         fun backupSubscriptions(context: Context) {
             try {
@@ -486,7 +509,7 @@ abstract class SubscriptionDatabase : RoomDatabase() {
                     context.applicationContext,
                     SubscriptionDatabase::class.java,
                     "subscription_database"
-                ).fallbackToDestructiveMigration().build()
+                ).build()
                 val sqliteDb = roomDb.openHelper.writableDatabase
                 sqliteDb.beginTransaction()
                 try {

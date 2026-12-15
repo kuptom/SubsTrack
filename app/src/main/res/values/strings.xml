@@ -14,9 +14,10 @@
     <string name="period_yearly">Yearly</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
-    <string name="delete">Delete</string>
-    <string name="confirm_delete_title">Delete subscription?</string>
-    <string name="confirm_delete_message">Are you sure you want to delete this item?</string>
+    <string name="delete">Delete permanently</string>
+    <string name="confirm_delete_title">Delete subscription permanently?</string>
+    <string name="confirm_delete_message">This action cannot be undone. The subscription will be permanently removed from all records.</string>
+    <string name="delete_confirm_button">Delete permanently</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="no_subscriptions">You don\'t have any subscriptions yet.
@@ -43,7 +44,10 @@ Add your first one by tapping the button below.</string>
     <!-- Notification -->
     <string name="notification_prolongation_title">Upcoming subscription end</string>
     <string name="notification_prolongation_content">%1$s: Billed in %2$d days (%3$s). Do you need to cancel?</string>
-    <string name="prolongation_upcoming">Renewal in %d days</string>
+    <plurals name="prolongation_upcoming">
+        <item quantity="one">Renewal in %d day</item>
+        <item quantity="other">Renewal in %d days</item>
+    </plurals>
     <string name="prolongation_today">Renewal today!</string>
     <string name="setup_notification_reminder">Set up prolongation reminder</string>
     <string name="notification_channel_name">Reminder of subscription prolongation</string>
@@ -51,8 +55,8 @@ Add your first one by tapping the button below.</string>
 
     <!-- Notification Actions -->
     <string name="notification_action_snooze">Snooze</string>
-    <string name="notification_action_prolongate">Prolong</string>
-    <string name="notification_action_terminate">Cancel</string>
+    <string name="notification_action_cancel_reminders">Cancel reminders</string>
+    <string name="notification_label_reminder">Reminder</string>
     <string name="notification_action_restore">Restore</string>
     <string name="notification_undo_title">Service canceled</string>
     <string name="notification_confirm_terminate_title">Cancel %1$s?</string>
@@ -65,7 +69,8 @@ Add your first one by tapping the button below.</string>
     <string name="snooze_picker_description">When do you want to receive the next reminder?</string>
 
     <!-- Terminate Confirmation -->
-    <string name="terminate_confirmation_message">Are you sure you want to cancel %s? The service will be deactivated and no further reminder will be sent.</string>
+    <string name="terminate_confirmation_message">Are you sure you want to cancel %s? The service will be marked as terminated and no further reminders will be sent. You can restore it at any time.</string>
+    <string name="terminate_confirm_button">Cancel service</string>
 
     <!-- Notification History Tab -->
     <string name="notification_history_tab">Reminder history</string>
@@ -77,13 +82,6 @@ Add your first one by tapping the button below.</string>
     <string name="notification_history_prolongate">Prolongated</string>
     <string name="notification_history_terminate">Canceled</string>
     <string name="notification_history_dismiss">Dismissed</string>
-
-    <!-- Reminder Phase Labels (used in history) -->
-    <string name="phase_warn_30">Warning (30+ days)</string>
-    <string name="phase_warn_14">Reminder (14 days)</string>
-    <string name="phase_urgent">Urgent (7 days)</string>
-    <string name="phase_critical">Critical (3 days)</string>
-    <string name="phase_final">Last chance</string>
 
     <!-- Payment frequency -->
     <string name="payment_frequency">Payment frequency</string>
@@ -140,26 +138,26 @@ Add your first one by tapping the button below.</string>
     <string name="currency_label">Currency</string>
     <string name="select_currency">Select currency</string>
 
-    <!-- New Reminder System Strings -->
-    <string name="notification_action_dismiss_7d">Hide 7 days</string>
-    <string name="notification_action_dismiss_30d">Hide 30 days</string>
-    <string name="notification_action_cancel">Cancel subscription</string>
+    <!-- Exchange rates / base currency -->
+    <string name="settings_exchange_rates">Exchange rates</string>
+    <string name="settings_base_currency">Dashboard totals currency</string>
+    <string name="settings_base_currency_desc">Used to convert totals when subscriptions use different currencies</string>
+    <string name="settings_rate_format">1 %1$s = %2$s CZK</string>
+    <string name="settings_rate_label">1 %1$s = ? %2$s</string>
+    <string name="settings_rates_relative_note">Rates relative to %1$s</string>
+    <string name="settings_reset_rates">Reset to default rates</string>
+    <string name="settings_rates_auto_save">Changes are saved automatically</string>
 
     <!-- Reminder Settings Dialog -->
     <string name="reminder_settings_title">Reminder settings</string>
     <string name="reminder_settings_enable">Enable reminders</string>
 
     <string name="reminder_settings_lock_screen">Show on lock screen</string>
-    <string name="reminder_settings_phases">Reminder phases</string>
-    <string name="reminder_settings_add_phase">Add custom phase</string>
-    <string name="reminder_settings_auto_snooze">Auto snooze</string>
-    <string name="reminder_settings_max_snooze">Max snooze (days)</string>
-    <string name="reminder_settings_repeat_on_snooze">Repeat on snooze</string>
-    <string name="reminder_phase_days">Days before end</string>
-    <string name="reminder_phase_label">Phase description</string>
     <string name="reminder_settings_section_reminders">Reminders</string>
 
     <string name="reminder_settings_timing">Timing</string>
+    <string name="reminder_settings_when">When to remind</string>
+    <string name="reminder_settings_time">Reminder time</string>
 
     <!-- Reminder History -->
     <string name="reminder_history_title">Reminder history</string>
@@ -168,18 +166,13 @@ Add your first one by tapping the button below.</string>
     <string name="reminder_history_clear">Clear history</string>
     <string name="reminder_history_clear_confirm">Really want to clear reminder history?</string>
     <string name="reminder_history_sent_at">Sent</string>
-    <string name="reminder_history_phase">Phase</string>
     <string name="reminder_history_action">Action</string>
     <string name="reminder_history_dismissed">Snoozed</string>
     <string name="reminder_history_viewed">Viewed</string>
 
     <!-- Notification Channels -->
     <string name="channel_general">Subscription reminders</string>
-    <string name="channel_general_desc">General reminders before expiry (30+ and 14 days)</string>
-    <string name="channel_urgent">Urgent reminders</string>
-    <string name="channel_urgent_desc">Urgent reminders (7 and 3 days)</string>
-    <string name="channel_final">Last chance</string>
-    <string name="channel_final_desc">Critical reminders — expiry today or soon</string>
+    <string name="channel_general_desc">Reminder sent on the configured trigger day</string>
     <string name="channel_action">Requires action</string>
     <string name="channel_action_desc">Notifications requiring immediate action</string>
 
@@ -197,38 +190,68 @@ Add your first one by tapping the button below.</string>
     <!-- Reminder status / CTA -->
     <string name="reminder_sent">REMINDER SENT</string>
     <string name="reminder_active">Reminder active</string>
-    <string name="reminder_in_days">Reminder in %1$d days</string>
+    <plurals name="reminder_in_days">
+        <item quantity="one">Reminder in %1$d day</item>
+        <item quantity="other">Reminder in %1$d days</item>
+    </plurals>
     <string name="add_first_subscription">Add subscription</string>
 
     <!-- Dashboard -->
     <string name="dashboard_segment_year">Year</string>
     <string name="dashboard_segment_month">Month</string>
     <string name="dashboard_segment_week">Week</string>
+    <string name="dashboard_segment_all">All</string>
     <string name="dashboard_year_title">Year</string>
     <string name="dashboard_month_title">Month</string>
     <string name="dashboard_week_title">This week</string>
+    <string name="dashboard_all_title">All time</string>
     <plurals name="dashboard_active_subs">
         <item quantity="one">%1$d active service</item>
         <item quantity="other">%1$d active services</item>
     </plurals>
-    <string name="dashboard_month_ending">%1$d contracts end this month</string>
-    <string name="dashboard_weekly_ending">%1$d contracts end in 7 days</string>
+    <plurals name="dashboard_month_ending">
+        <item quantity="one">%1$d contract ends this month</item>
+        <item quantity="other">%1$d contracts end this month</item>
+    </plurals>
+    <plurals name="dashboard_weekly_ending">
+        <item quantity="one">%1$d contract ends in 7 days</item>
+        <item quantity="other">%1$d contracts end in 7 days</item>
+    </plurals>
+    <plurals name="dashboard_tracked_count">
+        <item quantity="one">%1$d service tracked</item>
+        <item quantity="other">%1$d services tracked</item>
+    </plurals>
+    <string name="dashboard_weekly_total">Monthly cost of expiring</string>
+    <string name="dashboard_month_ending_title">Expiring this month</string>
+    <string name="dashboard_no_month_ending">No expirations this month</string>
     <string name="dashboard_no_weekly_ending">No expirations this week</string>
-    <string name="dashboard_next_expiry">Next expiry</string>
-    <string name="dashboard_days_left">%1$d days</string>
     <string name="dashboard_year_total">Annual cost</string>
     <string name="dashboard_month_total">Monthly cost</string>
     <string name="dashboard_active_count">%1$d active</string>
     <string name="dashboard_top_by_annual">Top services per year</string>
     <string name="dashboard_top_by_monthly">Top services per month</string>
+    <string name="dashboard_top_lifetime">Top services by lifetime cost</string>
     <string name="dashboard_empty">No subscriptions yet</string>
-    <string name="dashboard_no_expiry">No expiry</string>
     <string name="dashboard_today">Today</string>
-    <string name="dashboard_in_days">in %1$d days</string>
+    <plurals name="dashboard_in_days">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
     <string name="dashboard_more">+%1$d more</string>
+    <string name="dashboard_totals_converted_note">Converted to %1$s using your exchange rates</string>
     <string name="dashboard_year_header">%1$s %2$d</string>
     <string name="dashboard_month_header_pattern">MMMM yyyy</string>
+    <string name="dashboard_collapse">Collapse dashboard</string>
+    <string name="dashboard_expand">Expand dashboard</string>
     <string name="sort_title">Sort services</string>
+    <string name="sort_filter_title">Sort &amp; filter</string>
+    <string name="filter_title">Filter</string>
+    <string name="filter_all">All</string>
+    <string name="filter_currency_title">Currency</string>
+    <string name="filter_empty_title">No subscriptions match the filter</string>
+    <string name="filter_reset">Reset filter</string>
+    <string name="sort_section_title">Sort</string>
+    <string name="status_active">Active</string>
     <string name="sort_expiry_date">Contract end date</string>
     <string name="sort_name">Name</string>
     <string name="sort_price">Price (monthly)</string>
@@ -258,11 +281,24 @@ Add your first one by tapping the button below.</string>
     <string name="notification_more_count">+%d more</string>
 
     <!-- Notification message templates -->
-    <string name="notification_message_general">%1$s ends in %2$d days (%3$s).
-You have time to cancel or prolong.</string>
-    <string name="notification_message_14">%1$s: %2$d days remaining. Consider cancelling or prolonging.</string>
-    <string name="notification_message_7">%1$s ends in %2$d days! Last chance to cancel.</string>
-    <string name="notification_message_3">Only %1$d days remaining! Consider prolonging or terminating immediately.</string>
+    <plurals name="notification_message_general">
+        <item quantity="one">%1$s ends in %2$d day (%3$s).
+You have time to cancel or prolong.</item>
+        <item quantity="other">%1$s ends in %2$d days (%3$s).
+You have time to cancel or prolong.</item>
+    </plurals>
+    <plurals name="notification_message_14">
+        <item quantity="one">%1$s: %2$d day remaining. Consider cancelling or prolonging.</item>
+        <item quantity="other">%1$s: %2$d days remaining. Consider cancelling or prolonging.</item>
+    </plurals>
+    <plurals name="notification_message_7">
+        <item quantity="one">%1$s ends in %2$d day! Last chance to cancel.</item>
+        <item quantity="other">%1$s ends in %2$d days! Last chance to cancel.</item>
+    </plurals>
+    <plurals name="notification_message_3">
+        <item quantity="one">Only %1$d day remaining! Consider prolonging or terminating immediately.</item>
+        <item quantity="other">Only %1$d days remaining! Consider prolonging or terminating immediately.</item>
+    </plurals>
     <string name="notification_message_final">%1$s ends today (%2$s)!
 Renew it now or cancel to avoid unwanted charges.</string>
 
@@ -270,9 +306,12 @@ Renew it now or cancel to avoid unwanted charges.</string>
     <string name="action_details_snooze_until">Snoozed until %1$s</string>
     <string name="action_details_snooze_7d">Snoozed for 7 days</string>
     <string name="action_details_snooze_30d">Snoozed for 30 days</string>
-    <string name="action_details_snooze_days">Snoozed for %1$d days</string>
+    <plurals name="action_details_snooze_days">
+        <item quantity="one">Snoozed for %1$d day</item>
+        <item quantity="other">Snoozed for %1$d days</item>
+    </plurals>
     <string name="action_details_snooze_cancelled">Snooze cancelled</string>
-    <string name="action_details_snoozed_hours">Snoozed by %d hours</string>
+    <string name="action_details_snoozed_hours">Snoozed for %d hours</string>
     <string name="action_details_prolongated">Prolonged by %s</string>
     <string name="action_details_terminated">Service terminated</string>
     <string name="action_details_restored">Service restored</string>
@@ -310,24 +349,33 @@ Renew it now or cancel to avoid unwanted charges.</string>
     <string name="actions_prolong_period">Prolong by 1 period</string>
     <string name="actions_snooze_reminder">Snooze reminder</string>
     <string name="actions_snooze_tomorrow_noon">Tomorrow at noon</string>
+    <string name="actions_snooze_tomorrow">Snooze until tomorrow</string>
     <string name="actions_snooze_7_days">In 7 days</string>
     <string name="actions_snooze_30_days">In 30 days</string>
-    <string name="actions_terminate">Cancel service</string>
+    <string name="actions_terminate">Cancel service (can be restored)</string>
     <string name="actions_suspend">Suspend subscription</string>
     <string name="actions_resume">Resume subscription</string>
     <string name="actions_restore">Restore subscription</string>
     <string name="status_suspended">Suspended</string>
     <string name="status_terminated">Terminated</string>
+    <string name="status_warning">Renewal window</string>
+    <string name="status_urgent">Urgent</string>
+    <string name="status_expired">Expired</string>
     <string name="actions_cancel_snooze">Cancel snooze</string>
     <string name="reminder_snoozed_until">Reminder snoozed until %1$s</string>
     <string name="snackbar_undo">Undo</string>
-    <string name="snackbar_snoozed_tomorrow">Reminder snoozed until tomorrow 12:00</string>
-    <string name="snackbar_snoozed_days">Reminder snoozed for %1$d days</string>
+    <string name="snackbar_snoozed_tomorrow">Reminder snoozed until tomorrow at 12:00</string>
+    <string name="snackbar_snoozed_tomorrow_time">Reminder snoozed until tomorrow at the reminder time</string>
+    <plurals name="snackbar_snoozed_days">
+        <item quantity="one">Reminder snoozed for %1$d day</item>
+        <item quantity="other">Reminder snoozed for %1$d days</item>
+    </plurals>
     <string name="snackbar_prolonged">Contract extended by one billing period</string>
     <string name="snackbar_prolong_unavailable">Prolongation is not available</string>
     <string name="snackbar_suspended">Subscription suspended</string>
     <string name="snackbar_resumed">Subscription resumed</string>
     <string name="snackbar_restored">Subscription restored</string>
+    <string name="snackbar_deleted">Subscription deleted</string>
 
     <!-- Plurals -->
     <plurals name="duration_days">

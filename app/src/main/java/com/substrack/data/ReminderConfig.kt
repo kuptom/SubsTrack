@@ -18,6 +18,15 @@ enum class ReminderType {
         SIXTY_DAYS -> 60
         CUSTOM -> customDays ?: 0 // require explicit custom days; 0 signals not set
     }
+
+    companion object {
+        /**
+         * Preset (non-custom) reminder options, shared by all reminder UIs
+         * (reminder settings dialog and Add/Edit wizard) so they can never drift.
+         */
+        val presets: List<ReminderType>
+            get() = entries.filter { it != CUSTOM }
+    }
 }
 
 /**
@@ -39,21 +48,11 @@ data class ReminderConfig(
 }
 
 /**
- * Definition of a single reminder phase (days before expiry).
- */
-data class ReminderPhaseDef(
-    val daysBeforeExpiry: Int,
-    val label: String,
-    val channelId: String
-)
-
-/**
  * Notification channels for reminders.
+ *
+ * The single-trigger reminder model uses one general channel only — the legacy
+ * phase-based channels (reminder_urgent / reminder_final) were removed.
  */
 object ReminderNotificationChannels {
     const val GENERAL = "reminder_general"
-
-    const val URGENT = "reminder_urgent"
-
-    const val FINAL = "reminder_final"
 }

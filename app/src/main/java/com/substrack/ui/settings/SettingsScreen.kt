@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,19 +31,32 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Divider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ripple
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -49,8 +64,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+
+import android.content.Context
 import kotlinx.coroutines.launch
 import com.substrack.R
+import com.substrack.util.RateConversion
+import com.substrack.data.Currency
+import com.substrack.data.ExchangeRatePreference
 import com.substrack.data.LanguagePreference
 import com.substrack.data.AppLanguage
 import com.substrack.data.ThemePreference
@@ -59,6 +79,7 @@ import com.substrack.data.ThemeSetting
 /**
  * Settings screen with theme selector.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -228,6 +249,9 @@ fun SettingsScreen(
                 )
             }
         }
+
+        // Exchange rates card
+        ExchangeRatesCard(context)
 
         // Reminder history option
         Card(
@@ -400,10 +424,169 @@ fun SettingsScreen(
     }
 }
 
+/**
+ * Exchange rates card: base currency dropdown, editable rates relative to the
+ * base currency (auto-saved when all values are valid), and a reset button.
+ */
+@androidx.compose.material3.ExperimentalMaterial3Api
+@Composable
+private fun ExchangeRatesCard(context: Context) {
+    val rates by ExchangeRatePreference.getRatesFlow(context).collectAsState(
+        initial = ExchangeRatePreference.getRatesToCzk(context)
+    )
+    val baseCurrency by ExchangeRatePreference.getBaseCurrencyFlow(context).collectAsState(
+        initial = ExchangeRatePreference.getBaseCurrency(context)
+    )
+    // Editable rate texts; expressed relative to the current base currency
+    // (displayed value = rates[X] / rates[base]). Recomputed when the base changes.
+    var rateTexts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    // Canonical rate codes the user has actually edited; untouched fields keep
+    // their exact canonical values when persisting.
+    var editedCodes by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(baseCurrency) {
+        rateTexts = RateConversion.displayRateTexts(ExchangeRatePreference.getRatesToCzk(context), baseCurrency)
+        editedCodes = emptySet()
+    }
+
+    var baseCurrencyExpanded by remember { mutableStateOf(false) }
+    val otherCurrencies = Currency.entries.filter { it != baseCurrency }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.settings_exchange_rates),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+
+            Text(
+                text = stringResource(R.string.settings_rates_relative_note, baseCurrency.code),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
+            // Base currency selector
+            ExposedDropdownMenuBox(
+                expanded = baseCurrencyExpanded,
+                onExpandedChange = { baseCurrencyExpanded = it }
+            ) {
+                OutlinedTextField(
+                    value = "${baseCurrency.code} (${baseCurrency.symbol})",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.settings_base_currency)) },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = baseCurrencyExpanded)
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
+                )
+                DropdownMenu(
+                    expanded = baseCurrencyExpanded,
+                    onDismissRequest = { baseCurrencyExpanded = false }
+                ) {
+                    Currency.entries.forEach { currency ->
+                        DropdownMenuItem(
+                            text = { Text("${currency.code} (${currency.symbol})") },
+                            onClick = {
+                                ExchangeRatePreference.saveBaseCurrency(context, currency)
+                                baseCurrencyExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Editable rates: "1 BASE = [rate] X", expressed relative to the base currency.
+            otherCurrencies.forEachIndexed { index, currency ->
+                val text = rateTexts[currency.code] ?: ""
+                val parsed = text.toDoubleOrNull()
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { raw ->
+                        val updated = rateTexts + (currency.code to raw)
+                        rateTexts = updated
+                        editedCodes = editedCodes + currency.code
+                        // Persist only when every displayed rate parses to a valid
+                        // positive number.
+                        val allValid = otherCurrencies.all { entry ->
+                            val value = updated[entry.code]?.toDoubleOrNull()
+                            value != null && value > 0.0 && !value.isNaN() && !value.isInfinite()
+                        }
+                        if (allValid) {
+                            // Overwrite only the edited entries; untouched fields keep
+                            // their exact canonical values. Convert edited values back
+                            // to the canonical "CZK per 1 unit" form.
+                            val edited = editedCodes.mapNotNull { code ->
+                                updated[code]?.toDoubleOrNull()?.let { code to it }
+                            }.toMap()
+                            val canonical = RateConversion.enteredToCanonical(rates, baseCurrency, edited)
+                            ExchangeRatePreference.saveRatesToCzk(context, canonical)
+                        }
+                    },
+                    label = {
+                        Text(
+                            stringResource(
+                                R.string.settings_rate_label,
+                                baseCurrency.code,
+                                currency.code
+                            )
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    isError = text.isNotBlank() && (parsed == null || parsed <= 0.0),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (index < otherCurrencies.lastIndex) {
+                    Divider(modifier = Modifier.padding(vertical = 8.dp))
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.settings_rates_auto_save),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+
+            OutlinedButton(
+                onClick = {
+                    ExchangeRatePreference.resetRatesToDefaults(context)
+                    rateTexts = RateConversion.displayRateTexts(
+                        ExchangeRatePreference.getRatesToCzk(context),
+                        baseCurrency
+                    )
+                    editedCodes = emptySet()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.settings_reset_rates))
+            }
+        }
+    }
+}
+
 @Composable
 private fun ThemeOptionRow(
     label: String,
-    description: String,
+    description: String?,
     icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit
@@ -451,11 +634,13 @@ private fun ThemeOptionRow(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (description != null) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         // Radio button indicator

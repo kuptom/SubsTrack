@@ -12,10 +12,10 @@ import org.junit.Test
  *
  * Bug being fixed: a long dismissal (e.g. 30 days) on a subscription expiring
  * sooner used to push dismissedUntil past the contract expiry, which swallowed
- * the FINAL reminder (the worker filters daysLeft < 0) and left the snooze alarm
- * armed at dismissedUntil + buffer, waking the app for an expired subscription.
- * dismissForDays/dismissUntil must now clamp dismissedUntil to the expiry day
- * (start of the last contract day). INDEFINITE contracts have no expiry and
+ * the reminder (the worker filters daysLeft < 0) and left the snooze alarm
+ * armed past expiry, waking the app for an expired subscription.
+ * dismissUntil/clampDismissalUntil must now clamp dismissedUntil to the expiry
+ * day (start of the last contract day). INDEFINITE contracts have no expiry and
  * never raise reminders, so their dismissals stay unclamped.
  */
 class DismissExpiryClampTest {
@@ -39,88 +39,96 @@ class DismissExpiryClampTest {
     )
 
     @Test
-    fun `dismissForDays shorter than expiry is unchanged`() {
+    fun `dismissUntil shorter than expiry is unchanged`() {
         val sub = subEndingIn(days = 30)
         val expiry = DateUtils.startOfDay(sub.getContractExpirationDate())
-        val before = System.currentTimeMillis()
+        val target = System.currentTimeMillis() + 3L * DAY_MS
 
-        val dismissedUntil = sub.dismissForDays(7).dismissedUntil
+        val dismissedUntil = sub.dismissUntil(target).dismissedUntil
 
-        assertNotNull("dismissForDays must set a dismissal", dismissedUntil)
+        assertNotNull("dismissUntil must set a dismissal", dismissedUntil)
+        assertEquals("dismissal within the contract must be stored verbatim", target, dismissedUntil)
         assertTrue("dismissal must stay below the expiry clamp", dismissedUntil!! < expiry)
-        assertTrue(
-            "dismissal must be ~7 days out",
-            dismissedUntil - before in (7L * DAY_MS - 60_000L)..(7L * DAY_MS + 60_000L)
-        )
     }
 
     @Test
-    fun `dismissForDays longer than expiry is clamped to expiry start of day`() {
+    fun `dismissUntil longer than expiry is clamped to the expiry day`() {
         val sub = subEndingIn(days = 7)
         val expiry = DateUtils.startOfDay(sub.getContractExpirationDate())
 
-        val dismissedUntil = sub.dismissForDays(30).dismissedUntil
+        val dismissedUntil = sub.dismissUntil(System.currentTimeMillis() + 30L * DAY_MS).dismissedUntil
 
-        assertEquals("dismissal must be clamped to the contract expiry", expiry, dismissedUntil)
-    }
-
-    @Test
-    fun `dismissUntil beyond expiry is clamped and in-time target is kept`() {
-        val sub = subEndingIn(days = 7)
-        val expiry = DateUtils.startOfDay(sub.getContractExpirationDate())
-        val soon = DateUtils.startOfDay(System.currentTimeMillis()) + DAY_MS
-
-        assertEquals(
-            "dismissal past expiry must be clamped to the expiry day",
-            expiry,
-            sub.dismissUntil(System.currentTimeMillis() + 30L * DAY_MS).dismissedUntil
-        )
-        assertEquals("dismissal within the contract must be kept as-is", soon, sub.dismissUntil(soon).dismissedUntil)
+        assertNotNull("dismissUntil must set a dismissal", dismissedUntil)
+        assertEquals("dismissal must be clamped to the start of the expiry day", expiry, dismissedUntil)
+        assertTrue("dismissal must not outlive the contract", dismissedUntil!! <= expiry)
     }
 
     @Test
     fun `dismissUntil in the past clears the dismissal`() {
         val sub = subEndingIn(days = 30)
-        assertNull(sub.dismissUntil(System.currentTimeMillis() - DAY_MS).dismissedUntil)
+
+        val dismissedUntil = sub.dismissUntil(System.currentTimeMillis() - DAY_MS).dismissedUntil
+
+        assertNull("a past dismissal must clear dismissedUntil", dismissedUntil)
     }
 
     @Test
-    fun `INDEFINITE contracts are not clamped`() {
-        val sub = indefiniteSub()
-        val before = System.currentTimeMillis()
-
-        val dismissedUntil = sub.dismissForDays(30).dismissedUntil
-        assertNotNull(dismissedUntil)
-        assertTrue(
-            "INDEFINITE dismissal must not be clamped (no expiry, no reminders)",
-            dismissedUntil!! - before in (30L * DAY_MS - 60_000L)..(30L * DAY_MS + 60_000L)
-        )
-
-        val farFuture = before + 365L * DAY_MS
-        assertEquals(farFuture, sub.dismissUntil(farFuture).dismissedUntil)
-    }
-
-    @Test
-    fun `clamped dismissal ends on the expiry day so the FINAL reminder can still fire`() {
-        // Subscription expiring today: on the expiry day daysLeft == 0 (FINAL phase),
-        // and the clamped dismissedUntil (start of today) has already elapsed, so the
-        // worker's dismissedUntil filter no longer suppresses the FINAL reminder.
+    fun `dismissUntil on the expiry day clamps to today`() {
+        // A dismissal tapped on the expiry day itself clamps to the start of
+        // today. dismissUntil only clears when the REQUESTED timestamp is in the
+        // past; a future request clamped onto an elapsed expiry day is stored as
+        // the clamped (stale) value — the ViewModel's snoozeUntil path is what
+        // turns that into a cleared dismissal + null return (see
+        // DismissClampViewModelTest).
         val today = DateUtils.startOfDay(System.currentTimeMillis())
         val sub = Subscription(
             id = 3L,
+            name = "expiry-day",
             contractDurationType = ContractDurationType.SPECIFIC_DATE,
             startDate = today - 10L * DAY_MS,
             contractEndDate = today
         )
 
-        val dismissedUntil = sub.dismissForDays(30).dismissedUntil
+        // clampDismissalUntil alone: clamps to the (elapsed) start of today.
+        val clamped = sub.clampDismissalUntil(today + 30L * DAY_MS)
+        assertEquals("clamp must land on the start of the expiry day", today, clamped)
 
-        assertEquals("clamp ceiling is the start of the expiry day", today, dismissedUntil)
-        assertEquals(0, sub.daysUntilContractExpiry())
-        assertEquals(ReminderPhase.FINAL, ReminderPhase.fromDaysLeft(sub.daysUntilContractExpiry()))
-        assertTrue(
-            "the FINAL reminder must not be suppressed by the clamped dismissal",
-            dismissedUntil!! <= System.currentTimeMillis()
+        // dismissUntil: future request → clamped to the expiry day start.
+        assertEquals(
+            "future request must be clamped to the start of the expiry day",
+            today,
+            sub.dismissUntil(today + 30L * DAY_MS).dismissedUntil
+        )
+    }
+
+    @Test
+    fun `dismissUntil with a past timestamp clears the dismissal`() {
+        val sub = subEndingIn(days = 30)
+        assertNull(
+            "a past request must clear dismissedUntil",
+            sub.dismissUntil(System.currentTimeMillis() - DAY_MS).dismissedUntil
+        )
+    }
+
+    @Test
+    fun `INDEFINITE contracts are not clamped`() {
+        val sub = indefiniteSub()
+        val target = System.currentTimeMillis() + 365L * DAY_MS
+
+        assertEquals("INDEFINITE dismissals must pass through unchanged", target, sub.clampDismissalUntil(target))
+        assertEquals("INDEFINITE dismissUntil must not be clamped", target, sub.dismissUntil(target).dismissedUntil)
+    }
+
+    @Test
+    fun `clampDismissalUntil is idempotent at the expiry boundary`() {
+        val sub = subEndingIn(days = 7)
+        val expiry = DateUtils.startOfDay(sub.getContractExpirationDate())
+
+        assertEquals("clamping the expiry start-of-day must be a no-op", expiry, sub.clampDismissalUntil(expiry))
+        assertEquals(
+            "clamping an already-clamped value must be a no-op",
+            expiry,
+            sub.clampDismissalUntil(sub.clampDismissalUntil(expiry + 10L * DAY_MS))
         )
     }
 }

@@ -72,6 +72,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+        // Core library desugaring: enables java.util.Map#getOrDefault (API 24) etc.
+        // on devices with minSdk 21.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -102,6 +105,9 @@ android {
 }
 
 dependencies {
+    // Core library desugaring (java.util.Map#getOrDefault, java.time, etc. below API 26)
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+
     // Core
     val coreVersion = "1.15.0"
     implementation("androidx.core:core-ktx:$coreVersion")

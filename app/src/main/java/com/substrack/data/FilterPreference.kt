@@ -1,9 +1,8 @@
 package com.substrack.data
 
 import android.content.Context
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Manages the subscription list filter using SharedPreferences + StateFlow.
@@ -21,7 +20,6 @@ object FilterPreference {
 
     // Starts empty (= no filter); gets overwritten to the persisted value on first load.
     private val _currentFilter = MutableStateFlow(SubscriptionFilter())
-    val currentFilter: StateFlow<SubscriptionFilter> = _currentFilter.asStateFlow()
 
     /**
      * Load the filter from SharedPreferences if not already loaded.
@@ -46,7 +44,7 @@ object FilterPreference {
      * Emits immediately with the persisted value (loaded lazily from SharedPreferences
      * on first call) and on every change.
      */
-    fun getFilterFlow(context: Context): Flow<SubscriptionFilter> {
+    fun getFilterFlow(context: Context): StateFlow<SubscriptionFilter> {
         // Lazy load on first access — no explicit initialize() call needed at startup
         ensureLoaded(context)
         return _currentFilter
@@ -54,7 +52,10 @@ object FilterPreference {
 
     /**
      * Save the filter to SharedPreferences and notify all observers.
+     * Synchronized against [ensureLoaded] so a concurrent lazy load can never
+     * overwrite a just-saved value.
      */
+    @Synchronized
     fun saveFilter(context: Context, filter: SubscriptionFilter) {
         // Update in-memory StateFlow first for immediate UI feedback,
         // then persist to disk (see ThemePreference for the rationale).

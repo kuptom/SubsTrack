@@ -22,6 +22,9 @@ enum class Currency(val symbol: String, val code: String) {
         /**
          * Fixed exchange rates to CZK (approximate, for display purposes).
          * In a production app, these would be fetched from an API.
+         *
+         * Note: [ExchangeRatePreference] is the source of truth for dashboard
+         * conversion; this method is kept for legacy display purposes only.
          */
         fun toCZK(amount: Double, currency: Currency): Double {
             return when (currency) {

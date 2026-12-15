@@ -12,7 +12,9 @@ import org.junit.Test
  *
  *  - [Subscription.isReminderActive] — reminders enabled (INDEFINITE excluded),
  *    contract not expired (daysLeft >= 0), and inside the reminder window
- *    (daysLeft <= reminderDays).
+ *    (daysLeft <= reminderDaysBefore — the single source of truth for the
+ *    reminder lead time; the legacy reminderType/customReminderDays columns no
+ *    longer drive reminder behavior).
  *  - [Subscription.isSnoozed] — dismissedUntil set and strictly in the future.
  *
  * The receiver (NotificationActionReceiver) itself is a BroadcastReceiver and
@@ -37,7 +39,7 @@ class ReminderActiveGateTest {
      * DAYS-type contract expiring exactly [daysLeft] whole days from today
      * (start-of-day aligned, so daysUntilContractExpiry() == daysLeft).
      */
-    private fun subExpiringIn(daysLeft: Int, reminderType: ReminderType = ReminderType.TWO_WEEKS): Subscription {
+    private fun subExpiringIn(daysLeft: Int, reminderDaysBefore: Int = 14): Subscription {
         val today = todayStart()
         return Subscription(
             id = 1L,
@@ -45,7 +47,7 @@ class ReminderActiveGateTest {
             contractDurationType = ContractDurationType.DAYS,
             contractDurationValue = daysLeft.coerceAtLeast(0),
             startDate = today,
-            reminderType = reminderType,
+            reminderDaysBefore = reminderDaysBefore,
             remindersEnabled = true
         )
     }
@@ -110,28 +112,32 @@ class ReminderActiveGateTest {
 
     @Test
     fun `isReminderActive boundary daysLeft equals reminderDays is true`() {
-        val sub = subExpiringIn(daysLeft = 14, reminderType = ReminderType.TWO_WEEKS)
+        val sub = subExpiringIn(daysLeft = 14, reminderDaysBefore = 14)
         assertEquals(14, sub.daysUntilContractExpiry())
         assertTrue("daysLeft == reminderDays is inside the window", sub.isReminderActive())
     }
 
     @Test
     fun `isReminderActive boundary daysLeft equals reminderDays plus one is false`() {
-        val sub = subExpiringIn(daysLeft = 15, reminderType = ReminderType.TWO_WEEKS)
+        val sub = subExpiringIn(daysLeft = 15, reminderDaysBefore = 14)
         assertEquals(15, sub.daysUntilContractExpiry())
         assertFalse("daysLeft == reminderDays + 1 is outside the window", sub.isReminderActive())
     }
 
     @Test
-    fun `isReminderActive respects CUSTOM reminderDays`() {
-        val sub = subExpiringIn(
-            daysLeft = 10,
-            reminderType = ReminderType.CUSTOM
-        ).copy(customReminderDays = 7)
-        assertFalse("daysLeft 10 > custom 7 must be inactive", sub.isReminderActive())
+    fun `isReminderActive respects reminderDaysBefore regardless of legacy reminderType`() {
+        // reminderDaysBefore is the single source of truth: daysLeft 10 with a
+        // 7-day lead time is outside the window, even though legacy columns exist.
+        val sub = subExpiringIn(daysLeft = 10, reminderDaysBefore = 7)
+        assertFalse("daysLeft 10 > reminderDaysBefore 7 must be inactive", sub.isReminderActive())
 
-        val inside = sub.copy(customReminderDays = 10)
-        assertTrue("daysLeft 10 == custom 10 must be active", inside.isReminderActive())
+        val inside = subExpiringIn(daysLeft = 10, reminderDaysBefore = 10)
+        assertTrue("daysLeft 10 == reminderDaysBefore 10 must be active", inside.isReminderActive())
+
+        // A stale legacy reminderType must NOT resurrect an expired window.
+        val stale = subExpiringIn(daysLeft = 20, reminderDaysBefore = 14)
+            .copy(reminderType = ReminderType.SIXTY_DAYS)
+        assertFalse("legacy reminderType must not drive the window", stale.isReminderActive())
     }
 
     // ==================== isSnoozed ====================

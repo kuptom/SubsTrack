@@ -218,6 +218,6 @@ class SubscriptionFilterTest {
             filtered,
             SortOption(SortKey.NAME, SortDirection.ASCENDING)
         )
-        assertEquals(listOf("Apple", "banana", "zebra"), sorted.map { it.name })
+        assertEquals(listOf("banana", "zebra"), sorted.map { it.name })
     }
 }

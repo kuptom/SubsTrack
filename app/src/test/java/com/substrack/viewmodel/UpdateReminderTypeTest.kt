@@ -18,7 +18,8 @@ import org.junit.Test
  * Unit tests for [SubscriptionViewModel.updateReminderType] (the reminder-lead-time
  * preset chosen in ReminderSettingsDialog's Timing FilterChips):
  *  1) It persists the new reminderType and clears customReminderDays (presets carry no
- *     custom day count), leaving all other subscription fields untouched.
+ *     custom day count), AND writes the mapped reminderDaysBefore — the single source
+ *     of truth for reminder lead time — leaving all other subscription fields untouched.
  *  2) It is a safe no-op for an unknown subscription id.
  *
  * Plain JVM tests: hand-written in-memory DAO ([StubSubscriptionDao]) and a no-op [StubContext].
@@ -61,6 +62,9 @@ class UpdateReminderTypeTest {
         val written = dao.getSubscriptionById(1L)!!
         assertEquals(ReminderType.TWO_WEEKS, written.reminderType)
         assertNull(written.customReminderDays)
+        // reminderDaysBefore is the single source of truth and must be written
+        // with the mapped preset value (TWO_WEEKS => 14).
+        assertEquals(14, written.reminderDaysBefore)
         // Everything else unchanged.
         assertEquals(baseSub.name, written.name)
         assertEquals(baseSub.paymentAmount, written.paymentAmount, 0.0)

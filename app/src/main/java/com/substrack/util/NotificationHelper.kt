@@ -6,13 +6,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import com.substrack.MainActivity
 import com.substrack.R
 import com.substrack.data.ReminderNotificationChannels
 import com.substrack.data.PredefinedService
-import com.substrack.data.ReminderPhaseDef
 import com.substrack.data.Subscription
 import com.substrack.data.daysUntilContractExpiry
 import com.substrack.data.formatContractExpiryDate
@@ -32,37 +30,43 @@ object NotificationHelper {
     /** Action constants for notification buttons */
     const val ACTION_OPEN = "ACTION_OPEN"
     const val ACTION_SNOOZE = "ACTION_SNOOZE"
-    const val ACTION_DISMISS_7D = "ACTION_DISMISS_7D"
-    const val ACTION_DISMISS_30D = "ACTION_DISMISS_30D"
-    const val ACTION_PROLONGATE = "ACTION_PROLONGATE"
     const val ACTION_TERMINATE = "ACTION_TERMINATE"
     const val ACTION_RESTORE = "ACTION_RESTORE"
     const val ACTION_CONFIRM_TERMINATE = "ACTION_CONFIRM_TERMINATE"
     const val ACTION_KEEP = "ACTION_KEEP"
 
-    // Per-(subscription, action) PendingIntent request-code bases. request code =
-    // base + subscriptionId.toInt() * 16 + actionIndex for broadcast actions,
-    // base + subscriptionId.toInt() for single-intent cases.
-    private const val BROADCAST_REQUEST_CODE_BASE = 10_000_000
-    private const val OPEN_REQUEST_CODE_BASE = 20_000_000
-    private const val RESTORE_REQUEST_CODE_BASE = 30_000_000
+    /**
+     * Alarm-fired action: the reminder alarm targets NotificationActionReceiver
+     * with this action, which sends the notification directly from the receiver
+     * (no app opening). See ReminderScheduler.buildSendNotificationPendingIntent.
+     */
+    const val ACTION_SEND_NOTIFICATION = "ACTION_SEND_NOTIFICATION"
 
-    // Request-code base for the snooze deep-link (activity) PendingIntent that
-    // opens the in-app actions sheet. Distinct from the broadcast (10M), open
-    // (20M) and restore (30M) bases so it never collides with them.
-    private const val SNOOZE_DEEPLINK_REQUEST_CODE_BASE = 40_000_000
+    /**
+     * "Cancel" button on the new reminder notification: permanently disables
+     * reminders for the subscription (remindersEnabled = false) and cancels its
+     * alarm. Replaces the old fixed-duration dismiss buttons.
+     */
+    const val ACTION_DISABLE_REMINDERS = "ACTION_DISABLE_REMINDERS"
+
+    // Per-(subscription, action) PendingIntent request-code scheme:
+    // request code = BROADCAST_REQUEST_CODE_BASE + subscriptionId.toInt() * 16 +
+    // actionIndex. Used for both broadcast actions and the app-opening content
+    // intent (getActivity vs getBroadcast are distinct PendingIntent types, so
+    // the shared numeric space cannot collide). The former 20M (open) / 30M
+    // (restore) bases were removed together with the legacy phase actions.
+    private const val BROADCAST_REQUEST_CODE_BASE = 10_000_000
 
     /** Stable action index per action constant (must stay < 16). */
     private fun actionIndex(action: String): Int = when (action) {
         ACTION_OPEN -> 0
         ACTION_SNOOZE -> 1
-        ACTION_DISMISS_7D -> 2
-        ACTION_DISMISS_30D -> 3
-        ACTION_PROLONGATE -> 4
         ACTION_TERMINATE -> 5
         ACTION_RESTORE -> 6
         ACTION_CONFIRM_TERMINATE -> 7
         ACTION_KEEP -> 8
+        ACTION_SEND_NOTIFICATION -> 9
+        ACTION_DISABLE_REMINDERS -> 10
         else -> 15
     }
 
@@ -97,7 +101,7 @@ object NotificationHelper {
      * The termination undo notification is NOT part of the group and is not affected.
      */
     fun cancelReminderNotification(context: Context, subscriptionId: Long) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         manager.cancel(subscriptionId.toInt())
         cleanupReminderGroupSummaryIfNeeded(manager, excludedId = subscriptionId.toInt())
     }
@@ -108,7 +112,7 @@ object NotificationHelper {
      * cleanup logic applies (excluding the just-cancelled id to stay snapshot-safe).
      */
     fun cancelTerminateConfirmationNotification(context: Context, subscriptionId: Long) {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val confirmId = terminateConfirmationNotificationId(subscriptionId)
         manager.cancel(confirmId)
         cleanupReminderGroupSummaryIfNeeded(manager, excludedId = confirmId)
@@ -123,6 +127,9 @@ object NotificationHelper {
         manager: NotificationManager,
         excludedId: Int
     ) {
+        // activeNotifications requires API 23; below that there is no group-summary
+        // support, so skipping the cleanup is acceptable.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
         val groupSummaryStillNeeded = manager.activeNotifications.any {
             it.notification?.group == REMINDER_GROUP_KEY &&
                 it.id != SUMMARY_NOTIFICATION_ID &&
@@ -135,9 +142,11 @@ object NotificationHelper {
 
     // ==================== Channel Management ====================
 
-    /** Create all reminder notification channels. */
+    /** Create the reminder notification channel(s). */
     fun createAllNotificationChannels(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java)
+        // NotificationChannel requires API 26; below that channels do not exist.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
 
         manager?.createNotificationChannel(
             NotificationChannel(
@@ -150,39 +159,13 @@ object NotificationHelper {
                 enableLights(true)
             }
         )
-
-        manager?.createNotificationChannel(
-            NotificationChannel(
-                ReminderNotificationChannels.URGENT,
-                context.getString(R.string.channel_urgent),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = context.getString(R.string.channel_urgent_desc)
-                enableVibration(true)
-                enableLights(true)
-                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
-            }
-        )
-
-        manager?.createNotificationChannel(
-            NotificationChannel(
-                ReminderNotificationChannels.FINAL,
-                context.getString(R.string.channel_final),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = context.getString(R.string.channel_final_desc)
-                enableVibration(true)
-                enableLights(true)
-                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
-            }
-        )
     }
 
     // ==================== Notification Sending ====================
 
     /**
      * Send a reminder notification with full system integration.
-     * Uses broadcast PendingIntents for action buttons and full-screen intent for critical notifications.
+     * Uses broadcast PendingIntents for action buttons.
      *
      * Action buttons are offered ONLY while the subscription's reminder is active
      * ([Subscription.isReminderActive] — the same shared gate as the actions sheet).
@@ -190,26 +173,28 @@ object NotificationHelper {
      * contract expired) the notification carries no action buttons; the content
      * intent still opens the app to the subscription.
      *
-     * Snooze strategy: the snooze button DEEP-LINKS into the in-app actions sheet
-     * (MainActivity with the OPEN_SUBSCRIPTION_ID extra, already supported) instead
-     * of performing a one-tap "snooze until tomorrow noon". This keeps snooze
-     * semantics identical to the actions sheet, where the user picks the duration
-     * (tomorrow noon / 7 days / 30 days). The dismiss 7d/30d and prolong buttons
-     * remain direct broadcast actions with fixed durations, matching the sheet's
-     * fixed-duration options.
+     * New single-trigger model — two direct broadcast actions:
+     *  - Snooze: dismiss until tomorrow at the subscription's reminderTimeHour
+     *    (handled by NotificationActionReceiver).
+     *  - Cancel: permanently disable reminders for this subscription and cancel
+     *    its alarm (ACTION_DISABLE_REMINDERS).
+     *
+     * [label] is the localized content label shown in the notification title
+     * (e.g. "Reminder" / "Připomínka") — the phase-based labels were removed
+     * together with the 5-phase reminder system.
      */
     fun sendReminder(
         context: Context,
         subscription: Subscription,
-        phase: ReminderPhaseDef
+        label: String
     ) {
         createAllNotificationChannels(context)
 
         val daysLeft = subscription.daysUntilContractExpiry()
 
-        // Build title and content based on phase
-        val (title, contentText) = buildPhaseMessage(context, subscription, phase, daysLeft)
-        val channelId = phase.channelId
+        // Build title and content
+        val (title, contentText) = buildReminderMessage(context, subscription, label, daysLeft)
+        val channelId = ReminderNotificationChannels.GENERAL
 
         // === Open action (content intent) — opens the app to the subscription ===
         val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -217,7 +202,10 @@ object NotificationHelper {
             putExtra("OPEN_SUBSCRIPTION_ID", subscription.id)
         }
         val openPendingIntent = PendingIntent.getActivity(
-            context, OPEN_REQUEST_CODE_BASE + subscription.id.toInt(), openIntent, pendingIntentFlags()
+            context,
+            BROADCAST_REQUEST_CODE_BASE + subscription.id.toInt() * 16 + actionIndex(ACTION_OPEN),
+            openIntent,
+            pendingIntentFlags()
         )
 
         // === Action button PendingIntents — use getBroadcast for BroadcastReceiver ===
@@ -234,23 +222,10 @@ object NotificationHelper {
             )
         }
 
-        // Snooze deep-links into the in-app actions sheet (user picks the duration
-        // there — identical semantics to the sheet). Activity PendingIntent with its
-        // own request-code base so it never collides with the content intent.
-        val snoozeDeepLinkIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-            putExtra("OPEN_SUBSCRIPTION_ID", subscription.id)
-        }
-        val snoozePendingIntent = PendingIntent.getActivity(
-            context,
-            SNOOZE_DEEPLINK_REQUEST_CODE_BASE + subscription.id.toInt(),
-            snoozeDeepLinkIntent,
-            pendingIntentFlags()
-        )
-        val dismiss7DPendingIntent = buildBroadcastIntent(ACTION_DISMISS_7D)
-        val dismiss30DPendingIntent = buildBroadcastIntent(ACTION_DISMISS_30D)
-        val prolongatePendingIntent = buildBroadcastIntent(ACTION_PROLONGATE)
-        val terminatePendingIntent = buildBroadcastIntent(ACTION_TERMINATE)
+        // Snooze is now a direct broadcast action: the receiver dismisses until
+        // tomorrow at the subscription's reminderTimeHour and re-arms the alarm.
+        val snoozePendingIntent = buildBroadcastIntent(ACTION_SNOOZE)
+        val disableRemindersPendingIntent = buildBroadcastIntent(ACTION_DISABLE_REMINDERS)
 
         // === Priority and sound/vibration based on urgency ===
         val priority = when {
@@ -275,24 +250,13 @@ object NotificationHelper {
             .setGroupSummary(false)
             .setWhen(System.currentTimeMillis())
 
-        // Add sound and vibration for non-general channels
-        if (channelId != ReminderNotificationChannels.GENERAL) {
-            builder.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
-            builder.setVibrate(longArrayOf(0, 250, 100, 250))
-        }
-
-        // === Unified action set (max 3 buttons), gated by the shared reminderActive gate ===
-        // Buttons are offered ONLY while the reminder is active (same gate as the
-        // actions sheet — see Subscription.isReminderActive). When inactive, the
-        // notification has no action buttons; the content intent still opens the app.
+        // === Action set for the new single-trigger model, gated by the shared
+        // reminderActive gate (same gate as the actions sheet — see
+        // Subscription.isReminderActive). When inactive, the notification has no
+        // action buttons; the content intent still opens the app.
         //
-        // While active, Snooze + Prolongate are always the first two actions
-        // regardless of phase; the third slot depends on urgency:
-        //   daysLeft >= 14     -> "Hide 30 days" (ACTION_DISMISS_30D)
-        //   7 <= daysLeft < 14 -> "Hide 7 days"  (ACTION_DISMISS_7D)
-        //   daysLeft < 7       -> "Cancel"       (ACTION_TERMINATE, destructive, final phase)
-        // NOTE: the addAction slot indexes below are presentation-only; PendingIntent
-        // request codes use the stable actionIndex mapping (unchanged).
+        //   Snooze — remind again tomorrow at reminderTimeHour
+        //   Cancel — permanently disable reminders for this subscription
         if (subscription.isReminderActive()) {
             builder.addAction(
                 android.R.drawable.ic_menu_send,
@@ -300,31 +264,14 @@ object NotificationHelper {
                 snoozePendingIntent
             )
             builder.addAction(
-                android.R.drawable.ic_menu_recent_history,
-                context.getString(R.string.notification_action_prolongate),
-                prolongatePendingIntent
+                android.R.drawable.ic_menu_delete,
+                context.getString(R.string.notification_action_cancel_reminders),
+                disableRemindersPendingIntent
             )
-            when {
-                daysLeft >= 14 -> builder.addAction(
-                    android.R.drawable.ic_menu_slideshow,
-                    context.getString(R.string.notification_action_dismiss_30d),
-                    dismiss30DPendingIntent
-                )
-                daysLeft >= 7 -> builder.addAction(
-                    android.R.drawable.ic_menu_slideshow,
-                    context.getString(R.string.notification_action_dismiss_7d),
-                    dismiss7DPendingIntent
-                )
-                else -> builder.addAction(
-                    android.R.drawable.ic_menu_delete,
-                    context.getString(R.string.notification_action_terminate),
-                    terminatePendingIntent
-                )
-            }
         }
 
         val notification = builder.build()
-        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
         notificationManager?.notify(subscription.id.toInt(), notification)
     }
 
@@ -343,7 +290,7 @@ object NotificationHelper {
             .setAutoCancel(true)
             .build()
 
-        context.getSystemService(NotificationManager::class.java)?.notify(TEST_NOTIFICATION_ID, notification)
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.notify(TEST_NOTIFICATION_ID, notification)
     }
 
     /** Build a group summary notification showing count of pending reminders. */
@@ -378,14 +325,18 @@ object NotificationHelper {
             .setPriority(NotificationManager.IMPORTANCE_HIGH)
             .build()
 
-        context.getSystemService(NotificationManager::class.java)?.notify(SUMMARY_NOTIFICATION_ID, notification)
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.notify(SUMMARY_NOTIFICATION_ID, notification)
     }
 
-    /** Build title and content text for a given phase. */
-    private fun buildPhaseMessage(
+    /**
+     * Build title and content text for the single-trigger reminder.
+     * [label] is the localized content label shown in the title (e.g.
+     * "Reminder" / "Připomínka"); the body still adapts to the days left.
+     */
+    private fun buildReminderMessage(
         context: Context,
         sub: Subscription,
-        phase: ReminderPhaseDef,
+        label: String,
         daysLeft: Int
     ): Pair<String, String> {
         val mapped = PredefinedService.notificationIcon(sub.icon)
@@ -396,23 +347,23 @@ object NotificationHelper {
 
         return when {
             daysLeft >= 30 -> Pair(
-                "$icon$name: ${phase.label}",
-                resources.getString(R.string.notification_message_general, name, daysLeft, nextDate)
+                "$icon$name: $label",
+                resources.getQuantityString(R.plurals.notification_message_general, daysLeft, name, daysLeft, nextDate)
             )
             daysLeft >= 14 -> Pair(
-                "$icon$name: ${phase.label}",
-                resources.getString(R.string.notification_message_14, name, daysLeft)
+                "$icon$name: $label",
+                resources.getQuantityString(R.plurals.notification_message_14, daysLeft, name, daysLeft)
             )
             daysLeft >= 7 -> Pair(
-                "$icon$name: ${phase.label}!",
-                resources.getString(R.string.notification_message_7, name, daysLeft)
+                "$icon$name: $label!",
+                resources.getQuantityString(R.plurals.notification_message_7, daysLeft, name, daysLeft)
             )
             daysLeft >= 3 -> Pair(
-                "$icon$name: ${phase.label}!",
-                resources.getString(R.string.notification_message_3, daysLeft)
+                "$icon$name: $label!",
+                resources.getQuantityString(R.plurals.notification_message_3, daysLeft, daysLeft)
             )
             else -> Pair(
-                "$icon$name: ${phase.label}!",
+                "$icon$name: $label!",
                 resources.getString(R.string.notification_message_final, name, nextDate)
             )
         }
@@ -431,17 +382,24 @@ object NotificationHelper {
             putExtra("SUBSCRIPTION_ID", subscription.id)
         }
         val restorePendingIntent = PendingIntent.getBroadcast(
-            context, RESTORE_REQUEST_CODE_BASE + subscription.id.toInt(), intent, pendingIntentFlags()
+            context,
+            BROADCAST_REQUEST_CODE_BASE + subscription.id.toInt() * 16 + actionIndex(ACTION_RESTORE),
+            intent,
+            pendingIntentFlags()
         )
 
         // Content intent: tapping the notification body opens the app and cancels
-        // the notification (autoCancel). Request code uses OPEN_REQUEST_CODE_BASE
-        // (no collision with broadcast/restore codes or the summary's hardcoded 100).
+        // the notification (autoCancel). Request code uses the shared 10M scheme
+        // (getActivity vs getBroadcast are distinct PendingIntent types, so there
+        // is no collision with the summary's hardcoded 100).
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
         val openPendingIntent = PendingIntent.getActivity(
-            context, OPEN_REQUEST_CODE_BASE + subscription.id.toInt(), openIntent, pendingIntentFlags()
+            context,
+            BROADCAST_REQUEST_CODE_BASE + subscription.id.toInt() * 16 + actionIndex(ACTION_OPEN),
+            openIntent,
+            pendingIntentFlags()
         )
 
         val name = subscription.name
@@ -463,7 +421,7 @@ object NotificationHelper {
             )
             .build()
 
-        context.getSystemService(NotificationManager::class.java)?.notify(id, notification)
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.notify(id, notification)
     }
 
     /**
@@ -498,7 +456,10 @@ object NotificationHelper {
             putExtra("OPEN_SUBSCRIPTION_ID", subscription.id)
         }
         val openPendingIntent = PendingIntent.getActivity(
-            context, OPEN_REQUEST_CODE_BASE + subscription.id.toInt(), openIntent, pendingIntentFlags()
+            context,
+            BROADCAST_REQUEST_CODE_BASE + subscription.id.toInt() * 16 + actionIndex(ACTION_OPEN),
+            openIntent,
+            pendingIntentFlags()
         )
 
         val mapped = PredefinedService.notificationIcon(subscription.icon)
@@ -526,6 +487,6 @@ object NotificationHelper {
             )
             .build()
 
-        context.getSystemService(NotificationManager::class.java)?.notify(id, notification)
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.notify(id, notification)
     }
 }

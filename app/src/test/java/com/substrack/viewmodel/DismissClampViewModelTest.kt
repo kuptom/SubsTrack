@@ -1,7 +1,6 @@
 package com.substrack.viewmodel
 
 import com.substrack.data.ContractDurationType
-import com.substrack.data.ReminderPhase
 import com.substrack.data.Subscription
 import com.substrack.data.getContractExpirationDate
 import com.substrack.util.DateUtils
@@ -20,19 +19,19 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for the contract-expiry clamp in the ViewModel snooze/dismiss paths.
+ * Unit tests for the contract-expiry clamp in the ViewModel snooze path.
  *
  * The ViewModel is the single choke point behind the notification actions and the
- * actions sheet: its snoozeUntil/dismissForDays return values feed the reminder
- * alarm re-arm (ReminderScheduler.scheduleReminderAfterSnooze), so the clamped
- * timestamp must be both persisted and returned. Tests cover:
- *  - snooze/dismiss shorter than the expiry → unchanged timestamp;
- *  - snooze/dismiss longer than the expiry → clamped to the expiry day, and the
+ * actions sheet: its snoozeUntil return value feeds the reminder alarm re-arm
+ * (ReminderScheduler.scheduleReminderAfterSnooze), so the clamped timestamp must
+ * be both persisted and returned. Tests cover:
+ *  - snooze shorter than the expiry → unchanged timestamp;
+ *  - snooze longer than the expiry → clamped to the expiry day, and the
  *    clamped value is returned + persisted;
  *  - INDEFINITE contracts → unclamped (no expiry, no reminders);
- *  - a snooze/dismiss tapped on the expiry day itself → dismissal cleared, null
- *    returned (no stale alarm), and the FINAL reminder still picked up by the
- *    worker filter (not swallowed).
+ *  - a snooze tapped on the expiry day itself → dismissal cleared, null
+ *    returned (no stale alarm armed for an expired contract);
+ *  - missing subscription → null, no writes.
  *
  * Plain JVM tests using the same fakes as SnoozeProlongateTest.
  */
@@ -63,42 +62,6 @@ class DismissClampViewModelTest {
     }
 
     @Test
-    fun `dismissForDays shorter than expiry keeps the requested duration`() {
-        val sub = subEndingInDays(days = 30)
-        val expiry = DateUtils.startOfDay(sub.getContractExpirationDate())
-        val dao = StubSubscriptionDao(listOf(sub))
-        val viewModel = viewModelFor(dao)
-
-        val before = System.currentTimeMillis()
-        val returned = runBlocking { viewModel.dismissForDays(1L, 7) }
-        val after = System.currentTimeMillis()
-
-        assertNotNull("dismissForDays must return the persisted dismissal timestamp", returned)
-        assertTrue("dismissal must stay below the expiry clamp", returned!! < expiry)
-        assertTrue(
-            "dismissal must be ~7 days out (got $returned)",
-            returned - before in (7L * DAY_MS - 60_000L)..(7L * DAY_MS + 60_000L)
-        )
-        assertEquals(returned, runBlocking { dao.getSubscriptionById(1L) }!!.dismissedUntil)
-    }
-
-    @Test
-    fun `dismissForDays longer than expiry is clamped to the contract expiry`() {
-        val sub = subEndingInDays(days = 7)
-        val expiry = DateUtils.startOfDay(sub.getContractExpirationDate())
-        val dao = StubSubscriptionDao(listOf(sub))
-        val viewModel = viewModelFor(dao)
-
-        // A 30-day dismiss on a 7-day contract — the original bug scenario.
-        val returned = runBlocking { viewModel.dismissForDays(1L, 30) }
-
-        assertEquals("dismissForDays must return the clamped (expiry) timestamp", expiry, returned)
-        val stored = runBlocking { dao.getSubscriptionById(1L) }!!
-        assertEquals("persisted dismissedUntil must be clamped", expiry, stored.dismissedUntil)
-        assertTrue("dismissal must not outlive the contract", stored.dismissedUntil!! <= expiry)
-    }
-
-    @Test
     fun `snoozeUntil shorter than expiry keeps the requested timestamp`() {
         val sub = subEndingInDays(days = 30)
         val expiry = DateUtils.startOfDay(sub.getContractExpirationDate())
@@ -114,20 +77,23 @@ class DismissClampViewModelTest {
     }
 
     @Test
-    fun `snoozeUntil longer than expiry is clamped, returned, persisted and recorded`() {
+    fun `snoozeUntil longer than expiry is clamped, returned, persisted`() {
         val sub = subEndingInDays(days = 7)
         val expiry = DateUtils.startOfDay(sub.getContractExpirationDate())
         val dao = StubSubscriptionDao(listOf(sub))
         val viewModel = viewModelFor(dao)
 
+        // A 30-day snooze on a 7-day contract — the original bug scenario.
         val returned = runBlocking { viewModel.snoozeUntil(1L, System.currentTimeMillis() + 30L * DAY_MS) }
 
         assertEquals("snoozeUntil must return the clamped timestamp", expiry, returned)
-        assertEquals("persisted dismissedUntil must be clamped", expiry, runBlocking { dao.getSubscriptionById(1L) }!!.dismissedUntil)
+        val stored = runBlocking { dao.getSubscriptionById(1L) }!!
+        assertEquals("persisted dismissedUntil must be clamped", expiry, stored.dismissedUntil)
+        assertTrue("dismissal must not outlive the contract", stored.dismissedUntil!! <= expiry)
     }
 
     @Test
-    fun `INDEFINITE contracts are not clamped by the ViewModel paths`() {
+    fun `INDEFINITE contracts are not clamped by the ViewModel path`() {
         val sub = Subscription(
             id = 2L,
             name = "indefinite-test",
@@ -143,21 +109,14 @@ class DismissClampViewModelTest {
             "INDEFINITE snooze must not be clamped",
             snoozed != null && snoozed - before in (365L * DAY_MS - 60_000L)..(365L * DAY_MS + 60_000L)
         )
-
-        val dismissed = runBlocking { viewModel.dismissForDays(2L, 30) }
-        val after = System.currentTimeMillis()
-        assertTrue(
-            "INDEFINITE dismiss must not be clamped",
-            dismissed != null && dismissed - after in (30L * DAY_MS - 120_000L)..(30L * DAY_MS + 120_000L)
-        )
     }
 
     @Test
-    fun `dismiss on the expiry day clears the dismissal and returns null`() {
-        // Subscription expiring today with a 30-day dismiss attempt: the clamp would
-        // land on the start of the expiry day, which has already elapsed. The
-        // ViewModel must clear the dismissal instead (no stale alarm at
-        // dismissedUntil + buffer) and return null so callers skip the re-arm.
+    fun `snooze on the expiry day clears the dismissal and returns null`() {
+        // A snooze tapped on the expiry day itself clamps to the start of the
+        // expiry day, which has already elapsed. The ViewModel must clear the
+        // dismissal instead (no stale alarm) and return null so callers skip
+        // the re-arm.
         val today = DateUtils.startOfDay(System.currentTimeMillis())
         val sub = Subscription(
             id = 3L,
@@ -169,36 +128,35 @@ class DismissClampViewModelTest {
         val dao = StubSubscriptionDao(listOf(sub))
         val viewModel = viewModelFor(dao)
 
-        val returned = runBlocking { viewModel.dismissForDays(3L, 30) }
-        assertNull("dismiss on the expiry day must be a no-op returning null", returned)
+        val returned = runBlocking { viewModel.snoozeUntil(3L, today + 30L * DAY_MS) }
+        assertNull("snooze on the expiry day must be a no-op returning null", returned)
         val stored = runBlocking { dao.getSubscriptionById(3L) }!!
         assertNull("dismissal must be cleared, not stored in the past", stored.dismissedUntil)
-
-        // The FINAL reminder must still be visible to the worker filter.
-        val needing = runBlocking { viewModel.getSubscriptionsNeedingNotification() }
-        assertEquals("the FINAL reminder must not be swallowed", 1, needing.size)
-        assertEquals(ReminderPhase.FINAL, needing.single().second)
+        assertNull("lastNotifiedDate must be cleared so the reminder can re-fire", stored.lastNotifiedDate)
     }
 
     @Test
-    fun `snooze on the expiry day clears the dismissal and returns null`() {
-        // Same guard on the snooze path: a snooze tapped on the expiry day itself
-        // clamps to an elapsed timestamp — it must not persist a past dismissal.
-        val today = DateUtils.startOfDay(System.currentTimeMillis())
-        val sub = Subscription(
-            id = 4L,
-            contractDurationType = ContractDurationType.SPECIFIC_DATE,
-            startDate = today - 10L * DAY_MS,
-            contractEndDate = today
-        )
+    fun `snoozeUntil with a non-existent id returns null and writes nothing`() {
+        val sub = subEndingInDays(days = 30)
         val dao = StubSubscriptionDao(listOf(sub))
         val viewModel = viewModelFor(dao)
 
-        val returned = runBlocking { viewModel.snoozeUntil(4L, today + 30L * DAY_MS) }
-        assertNull("snooze on the expiry day must be a no-op returning null", returned)
-        assertNull(
-            "dismissal must be cleared, not stored in the past",
-            runBlocking { dao.getSubscriptionById(4L) }!!.dismissedUntil
-        )
+        val returned = runBlocking { viewModel.snoozeUntil(999L, System.currentTimeMillis() + DAY_MS) }
+
+        assertNull("missing id must return null", returned)
+        assertTrue("no subscription update expected", dao.updated.isEmpty())
+    }
+
+    @Test
+    fun `snooze clears lastNotifiedDate so the reminder can re-fire promptly`() {
+        val sub = subEndingInDays(days = 100).copy(lastNotifiedDate = System.currentTimeMillis())
+        val dao = StubSubscriptionDao(listOf(sub))
+        val viewModel = viewModelFor(dao)
+
+        runBlocking { viewModel.snoozeUntil(1L, System.currentTimeMillis() + 3L * DAY_MS) }
+
+        val updated = runBlocking { dao.getSubscriptionById(1L) }!!
+        assertNull("snooze must clear lastNotifiedDate", updated.lastNotifiedDate)
+        assertNotNull("snooze must set dismissedUntil", updated.dismissedUntil)
     }
 }

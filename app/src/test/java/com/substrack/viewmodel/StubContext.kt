@@ -1,5 +1,7 @@
 package com.substrack.viewmodel
 
+import android.content.SharedPreferences
+
 /**
  * No-op android.content.Context for JVM unit tests: subclasses
  * `android.content.ContextWrapper` (a non-abstract class in the stub android.jar),
@@ -51,7 +53,15 @@ class InMemorySharedPreferences : android.content.SharedPreferences {
 
     override fun contains(key: String): Boolean = map.containsKey(key)
 
-    override fun edit(): android.content.SharedPreferences.Editor = Editor()
+    override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {
+        // no-op for tests
+    }
+
+    override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {
+        // no-op for tests
+    }
+
+    override fun edit(): SharedPreferences.Editor = Editor()
 
     /** Test-only helper: direct read of the backing map (bypasses type checks). */
     fun rawGet(key: String): Any? = map[key]

@@ -27,6 +27,15 @@ object DateUtils {
         }.timeInMillis
     }
 
+    /** Convert a local timestamp to the UTC-midnight millis representing the same calendar day (for Compose DatePicker). */
+    fun toUtcMillis(localMillis: Long): Long {
+        val local = Calendar.getInstance().apply { timeInMillis = localMillis }
+        return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
+        }.timeInMillis
+    }
+
     /**
      * Normalize a UTC-midnight timestamp (e.g. from the Compose DatePicker) to LOCAL
      * midnight, preserving the picked calendar day regardless of device timezone.

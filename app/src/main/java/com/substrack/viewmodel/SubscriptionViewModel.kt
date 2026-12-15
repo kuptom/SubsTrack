@@ -3,19 +3,18 @@ package com.substrack.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.substrack.data.ReminderConfig
-import com.substrack.data.ReminderPhase
 import com.substrack.data.ReminderType
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionDao
 import com.substrack.data.SubscriptionEvent
+import com.substrack.data.ExchangeRateCalculator
+import com.substrack.data.ExchangeRatePreference
 import com.substrack.data.SubscriptionEventDao
 import com.substrack.data.SubscriptionEventType
 import com.substrack.data.SubscriptionStatus
 import com.substrack.data.clearDismissal
 import com.substrack.data.clampDismissalUntil
 import com.substrack.data.daysUntilContractExpiry
-import com.substrack.data.dismissForDays
-import com.substrack.data.tomorrowNoonMillis
 import com.substrack.util.DateUtils
 import com.substrack.data.getAnnualizedCost
 import com.substrack.data.getContractExpirationDate
@@ -24,11 +23,14 @@ import com.substrack.data.isRemindersEnabled
 import com.substrack.data.isWithinCancellationWindow
 import com.substrack.data.markAsNotified
 import com.substrack.data.prolongedContract
+import com.substrack.data.FilterPreference
 import com.substrack.data.SortKey
 import com.substrack.data.SortOption
 import com.substrack.data.SortDirection
+import com.substrack.data.SubscriptionFilter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -93,6 +95,55 @@ class SubscriptionViewModel(
         _sortOption.value = _sortOption.value.copy(direction = direction)
     }
 
+    // ==================== Filtering ====================
+
+    // Filter state is persisted via FilterPreference (SharedPreferences + StateFlow),
+    // lazily loaded on first access — same pattern as ThemePreference.
+    val filterOption: StateFlow<SubscriptionFilter> = FilterPreference.getFilterFlow(context)
+
+    /**
+     * Add/remove a status from the filter. An empty set means "all statuses".
+     */
+    fun toggleStatusFilter(status: SubscriptionStatus) {
+        val current = filterOption.value
+        val newStatuses = if (status in current.statuses) {
+            current.statuses - status
+        } else {
+            current.statuses + status
+        }
+        FilterPreference.saveFilter(context, current.copy(statuses = newStatuses))
+    }
+
+    /**
+     * Add/remove a currency code from the filter. An empty set means "all currencies".
+     */
+    fun toggleCurrencyFilter(code: String) {
+        val current = filterOption.value
+        val newCurrencies = if (code in current.currencies) {
+            current.currencies - code
+        } else {
+            current.currencies + code
+        }
+        FilterPreference.saveFilter(context, current.copy(currencies = newCurrencies))
+    }
+
+    /**
+     * Clear the status filter only (keeps any currency constraints).
+     * Used by the "Vše" chip in the status filter row.
+     */
+    fun clearStatusFilter() {
+        val current = filterOption.value
+        FilterPreference.saveFilter(context, current.copy(statuses = emptySet()))
+    }
+
+    /**
+     * Clear all filter constraints (both statuses and currencies).
+     * Used by the reset button in the filtered-empty state.
+     */
+    fun resetFilters() {
+        FilterPreference.saveFilter(context, SubscriptionFilter())
+    }
+
     /**
      * Annual cost grouped by currency code (active subscriptions only).
      * Costs are kept per-currency rather than summed, since exchange rates would add complexity and inaccuracy.
@@ -111,8 +162,13 @@ class SubscriptionViewModel(
      * Derived from [subscriptions]; all filtering/sorting/summing happens here,
      * so the dashboard composables only render.
      */
-    val dashboardAggregates: StateFlow<DashboardAggregates> = _subscriptions
-        .map { DashboardAggregation.compute(it) }
+    val dashboardAggregates: StateFlow<DashboardAggregates> = combine(
+        _subscriptions,
+        ExchangeRatePreference.getBaseCurrencyFlow(context),
+        ExchangeRatePreference.getRatesFlow(context)
+    ) { list, baseCurrency, ratesToCzk ->
+        DashboardAggregation.compute(list, baseCurrency = baseCurrency, ratesToCzk = ratesToCzk)
+    }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -231,9 +287,9 @@ class SubscriptionViewModel(
      *
      * The timestamp is clamped to the contract expiry (start of the contract's last
      * day) via [Subscription.clampDismissalUntil], so a snooze longer than the
-     * remaining contract can never swallow the FINAL reminder or leave the snooze
-     * alarm armed past expiry. INDEFINITE contracts are not clamped (they have no
-     * expiry and raise no reminders).
+     * remaining contract can never swallow the reminder or leave the snooze alarm
+     * armed past expiry. INDEFINITE contracts are not clamped (they have no expiry
+     * and raise no reminders).
      *
      * Callers are responsible for re-arming the reminder alarm afterwards (see
      * ReminderScheduler.scheduleReminderAfterSnooze) so the reminder re-fires when
@@ -241,8 +297,8 @@ class SubscriptionViewModel(
      *
      * When the clamp lands on an expiry day that has already elapsed (a snooze
      * tapped on the expiry day itself), the dismissal is cleared instead and null
-     * is returned: the FINAL reminder stays visible to the worker and no stale
-     * alarm is armed for an expired contract.
+     * is returned: the reminder stays visible to the worker and no stale alarm is
+     * armed for an expired contract.
      *
      * @return the persisted (clamped) dismissal timestamp, or null when the
      *         subscription does not exist or the clamped dismissal would already
@@ -254,8 +310,8 @@ class SubscriptionViewModel(
             val dismissedUntil = sub.clampDismissalUntil(untilMillis)
             if (dismissedUntil <= System.currentTimeMillis()) {
                 // Clamp landed on the (already elapsed) expiry day — keep the
-                // dismissal cleared so the FINAL reminder can fire and no stale
-                // alarm is armed for an expired contract.
+                // dismissal cleared so the reminder can fire and no stale alarm
+                // is armed for an expired contract.
                 dao.update(sub.copy(dismissedUntil = null, lastNotifiedDate = null))
                 return@withContext null
             }
@@ -264,11 +320,9 @@ class SubscriptionViewModel(
             // re-notification for up to 24h after a short snooze expires.
             val updated = sub.copy(dismissedUntil = dismissedUntil, lastNotifiedDate = null)
             dao.update(updated)
-            // Only record the event when the subscription has a real reminder phase; an
-            // expired subscription (daysUntilContractExpiry < 0) has no phase and must
-            // not fabricate WARN_14.
-            val phase = ReminderPhase.fromDaysLeft(sub.daysUntilContractExpiry())
-            if (phase != null) {
+            // Only record the event for a non-expired subscription (an expired
+            // contract has no meaningful reminder action).
+            if (sub.daysUntilContractExpiry() >= 0) {
                 val snoozeDetails: String? = context.getString(
                     com.substrack.R.string.action_details_snooze_until,
                     DateUtils.formatDateTime(dismissedUntil)
@@ -284,76 +338,37 @@ class SubscriptionViewModel(
         }
 
     /**
-     * Snooze notifications for a subscription until tomorrow 12:00 local time
-     * (notification "snooze" action / sheet "Zítra v poledne" option). Delegates to
-     * [snoozeUntil] with the tomorrow-noon timestamp, so the result is clamped to
-     * the contract expiry like any other snooze.
-     *
-     * @return the persisted (clamped) dismissal timestamp, or null when the subscription
-     *         does not exist or the clamped dismissal would already be in the past
-     *         (no-op — callers reschedule the reminder alarm with the returned value).
-     */
-    suspend fun snoozeUntilTomorrowNoon(subscriptionId: Long): Long? =
-        snoozeUntil(subscriptionId, tomorrowNoonMillis())
-
-    /**
-     * Dismiss notifications for [days] days ("hide for N days"): sets dismissedUntil
-     * and records a REMINDER_ACTION event describing the dismissal.
-     *
-     * The dismissal is clamped to the contract expiry (see
-     * [Subscription.clampDismissalUntil]) so a dismissal longer than the remaining
-     * contract can never swallow the FINAL reminder or leave the re-armed alarm
-     * firing after the contract has ended. INDEFINITE contracts are not clamped.
-     *
-     * Callers are responsible for re-arming the reminder alarm afterwards (see
-     * ReminderScheduler.scheduleReminderAfterSnooze) so the reminder re-fires when
-     * the dismissal ends — they must use the RETURNED (clamped) timestamp.
-     *
-     * When the clamp lands on an expiry day that has already elapsed (a dismiss
-     * tapped on the expiry day itself, or an already-expired contract), the
-     * dismissal is cleared instead and null is returned: the FINAL reminder stays
-     * visible to the worker and no stale alarm is armed.
+     * Snooze notifications for a subscription until tomorrow at the
+     * subscription's configured [Subscription.reminderTimeHour] (new
+     * single-trigger model — replaces the hardcoded noon snooze). Delegates to
+     * [snoozeUntil], so the result is clamped to the contract expiry like any
+     * other snooze.
      *
      * @return the persisted (clamped) dismissal timestamp, or null when the
      *         subscription does not exist or the clamped dismissal would already
-     *         be in the past (no-op — callers must not re-arm an alarm).
+     *         be in the past (no-op — callers reschedule the reminder alarm with
+     *         the returned value).
      */
-    suspend fun dismissForDays(subscriptionId: Long, days: Int): Long? =
-        withContext(Dispatchers.IO) {
-            val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext null
-            // Clear lastNotifiedDate so the reminder can re-fire promptly once the
-            // dismissal ends (see snoozeUntil for rationale).
-            val updated = sub.dismissForDays(days).copy(lastNotifiedDate = null)
-            val dismissedUntil = updated.dismissedUntil
-            if (dismissedUntil == null || dismissedUntil <= System.currentTimeMillis()) {
-                // Clamp landed on the (already elapsed) expiry day — keep the
-                // dismissal cleared so the FINAL reminder can fire and no stale
-                // alarm is armed for an expired contract.
-                dao.update(updated.copy(dismissedUntil = null))
-                return@withContext null
-            }
-            dao.update(updated)
-            val phase = ReminderPhase.fromDaysLeft(sub.daysUntilContractExpiry())
-            if (phase != null) {
-                // The generic "%1$d days" string needs the day count as a format arg —
-                // passing no arg would render the literal "%1$d" placeholder.
-                // Declared nullable: Context.getString is a platform type and JVM unit
-                // tests (unmocked android.jar) get null — a non-null val would insert a
-                // checkNotNull and crash the event-recording path in tests.
-                val actionDetails: String? = when (days) {
-                    7 -> context.getString(com.substrack.R.string.action_details_snooze_7d)
-                    30 -> context.getString(com.substrack.R.string.action_details_snooze_30d)
-                    else -> context.getString(com.substrack.R.string.action_details_snooze_days, days)
-                }
-                recordEvent(
-                    subscriptionId = subscriptionId,
-                    subscriptionName = sub.name,
-                    type = SubscriptionEventType.REMINDER_ACTION,
-                    details = actionDetails
-                )
-            }
-            updated.dismissedUntil
+    suspend fun snoozeUntilTomorrow(subscriptionId: Long): Long? {
+        val sub = dao.getSubscriptionById(subscriptionId) ?: return null
+        return snoozeUntil(subscriptionId, tomorrowAtReminderHour(sub.reminderTimeHour))
+    }
+
+    /**
+     * Tomorrow at [hour] local time — the target of the new snooze semantics
+     * ("remind again tomorrow at reminderTimeHour"). DST-safe: shifts by whole
+     * calendar days, then sets the hour components.
+     */
+    private fun tomorrowAtReminderHour(hour: Int): Long {
+        val calendar = java.util.Calendar.getInstance().apply {
+            timeInMillis = DateUtils.shiftDays(System.currentTimeMillis(), 1)
+            set(java.util.Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
         }
+        return calendar.timeInMillis
+    }
 
     /**
      * Cancel an active snooze/dismissal: clears dismissedUntil so reminders fire
@@ -370,8 +385,8 @@ class SubscriptionViewModel(
         // Also clear lastNotifiedDate so the reminder can re-fire promptly after
         // cancellation (covers snoozes recorded before lastNotifiedDate was cleared).
         dao.update(sub.clearDismissal().copy(lastNotifiedDate = null))
-        val phase = ReminderPhase.fromDaysLeft(sub.daysUntilContractExpiry())
-        if (phase != null) {
+        // Only record the event for a non-expired subscription.
+        if (sub.daysUntilContractExpiry() >= 0) {
             val cancelDetails: String? = context.getString(com.substrack.R.string.action_details_snooze_cancelled)
             recordEvent(
                 subscriptionId = subscriptionId,
@@ -505,28 +520,15 @@ class SubscriptionViewModel(
     // ==================== Worker Helpers ====================
 
     /**
-     * Check which subscriptions need a new notification phase.
-     * Used by ProlongationCheckWorker to determine which notifications to send.
+     * All active subscriptions with reminders enabled — the input for the new
+     * single-trigger reminder model. Used by ProlongationCheckWorker (fallback
+     * safety net for lost alarms); the reminder-window / reminder-time /
+     * snooze / already-notified-today gating is applied by the caller.
      */
-    suspend fun getSubscriptionsNeedingNotification(): List<Pair<Subscription, ReminderPhase>> {
+    suspend fun getActiveSubscriptionsForReminders(): List<Subscription> {
         return withContext(Dispatchers.IO) {
-            val now = System.currentTimeMillis()
-            val oneDayMs = 86_400_000L
-            val subs = dao.getAllSubscriptions().first()
-            subs.filter { it.isActive && it.isRemindersEnabled() }
-                .mapNotNull { sub ->
-                    val daysLeft = sub.daysUntilContractExpiry()
-                    if (daysLeft < 0) return@mapNotNull null
-                    val phase = ReminderPhase.phaseForLeadTime(
-                            sub.reminderType.getReminderDays(sub.customReminderDays),
-                            daysLeft
-                        ) ?: return@mapNotNull null
-                    if (sub.dismissedUntil?.let { now < it } == true) return@mapNotNull null
-                    // Avoid re-sending the same phase on every 12h worker cycle
-                    val lastNotified = sub.lastNotifiedDate
-                    if (lastNotified != null && (now - lastNotified) < oneDayMs) return@mapNotNull null
-                    Pair(sub, phase)
-                }
+            dao.getAllSubscriptions().first()
+                .filter { it.isActive && it.isRemindersEnabled() }
         }
     }
 
@@ -566,11 +568,80 @@ class SubscriptionViewModel(
      * Update the reminder lead-time (reminderType) for a subscription.
      * Presets carry no custom day count, so customReminderDays is cleared
      * (same semantics as the preset chips in the add/edit form).
+     *
+     * The legacy reminderType/customReminderDays columns are kept for backward
+     * compatibility only — [Subscription.reminderDaysBefore] is the single
+     * source of truth for reminder lead time, so this also writes the mapped
+     * reminderDaysBefore value (CUSTOM without explicit days maps to 0, which
+     * disables the reminder).
      */
     suspend fun updateReminderType(subscriptionId: Long, reminderType: ReminderType) {
         withContext(Dispatchers.IO) {
             val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
-            dao.update(sub.copy(reminderType = reminderType, customReminderDays = null))
+            dao.update(
+                sub.copy(
+                    reminderType = reminderType,
+                    customReminderDays = null,
+                    reminderDaysBefore = reminderType.getReminderDays(null)
+                )
+            )
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.REMINDER_CONFIG
+            )
+        }
+    }
+
+    /**
+     * Update how many days before contract expiry the reminder fires
+     * (new single-trigger model). Persistence only — scheduling wiring is added
+     * in a later phase (same pattern as [updateReminderType]).
+     */
+    suspend fun setReminderDaysBefore(subscriptionId: Long, days: Int) {
+        withContext(Dispatchers.IO) {
+            val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
+            dao.update(sub.copy(reminderDaysBefore = days))
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.REMINDER_CONFIG
+            )
+        }
+    }
+
+    /**
+     * Update the hour of day (0–23) at which the reminder notification is sent
+     * (new single-trigger model). Persistence only — scheduling wiring is added
+     * in a later phase (same pattern as [updateReminderType]).
+     */
+    suspend fun setReminderTimeHour(subscriptionId: Long, hour: Int) {
+        withContext(Dispatchers.IO) {
+            val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
+            dao.update(sub.copy(reminderTimeHour = hour.coerceIn(0, 23)))
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.REMINDER_CONFIG
+            )
+        }
+    }
+
+    /**
+     * Update the single-trigger reminder settings for a subscription:
+     * how many days before contract expiry the reminder fires and the hour of
+     * day (0–23) it is sent. Persistence only — scheduling wiring is added in a
+     * later phase.
+     */
+    suspend fun updateReminderSettings(subscriptionId: Long, daysBefore: Int, timeHour: Int) {
+        withContext(Dispatchers.IO) {
+            val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
+            dao.update(
+                sub.copy(
+                    reminderDaysBefore = daysBefore,
+                    reminderTimeHour = timeHour
+                )
+            )
             recordEvent(
                 subscriptionId = subscriptionId,
                 subscriptionName = sub.name,

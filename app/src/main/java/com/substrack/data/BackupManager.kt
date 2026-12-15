@@ -95,8 +95,18 @@ data class SubscriptionBackupDto(
     val dismissedUntil: Long? = null,
     val lastNotifiedDate: Long? = null,
     val remindersEnabled: Boolean = true,
+    // Legacy reminder fields — kept for forward compatibility with old app
+    // versions; they no longer drive reminder behavior (reminderDaysBefore is
+    // the single source of truth).
     val reminderType: String = "TWO_WEEKS",
-    val customReminderDays: Int? = null
+    val customReminderDays: Int? = null,
+    /**
+     * Single source of truth for the reminder lead time (single-trigger model).
+     * Old backups without this field default to 14 via Gson.
+     */
+    val reminderDaysBefore: Int = 14,
+    /** Hour of day (0–23) at which the reminder fires. Old backups default to 12. */
+    val reminderTimeHour: Int = 12
 )
 
 /**
@@ -442,7 +452,8 @@ object BackupManager {
 
     // ── Mapping helpers ────────────────────────────────────────────
 
-    private fun Subscription.toBackupDto() = SubscriptionBackupDto(
+    // internal (not private) so unit tests can verify the mapping directly.
+    internal fun Subscription.toBackupDto() = SubscriptionBackupDto(
         id = id,
         name = name,
         paymentAmount = paymentAmount,
@@ -460,8 +471,12 @@ object BackupManager {
         dismissedUntil = dismissedUntil,
         lastNotifiedDate = lastNotifiedDate,
         remindersEnabled = remindersEnabled,
+        // Legacy fields mirrored for old app versions reading new backups.
         reminderType = reminderType.name,
-        customReminderDays = customReminderDays
+        customReminderDays = customReminderDays,
+        // Single source of truth for reminder lead time (single-trigger model).
+        reminderDaysBefore = reminderDaysBefore,
+        reminderTimeHour = reminderTimeHour
     )
 
     private fun SubscriptionEvent.toBackupDto() = SubscriptionEventBackupDto(
@@ -494,7 +509,8 @@ object BackupManager {
     }
 
     /** Map a validated backup DTO to an entity. Throws on unparseable enums. */
-    private fun SubscriptionBackupDto.toEntity() = Subscription(
+    // internal (not private) so unit tests can verify the mapping directly.
+    internal fun SubscriptionBackupDto.toEntity() = Subscription(
         id = id,
         name = name,
         paymentAmount = paymentAmount,
@@ -509,8 +525,12 @@ object BackupManager {
         dismissedUntil = dismissedUntil,
         lastNotifiedDate = lastNotifiedDate,
         remindersEnabled = remindersEnabled,
+        // Legacy fields — kept for backward compatibility only; reminderDaysBefore
+        // and reminderTimeHour are the authoritative reminder settings.
         reminderType = ReminderType.valueOf(reminderType),
-        customReminderDays = customReminderDays
+        customReminderDays = customReminderDays,
+        reminderDaysBefore = reminderDaysBefore.coerceAtLeast(0),
+        reminderTimeHour = reminderTimeHour.coerceIn(0, 23)
     )
 
     /** Parses a DTO to an entity, or null (with a warning) when enums are unknown. */

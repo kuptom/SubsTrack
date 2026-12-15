@@ -31,7 +31,8 @@ data class SortOption(
 
 /**
  * Convert a subscription to a monthly cost equivalent using only amount + frequency.
- * Used for price sorting; it does not account for contract duration or currency.
+ * Raw amount normalization: it does not account for contract duration or currency;
+ * currency conversion is applied by [sortSubscriptions] (SortKey.PRICE).
  */
 fun Subscription.getMonthlyCostEquivalent(): Double = when (paymentFrequency) {
     PaymentFrequency.DAILY -> paymentAmount * 30.0
@@ -53,10 +54,16 @@ private fun PaymentFrequency.sortRank(): Int = when (this) {
 /**
  * Sorting helper for [SortOption].
  * For [SortKey.EXPIRY_DATE] indefinite contracts always stay at the end regardless of direction.
+ * For [SortKey.PRICE] costs are converted into [baseCurrency] using [ratesToCzk]
+ * ("CZK per 1 unit of currency", see [ExchangeRateCalculator]), so subscriptions
+ * in different currencies are compared fairly. Defaults keep the old two-arg
+ * call sites working (CZK base, default rates).
  */
 fun sortSubscriptions(
     subscriptions: List<Subscription>,
-    option: SortOption
+    option: SortOption,
+    baseCurrency: Currency = Currency.CZK,
+    ratesToCzk: Map<String, Double> = ExchangeRateCalculator.DEFAULT_RATES_TO_CZK
 ): List<Subscription> {
     return when (option.key) {
         SortKey.EXPIRY_DATE -> {
@@ -77,7 +84,16 @@ fun sortSubscriptions(
             if (option.direction == SortDirection.DESCENDING) ordered.reversed() else ordered
         }
         SortKey.PRICE -> {
-            val ordered = subscriptions.sortedWith(compareBy<Subscription> { it.getMonthlyCostEquivalent() })
+            val ordered = subscriptions.sortedWith(
+                compareBy<Subscription> {
+                    ExchangeRateCalculator.convert(
+                        it.getMonthlyCostEquivalent(),
+                        Currency.fromCode(it.currency),
+                        baseCurrency,
+                        ratesToCzk
+                    )
+                }
+            )
             if (option.direction == SortDirection.DESCENDING) ordered.reversed() else ordered
         }
         SortKey.FREQUENCY -> {

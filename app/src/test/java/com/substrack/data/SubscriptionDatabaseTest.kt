@@ -133,7 +133,13 @@ class SubscriptionDatabaseTest {
         val src = stripComments(databaseSourceText())
         val migrationStart = src.indexOf("val MIGRATION_15_16")
         assertTrue("MIGRATION_15_16 declaration not found in SubscriptionDatabase.kt", migrationStart >= 0)
-        val body = src.substring(migrationStart, src.indexOf("private val MIGRATIONS", migrationStart))
+        // Slice ends at the NEXT migration declaration (or the MIGRATIONS array), so
+        // later migrations (e.g. MIGRATION_18_19, which legitimately uses ADD COLUMN)
+        // are not accidentally included in this structural check.
+        val bodyEnd = src.indexOf("val MIGRATION_", migrationStart + "val MIGRATION_15_16".length)
+            .let { if (it >= 0) it else src.indexOf("private val MIGRATIONS", migrationStart) }
+        assertTrue("end of MIGRATION_15_16 body not found in SubscriptionDatabase.kt", bodyEnd > migrationStart)
+        val body = src.substring(migrationStart, bodyEnd)
 
         // Table-rebuild approach (MIGRATION_10_11 pattern). ALTER TABLE ... DROP COLUMN
         // requires SQLite 3.35+ (Android API 34+) and would crash migrations on older

@@ -42,11 +42,13 @@ fun SubscriptionFilter.storedCurrencies(): String =
 /** Parse a stored status string back into a set; unknown names are ignored. */
 fun parseStatusFilter(stored: String): Set<SubscriptionStatus> =
     stored.split(",")
-        .mapNotNull { name -> name.takeIf { it.isNotBlank() }?.let { SubscriptionStatus.values().find { s -> s.name == it } } }
+        .filter { it.isNotBlank() }
+        .mapNotNull { name -> SubscriptionStatus.values().find { it.name == name } }
         .toSet()
 
 /** Parse a stored currency string back into a set; blank entries are ignored. */
 fun parseCurrencyFilter(stored: String): Set<String> =
     stored.split(",")
-        .mapNotNull { code -> code.takeIf { it.isNotBlank() } }
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
         .toSet()
