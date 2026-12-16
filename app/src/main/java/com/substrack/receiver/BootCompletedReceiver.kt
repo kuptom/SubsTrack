@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.substrack.data.SubscriptionDatabase
+import com.substrack.data.hasPeriodicReminders
 import com.substrack.data.isRemindersEnabled
 import com.substrack.scheduler.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -42,7 +43,9 @@ class BootCompletedReceiver : BroadcastReceiver() {
                 val subs = SubscriptionDatabase.getDatabase(context).subscriptionDao()
                     .getAllSubscriptions().first()
                 for (sub in subs) {
-                    if (!sub.isActive || !sub.isRemindersEnabled()) continue
+                    // Periodic reminders (INDEFINITE + positive interval) are
+                    // included even though isRemindersEnabled() excludes INDEFINITE.
+                    if (!sub.isActive || (!sub.isRemindersEnabled() && !sub.hasPeriodicReminders())) continue
                     ReminderScheduler.getReminderTriggerMillis(sub)?.let { trigger ->
                         ReminderScheduler.scheduleReminder(context, sub.id, trigger)
                     }

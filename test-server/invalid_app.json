@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "app": "othersync",
+  "appVersion": "1.0.0",
+  "createdAt": 1748736000000,
+  "counts": {
+    "sub": 0,
+    "events": 0
+  },
+  "checksum": "",
+  "preferences": {
+    "theme": "SYSTEM",
+    "language": "system",
+    "currency": "CZK",
+    "sort": {
+      "key": "EXPIRY_DATE",
+      "direction": "ASCENDING"
+    }
+  },
+  "subscriptions": [],
+  "events": []
+}

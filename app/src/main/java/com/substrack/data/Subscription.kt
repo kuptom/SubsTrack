@@ -67,7 +67,19 @@ data class Subscription(
      * Default 12:00.
      */
     @ColumnInfo(name = "reminder_time_hour")
-    val reminderTimeHour: Int = 12
+    val reminderTimeHour: Int = 12,
+    /**
+     * Periodic reminder interval in months for INDEFINITE contracts
+     * (planned values: 3, 6, 12).
+     *
+     * - null — no periodic reminder; legacy behavior unchanged.
+     * - positive integer — the reminder fires every N months, anchored on the
+     *   next anniversary of [startDate], minus [reminderDaysBefore] days, at
+     *   [reminderTimeHour]. (Trigger computation itself is not implemented yet —
+     *   this column is data-layer groundwork only.)
+     */
+    @ColumnInfo(name = "reminder_interval_months")
+    val reminderIntervalMonths: Int? = null
 ) {
     /**
      * Convenience flag for legacy read sites (worker gate, scheduler, receiver,
@@ -413,25 +425,92 @@ fun Subscription.isRemindersEnabled(): Boolean {
 }
 
 /**
+ * True when this subscription uses the PERIODIC reminder model: an INDEFINITE
+ * contract with a positive [reminderIntervalMonths] and reminders enabled.
+ *
+ * This is the gate the scheduler/workers use to route a subscription onto the
+ * periodic path instead of the legacy single-trigger path. It deliberately does
+ * NOT reuse [isRemindersEnabled] (which excludes INDEFINITE contracts): a
+ * periodic reminder has no contract expiry to count down to, it re-arms on the
+ * next anniversary of [startDate].
+ *
+ * INDEFINITE contracts with a null/non-positive interval keep the legacy
+ * behavior (no reminders at all) — [isRemindersEnabled] stays false for them.
+ */
+fun Subscription.hasPeriodicReminders(): Boolean {
+    return remindersEnabled &&
+        contractDurationType == ContractDurationType.INDEFINITE &&
+        (reminderIntervalMonths ?: 0) > 0
+}
+
+/**
+ * The trigger DAY for the periodic reminder model (INDEFINITE contracts with a
+ * positive [reminderIntervalMonths]): the next anniversary of [startDate]
+ * (start-of-day, advanced by whole calendar months via Calendar.add until the
+ * trigger day falls on today or later) minus [reminderDaysBefore] days.
+ *
+ * Returns null when the subscription is not on the periodic path (see
+ * [hasPeriodicReminders]). The reminder TIME ([reminderTimeHour]) and the
+ * past-trigger/dismissal checks are applied by the caller
+ * (ReminderScheduler.getReminderTriggerMillis) — this function only resolves
+ * the day.
+ *
+ * DST-safe: [DateUtils.startOfDay] normalizes both the anchor and the result,
+ * and all shifts go through Calendar arithmetic — never raw millisecond math.
+ */
+fun Subscription.getPeriodicReminderTriggerDayMillis(): Long? {
+    if (!hasPeriodicReminders()) return null
+    val interval = reminderIntervalMonths ?: return null
+    val today = DateUtils.startOfDay(System.currentTimeMillis())
+    val cal = java.util.Calendar.getInstance().apply {
+        timeInMillis = DateUtils.startOfDay(startDate)
+    }
+    var anniversary = cal.timeInMillis
+    // Advance whole calendar months until the trigger day (anniversary minus
+    // reminderDaysBefore) is today or later. Calendar.add(MONTH) handles
+    // month-length and DST differences correctly.
+    while (DateUtils.shiftDays(anniversary, -reminderDaysBefore) < today) {
+        cal.add(java.util.Calendar.MONTH, interval)
+        anniversary = cal.timeInMillis
+    }
+    return DateUtils.shiftDays(anniversary, -reminderDaysBefore)
+}
+
+/**
  * Single shared "reminder active" gate — the one place that decides whether
  * snooze/prolong/dismiss actions are meaningful for this subscription.
  *
- * The reminder is active when:
- *  - reminders are enabled ([isRemindersEnabled], which also excludes INDEFINITE
- *    contracts, for which prolongation is a no-op),
- *  - the contract has not expired (daysLeft >= 0), and
- *  - the contract is inside its reminder window (daysLeft <= reminderDaysBefore).
+ * Two branches, mirroring the two reminder models:
  *
- * [reminderDaysBefore] is the SINGLE source of truth for the reminder lead
- * time (single-trigger model). The legacy reminderType/customReminderDays
- * columns are kept for backward compatibility/migration only and must not
- * drive reminder behavior.
+ *  - PERIODIC model ([hasPeriodicReminders]: INDEFINITE contract with a positive
+ *    [reminderIntervalMonths]): always active. The trigger day returned by
+ *    [getPeriodicReminderTriggerDayMillis] is re-armed to today-or-later (the
+ *    scheduler advances whole intervals until the trigger falls on today or
+ *    later), so a periodic subscription is never "expired" and snooze/cancel
+ *    actions are always meaningful. Time-of-day and dismissal checks are
+ *    applied by the scheduler/worker at fire time.
+ *
+ *  - LEGACY single-trigger model: reminders enabled ([isRemindersEnabled],
+ *    which excludes INDEFINITE contracts), the contract has not expired
+ *    (daysLeft >= 0), and the contract is inside its reminder window
+ *    (daysLeft <= reminderDaysBefore). [reminderDaysBefore] is the SINGLE
+ *    source of truth for the reminder lead time. The legacy
+ *    reminderType/customReminderDays columns are kept for backward
+ *    compatibility/migration only and must not drive reminder behavior.
  *
  * Used by the actions sheet (SubscriptionActionsSheet) and by the notification
  * code (NotificationHelper button set, NotificationActionReceiver re-validation)
  * so the semantics cannot drift between UI and notifications.
  */
 fun Subscription.isReminderActive(): Boolean {
+    if (hasPeriodicReminders()) {
+        // Periodic model: the trigger day is re-armed to today-or-later by
+        // getPeriodicReminderTriggerDayMillis(), so this gate is always true —
+        // a periodic subscription has no expiry and snooze/cancel are always
+        // meaningful. The scheduler/worker apply the fire-time and dismissal
+        // checks; the gate exists to keep the two reminder models symmetric.
+        return true
+    }
     if (!isRemindersEnabled()) return false
     val daysLeft = daysUntilContractExpiry()
     if (daysLeft < 0) return false

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "app": "substrack",
+  "appVersion": "1.0.0-test",
+  "createdAt": 1748736000000,
+  "counts": {
+    "sub": 0,
+    "events": 0
+  },
+  "checksum": "f10115724ca704e224e2ec76417ac61a0d893490804840c21448e88433abd683",
+  "preferences": {
+    "theme": "SYSTEM",
+    "language": "system",
+    "currency": "CZK",
+    "sort": {
+      "key": "EXPIRY_DATE",
+      "direction": "ASCENDING"
+    }
+  },
+  "subscriptions": [],
+  "events": []
+}

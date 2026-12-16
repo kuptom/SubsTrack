@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "app": "substrack",
+  "appVersion": "0.9.0",
+  "createdAt": 1704067200000,
+  "counts": {
+    "sub": 3,
+    "events": 0
+  },
+  "preferences": {
+    "theme": "SYSTEM",
+    "language": "system",
+    "currency": "CZK",
+    "sort": {
+      "key": "EXPIRY_DATE",
+      "direction": "ASCENDING"
+    }
+  },
+  "subscriptions": [
+    {
+      "id": 1,
+      "name": "Retro TV",
+      "paymentAmount": 199.0,
+      "isActive": true,
+      "startDate": 1704067200000,
+      "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS",
+      "contractDurationValue": 12,
+      "contractEndDate": null,
+      "icon": "📺",
+      "currency": "CZK",
+      "dismissedUntil": null,
+      "lastNotifiedDate": null,
+      "remindersEnabled": true,
+      "reminderType": "TWO_WEEKS",
+      "customReminderDays": null
+    },
+    {
+      "id": 2,
+      "name": "Retro Magazín",
+      "paymentAmount": 89.0,
+      "isActive": false,
+      "startDate": 1704067200000,
+      "paymentFrequency": "WEEKLY",
+      "contractDurationType": "MONTHS",
+      "contractDurationValue": 6,
+      "contractEndDate": null,
+      "icon": "📖",
+      "currency": "CZK",
+      "dismissedUntil": null,
+      "lastNotifiedDate": null,
+      "remindersEnabled": true,
+      "reminderType": "ONE_WEEK",
+      "customReminderDays": null
+    },
+    {
+      "id": 3,
+      "name": "Retro Rádio",
+      "paymentAmount": 49.0,
+      "startDate": 1704067200000,
+      "paymentFrequency": "MONTHLY",
+      "contractDurationType": "INDEFINITE",
+      "contractDurationValue": 1,
+      "contractEndDate": null,
+      "icon": "📻",
+      "currency": "CZK",
+      "dismissedUntil": null,
+      "lastNotifiedDate": null,
+      "remindersEnabled": false,
+      "reminderType": "TWO_WEEKS",
+      "customReminderDays": null
+    }
+  ]
+}

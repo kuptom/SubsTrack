@@ -216,7 +216,7 @@ fun SettingsScreen(
                 )
 
                 ThemeOptionRow(
-                    label = stringResource(R.string.settings_language_system),
+                    label = "${AppLanguage.SYSTEM.flag} ${stringResource(R.string.settings_language_system)}",
                     description = stringResource(R.string.settings_language_system_desc),
                     icon = Icons.Default.Language,
                     selected = currentLanguage == AppLanguage.SYSTEM,
@@ -230,7 +230,7 @@ fun SettingsScreen(
                 )
 
                 ThemeOptionRow(
-                    label = stringResource(R.string.settings_language_en),
+                    label = "${AppLanguage.EN.flag} ${stringResource(R.string.settings_language_en)}",
                     description = stringResource(R.string.settings_language_en_desc),
                     icon = Icons.Default.Language,
                     selected = currentLanguage == AppLanguage.EN,
@@ -244,13 +244,41 @@ fun SettingsScreen(
                 )
 
                 ThemeOptionRow(
-                    label = stringResource(R.string.settings_language_cs),
+                    label = "${AppLanguage.CS.flag} ${stringResource(R.string.settings_language_cs)}",
                     description = stringResource(R.string.settings_language_cs_desc),
                     icon = Icons.Default.Language,
                     selected = currentLanguage == AppLanguage.CS,
                     onClick = {
                         scope.launch {
                             LanguagePreference.saveLanguageSetting(context, AppLanguage.CS)
+                            com.substrack.util.NotificationHelper.createAllNotificationChannels(context.applicationContext)
+                            (context as? androidx.activity.ComponentActivity)?.recreate()
+                        }
+                    }
+                )
+
+                ThemeOptionRow(
+                    label = "${AppLanguage.DE.flag} ${stringResource(R.string.settings_language_de)}",
+                    description = stringResource(R.string.settings_language_de_desc),
+                    icon = Icons.Default.Language,
+                    selected = currentLanguage == AppLanguage.DE,
+                    onClick = {
+                        scope.launch {
+                            LanguagePreference.saveLanguageSetting(context, AppLanguage.DE)
+                            com.substrack.util.NotificationHelper.createAllNotificationChannels(context.applicationContext)
+                            (context as? androidx.activity.ComponentActivity)?.recreate()
+                        }
+                    }
+                )
+
+                ThemeOptionRow(
+                    label = "${AppLanguage.PL.flag} ${stringResource(R.string.settings_language_pl)}",
+                    description = stringResource(R.string.settings_language_pl_desc),
+                    icon = Icons.Default.Language,
+                    selected = currentLanguage == AppLanguage.PL,
+                    onClick = {
+                        scope.launch {
+                            LanguagePreference.saveLanguageSetting(context, AppLanguage.PL)
                             com.substrack.util.NotificationHelper.createAllNotificationChannels(context.applicationContext)
                             (context as? androidx.activity.ComponentActivity)?.recreate()
                         }
@@ -464,7 +492,7 @@ private fun BaseCurrencyCard(context: Context) {
                 onExpandedChange = { baseCurrencyExpanded = it }
             ) {
                 OutlinedTextField(
-                    value = "${baseCurrency.code} (${baseCurrency.symbol})",
+                    value = "${baseCurrency.flag} ${baseCurrency.code} (${baseCurrency.symbol})",
                     onValueChange = {},
                     readOnly = true,
                     label = { Text(stringResource(R.string.settings_base_currency)) },
@@ -482,7 +510,7 @@ private fun BaseCurrencyCard(context: Context) {
                 ) {
                     Currency.entries.forEach { currency ->
                         DropdownMenuItem(
-                            text = { Text("${currency.code} (${currency.symbol})") },
+                            text = { Text("${currency.flag} ${currency.code} (${currency.symbol})") },
                             onClick = {
                                 ExchangeRatePreference.saveBaseCurrency(context, currency)
                                 baseCurrencyExpanded = false

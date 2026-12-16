@@ -49,6 +49,13 @@ import com.substrack.data.ReminderType
 private val PRESET_DAYS = ReminderType.presets.map { it.getReminderDays(null) }
 
 /**
+ * Periodic reminder interval options (months) offered as chips for INDEFINITE
+ * contracts. The reminder fires reminderDaysBefore days before each anniversary
+ * of startDate (see Subscription.getPeriodicReminderTriggerDayMillis).
+ */
+private val INTERVAL_OPTIONS = listOf(3, 6, 12)
+
+/**
  * Dialog for configuring reminder settings under the single-trigger model:
  * how many days before contract expiry the reminder fires and the hour of day
  * (0–23) it is sent. Purely UI: reports the chosen config and timing via
@@ -60,12 +67,16 @@ fun ReminderSettingsDialog(
     initialConfig: ReminderConfig,
     initialDaysBefore: Int,
     initialTimeHour: Int,
+    isIndefinite: Boolean = false,
+    initialIntervalMonths: Int? = null,
     onDismiss: () -> Unit,
-    onConfirm: (ReminderConfig, daysBefore: Int, timeHour: Int) -> Unit,
+    onConfirm: (ReminderConfig, daysBefore: Int, timeHour: Int, intervalMonths: Int?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var config by remember { mutableStateOf(initialConfig) }
     var daysBefore by remember { mutableStateOf(initialDaysBefore) }
+    // Periodic interval selection — only used for INDEFINITE contracts.
+    var selectedIntervalMonths by remember { mutableStateOf(initialIntervalMonths) }
     var customMode by remember { mutableStateOf(initialDaysBefore !in PRESET_DAYS) }
     var customText by remember {
         mutableStateOf(if (initialDaysBefore !in PRESET_DAYS) initialDaysBefore.toString() else "")
@@ -109,52 +120,81 @@ fun ReminderSettingsDialog(
 
                 // Reminder options (only if enabled)
                 if (config.enabled) {
-                    // Days-before-expiry selector: presets + custom input.
-                    ConfigSection(title = stringResource(R.string.reminder_settings_when)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            // Single wrapping flow: presets and Custom chip wrap together,
-                            // so there is no fixed-height row gap or dead space.
+                    if (isIndefinite) {
+                        // INDEFINITE contracts: periodic reminder interval selector.
+                        // The reminder fires reminderDaysBefore days before each
+                        // anniversary of startDate; this dialog picks the interval.
+                        ConfigSection(title = stringResource(R.string.reminder_interval_title)) {
                             @OptIn(ExperimentalLayoutApi::class)
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                ReminderType.presets.forEach { preset ->
-                                    val presetDays = preset.getReminderDays(null)
+                                INTERVAL_OPTIONS.forEach { months ->
                                     FilterChip(
-                                        selected = !customMode && daysBefore == presetDays,
-                                        onClick = {
-                                            customMode = false
-                                            daysBefore = presetDays
-                                        },
+                                        selected = selectedIntervalMonths == months,
+                                        onClick = { selectedIntervalMonths = months },
                                         label = {
                                             Text(
-                                                when (preset) {
-                                                    ReminderType.ONE_WEEK -> stringResource(R.string.reminder_one_week)
-                                                    ReminderType.TWO_WEEKS -> stringResource(R.string.reminder_two_weeks)
-                                                    ReminderType.THIRTY_DAYS -> stringResource(R.string.reminder_thirty_days)
-                                                    ReminderType.SIXTY_DAYS -> stringResource(R.string.reminder_sixty_days)
-                                                    ReminderType.CUSTOM -> stringResource(R.string.reminder_custom)
+                                                when (months) {
+                                                    3 -> stringResource(R.string.reminder_interval_3_months)
+                                                    6 -> stringResource(R.string.reminder_interval_6_months)
+                                                    else -> stringResource(R.string.reminder_interval_12_months)
                                                 }
                                             )
                                         }
                                     )
                                 }
-                                FilterChip(
-                                    selected = customMode,
-                                    onClick = { customMode = true },
-                                    label = { Text(stringResource(R.string.reminder_custom)) }
-                                )
                             }
-                            if (customMode) {
-                                OutlinedTextField(
-                                    value = customText,
-                                    onValueChange = { customText = it },
-                                    label = { Text(stringResource(R.string.reminder_custom_days)) },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                        }
+                    } else {
+                        // Days-before-expiry selector: presets + custom input.
+                        ConfigSection(title = stringResource(R.string.reminder_settings_when)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                // Single wrapping flow: presets and Custom chip wrap together,
+                                // so there is no fixed-height row gap or dead space.
+                                @OptIn(ExperimentalLayoutApi::class)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ReminderType.presets.forEach { preset ->
+                                        val presetDays = preset.getReminderDays(null)
+                                        FilterChip(
+                                            selected = !customMode && daysBefore == presetDays,
+                                            onClick = {
+                                                customMode = false
+                                                daysBefore = presetDays
+                                            },
+                                            label = {
+                                                Text(
+                                                    when (preset) {
+                                                        ReminderType.ONE_WEEK -> stringResource(R.string.reminder_one_week)
+                                                        ReminderType.TWO_WEEKS -> stringResource(R.string.reminder_two_weeks)
+                                                        ReminderType.THIRTY_DAYS -> stringResource(R.string.reminder_thirty_days)
+                                                        ReminderType.SIXTY_DAYS -> stringResource(R.string.reminder_sixty_days)
+                                                        ReminderType.CUSTOM -> stringResource(R.string.reminder_custom)
+                                                    }
+                                                )
+                                            }
+                                        )
+                                    }
+                                    FilterChip(
+                                        selected = customMode,
+                                        onClick = { customMode = true },
+                                        label = { Text(stringResource(R.string.reminder_custom)) }
+                                    )
+                                }
+                                if (customMode) {
+                                    OutlinedTextField(
+                                        value = customText,
+                                        onValueChange = { customText = it },
+                                        label = { Text(stringResource(R.string.reminder_custom_days)) },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
                         }
                     }
@@ -205,8 +245,14 @@ fun ReminderSettingsDialog(
                     } else {
                         daysBefore
                     }
-                    // Report both values; persistence/rescheduling is done by the caller
-                    onConfirm(config, resolvedDays, timeHour)
+                    // Report all values; persistence/rescheduling is done by the caller.
+                    // intervalMonths is only meaningful for INDEFINITE contracts.
+                    onConfirm(
+                        config,
+                        resolvedDays,
+                        timeHour,
+                        if (isIndefinite) selectedIntervalMonths else null
+                    )
                 }
             ) {
                 Text(stringResource(R.string.save))

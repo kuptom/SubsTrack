@@ -7,13 +7,19 @@ import androidx.work.WorkerParameters
 import com.substrack.R
 import com.substrack.SubsTrackApp
 import com.substrack.data.ContractDurationType
+import com.substrack.data.SubscriptionDatabase
 import com.substrack.data.daysUntilContractExpiry
+import com.substrack.data.getPeriodicReminderTriggerDayMillis
+import com.substrack.data.hasPeriodicReminders
+import com.substrack.data.isRemindersEnabled
+import com.substrack.scheduler.ReminderScheduler
 import com.substrack.util.DateUtils
 import com.substrack.util.NotificationHelper
 import com.substrack.viewmodel.SubscriptionViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import java.util.Calendar
 
 /**
@@ -51,7 +57,15 @@ class ProlongationCheckWorker(
     }
 
     private suspend fun checkSubscriptions(viewModel: SubscriptionViewModel) {
-        val subscriptions = viewModel.getActiveSubscriptionsForReminders()
+        // Read fresh DB state directly (same pattern as
+        // ReminderScheduler.scheduleAllReminders / BootCompletedReceiver) so
+        // periodic INDEFINITE reminders are included: the ViewModel's
+        // getActiveSubscriptionsForReminders() filters by isRemindersEnabled(),
+        // which excludes INDEFINITE contracts.
+        val subscriptions = SubscriptionDatabase.getDatabase(applicationContext)
+            .subscriptionDao()
+            .getAllSubscriptions().first()
+            .filter { it.isActive && (it.isRemindersEnabled() || it.hasPeriodicReminders()) }
 
         if (subscriptions.isEmpty()) return
 
@@ -80,8 +94,21 @@ class ProlongationCheckWorker(
                         // Mark as sent in DB (records REMINDER_SENT history)
                         viewModel.markNotificationSent(sub.id)
 
+                        if (sub.hasPeriodicReminders()) {
+                            // RE-ARM: the periodic reminder has just fired; schedule
+                            // the next period. The current trigger is at/past now, so
+                            // getReminderTriggerMillis advances to the next anniversary
+                            // period and returns a trigger strictly in the future — no
+                            // alarm loop is possible.
+                            ReminderScheduler.getReminderTriggerMillis(sub)?.let { next ->
+                                ReminderScheduler.scheduleReminder(applicationContext, sub.id, next)
+                            }
+                        }
+
                         android.util.Log.d(TAG,
-                            "Reminder sent: ${sub.name} (${daysLeft} days left)")
+                            "Reminder sent: ${sub.name} (" +
+                                (if (sub.hasPeriodicReminders()) "periodic" else "$daysLeft days left") +
+                                ")")
                         sub
                     } catch (e: Exception) {
                         android.util.Log.e(TAG,
@@ -113,7 +140,9 @@ class ProlongationCheckWorker(
     /**
      * Gate checks for the new single-trigger model — mirrors
      * NotificationActionReceiver's ACTION_SEND_NOTIFICATION handling:
-     *  - skip INDEFINITE contracts and non-positive reminderDaysBefore
+     *  - periodic INDEFINITE contracts (positive reminderIntervalMonths): fire
+     *    only on the computed trigger day, at/after reminderTimeHour (see below)
+     *  - skip non-periodic INDEFINITE contracts and non-positive reminderDaysBefore
      *  - skip while dismissed (dismissedUntil strictly past today's reminder
      *    moment; a dismissal exactly at it is the snooze-day case and does not
      *    suppress)
@@ -125,6 +154,23 @@ class ProlongationCheckWorker(
         sub: com.substrack.data.Subscription,
         now: Long
     ): Boolean {
+        // Periodic reminders (INDEFINITE + positive interval): no expiry window
+        // exists, so the daysLeft checks below do not apply. The reminder fires
+        // only on the computed trigger day, at/after reminderTimeHour, subject to
+        // the same dismissal and already-notified-today gates as the legacy path.
+        if (sub.hasPeriodicReminders()) {
+            if (sub.reminderDaysBefore <= 0) return false
+            val triggerDay = sub.getPeriodicReminderTriggerDayMillis() ?: return false
+            if (DateUtils.startOfDay(triggerDay) != DateUtils.startOfDay(now)) return false
+            val reminderMoment = reminderMomentToday(sub, now)
+            val dismissedUntil = sub.dismissedUntil
+            if (dismissedUntil != null && dismissedUntil > reminderMoment) return false
+            val lastNotified = sub.lastNotifiedDate
+            if (lastNotified != null &&
+                DateUtils.daysBetween(lastNotified, now) == 0L
+            ) return false
+            return now >= reminderMoment
+        }
         if (sub.contractDurationType == ContractDurationType.INDEFINITE) return false
         if (sub.reminderDaysBefore <= 0) return false
         val reminderMoment = reminderMomentToday(sub, now)

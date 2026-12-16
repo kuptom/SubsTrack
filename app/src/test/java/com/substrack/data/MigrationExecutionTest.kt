@@ -12,6 +12,7 @@ import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -470,12 +471,13 @@ class MigrationExecutionTest {
     // ------------------------------------------------------------------
 
     @Test
-    fun `migrations 15-16 16-17 17-18 18-19 are exposed on the companion object`() {
+    fun `migrations 15-16 16-17 17-18 18-19 19-20 are exposed on the companion object`() {
         val versions = companionMigrations().map { it.startVersion to it.endVersion }.toSet()
         assertTrue("MIGRATION_15_16 missing", 15 to 16 in versions)
         assertTrue("MIGRATION_16_17 missing", 16 to 17 in versions)
         assertTrue("MIGRATION_17_18 missing", 17 to 18 in versions)
         assertTrue("MIGRATION_18_19 missing", 18 to 19 in versions)
+        assertTrue("MIGRATION_19_20 missing", 19 to 20 in versions)
     }
 
     /**
@@ -509,7 +511,7 @@ class MigrationExecutionTest {
     }
 
     @Test
-    fun `MIGRATIONS array registered with the database builder contains migrations 15-19`() {
+    fun `MIGRATIONS array registered with the database builder contains migrations 15-20`() {
         val array = readMigrationsArray()
         assertNotNull(
             "The private MIGRATIONS array must be readable via reflection " +
@@ -532,16 +534,17 @@ class MigrationExecutionTest {
         assertTrue("MIGRATION_16_17 must be registered in MIGRATIONS", 16 to 17 in versions)
         assertTrue("MIGRATION_17_18 must be registered in MIGRATIONS", 17 to 18 in versions)
         assertTrue("MIGRATION_18_19 must be registered in MIGRATIONS", 18 to 19 in versions)
+        assertTrue("MIGRATION_19_20 must be registered in MIGRATIONS", 19 to 20 in versions)
 
-        // 2. The array covers versions 15..19 contiguously as its last entries:
-        //    15→16, 16→17, 17→18, 18→19 in order, each exactly once.
-        val tail = registered.takeLast(4).map { it.startVersion to it.endVersion }
+        // 2. The array covers versions 15..20 contiguously as its last entries:
+        //    15→16, 16→17, 17→18, 18→19, 19→20 in order, each exactly once.
+        val tail = registered.takeLast(5).map { it.startVersion to it.endVersion }
         assertEquals(
-            "The last four entries of MIGRATIONS must be 15→16, 16→17, 17→18, 18→19 in order",
-            listOf(15 to 16, 16 to 17, 17 to 18, 18 to 19),
+            "The last five entries of MIGRATIONS must be 15→16, 16→17, 17→18, 18→19, 19→20 in order",
+            listOf(15 to 16, 16 to 17, 17 to 18, 18 to 19, 19 to 20),
             tail
         )
-        for (v in 15 until 19) {
+        for (v in 15 until 20) {
             assertEquals(
                 "Version step $v→${v + 1} must appear exactly once in MIGRATIONS",
                 1, registered.count { it.startVersion == v && it.endVersion == v + 1 }
@@ -761,6 +764,98 @@ class MigrationExecutionTest {
                 val a = afterSubs[i]
                 for (col in b.keys) {
                     assertEquals("Column '$col' of row ${b["id"]} must survive 18→19", b[col], a[col])
+                }
+            }
+
+            assertEquals(emptyList<String>(), foreignKeyCheckViolations(conn))
+            integrityOk(conn)
+        } finally {
+            conn.close()
+        }
+    }
+
+    /**
+     * v19 fixtures: the 19 schema already carries reminder_days_before /
+     * reminder_time_hour as NOT NULL columns WITHOUT defaults (Room's exported
+     * createSql drops DEFAULT clauses), so they must be inserted explicitly.
+     */
+    private fun insertV19ReminderFixtures(conn: Connection) {
+        val sql = "INSERT INTO subscriptions (id, name, payment_amount, status, start_date, " +
+            "payment_frequency, contract_duration_type, contract_duration_value, contract_end_date, " +
+            "icon, currency, dismissed_until, last_notified_date, reminders_enabled, " +
+            "reminder_type, custom_reminder_days, reminder_days_before, reminder_time_hour) " +
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        val rows = listOf(
+            Triple(1L, "ONE_WEEK", 7L),
+            Triple(2L, "TWO_WEEKS", null),
+            Triple(3L, "CUSTOM", 45L)
+        )
+        conn.prepareStatement(sql).use { st ->
+            for ((id, reminderType, customDays) in rows) {
+                st.setLong(1, id)
+                st.setString(2, "Služba $id")
+                st.setDouble(3, 100.0)
+                st.setString(4, "ACTIVE")
+                st.setLong(5, 1700000000000L)
+                st.setString(6, "MONTHLY")
+                st.setString(7, "MONTHS")
+                st.setLong(8, 12L)
+                st.setNull(9, Types.INTEGER)
+                st.setString(10, "")
+                st.setString(11, "CZK")
+                st.setNull(12, Types.INTEGER)
+                st.setNull(13, Types.INTEGER)
+                st.setLong(14, 1L)
+                st.setString(15, reminderType)
+                if (customDays == null) st.setNull(16, Types.INTEGER) else st.setLong(16, customDays)
+                st.setLong(17, when (reminderType) {
+                    "ONE_WEEK" -> 7L
+                    "TWO_WEEKS" -> 14L
+                    else -> 45L
+                })
+                st.setLong(18, 9L)
+                st.executeUpdate()
+            }
+        }
+    }
+
+    @Test
+    fun `MIGRATION_19_20 adds reminder_interval_months as nullable column and preserves all data`() {
+        val conn = buildDbFromSchema(19)
+        try {
+            insertV19ReminderFixtures(conn)
+            val beforeSubs = rowsAsMaps(conn, "subscriptions", "id")
+            assertEquals(3, beforeSubs.size)
+            assertFalse(
+                "19 schema must not have reminder_interval_months yet",
+                tableInfo(conn, "subscriptions").any { it.name == "reminder_interval_months" }
+            )
+
+            runMigration(conn, migration(19, 20))
+
+            // 1. Final table shape matches the 20.json schema exactly.
+            assertTableMatchesSchema(conn, 20, "subscriptions")
+            assertTableMatchesSchema(conn, 20, "subscription_events")
+
+            // 2. The new column exists, is nullable, and defaults to NULL for
+            //    every pre-existing row (no periodic reminder = legacy behavior).
+            val col = tableInfo(conn, "subscriptions").first { it.name == "reminder_interval_months" }
+            assertEquals("reminder_interval_months must be nullable", false, col.notNull)
+            conn.createStatement().use { st ->
+                val rs = st.executeQuery("SELECT id, reminder_interval_months FROM subscriptions ORDER BY id")
+                while (rs.next()) {
+                    assertNull("reminder_interval_months for id=${rs.getLong(1)} must be NULL after migration", rs.getObject(2))
+                }
+            }
+
+            // 3. Existing data untouched apart from the new column.
+            val afterSubs = rowsAsMaps(conn, "subscriptions", "id")
+            assertEquals(3, afterSubs.size)
+            for (i in beforeSubs.indices) {
+                val b = beforeSubs[i]
+                val a = afterSubs[i]
+                for (column in b.keys) {
+                    assertEquals("Column '$column' of row ${b["id"]} must survive 19→20", b[column], a[column])
                 }
             }
 

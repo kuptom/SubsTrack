@@ -724,6 +724,25 @@ class SubscriptionViewModel(
     }
 
     /**
+     * Update the periodic reminder interval (months) for INDEFINITE contracts.
+     * The reminder fires [Subscription.reminderDaysBefore] days before each
+     * anniversary of startDate. A null (or non-positive) value clears the
+     * periodic setting — legacy behavior (no reminder for INDEFINITE).
+     * Persistence only — callers are responsible for rescheduling.
+     */
+    suspend fun updateReminderInterval(subscriptionId: Long, months: Int?) {
+        withContext(Dispatchers.IO) {
+            val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
+            dao.update(sub.copy(reminderIntervalMonths = months?.takeIf { it > 0 }))
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.REMINDER_CONFIG
+            )
+        }
+    }
+
+    /**
      * Get the reminder config for a subscription.
      */
     suspend fun getReminderConfig(subscriptionId: Long): ReminderConfig {

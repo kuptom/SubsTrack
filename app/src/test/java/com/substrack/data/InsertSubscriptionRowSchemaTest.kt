@@ -305,7 +305,8 @@ class InsertSubscriptionRowSchemaTest {
             "reminder_type" to "CUSTOM",
             "custom_reminder_days" to 45L,
             "reminder_days_before" to 30L,
-            "reminder_time_hour" to 14L
+            "reminder_time_hour" to 14L,
+            "reminder_interval_months" to 6L
         )
         assertInsertExecutes(insertSubscriptionRowSql(), "subscriptions", values)
     }

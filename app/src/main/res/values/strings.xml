@@ -134,6 +134,10 @@ Add your first one by tapping the button below.</string>
     <string name="settings_language_en_desc">English</string>
     <string name="settings_language_cs">Čeština</string>
     <string name="settings_language_cs_desc">Czech</string>
+    <string name="settings_language_de">Deutsch</string>
+    <string name="settings_language_de_desc">German</string>
+    <string name="settings_language_pl">Polish</string>
+    <string name="settings_language_pl_desc">Use Polish language</string>
 
     <!-- Currency -->
     <string name="currency_label">Currency</string>
@@ -160,6 +164,12 @@ Add your first one by tapping the button below.</string>
     <string name="reminder_settings_timing">Timing</string>
     <string name="reminder_settings_when">When to remind</string>
     <string name="reminder_settings_time">Reminder time</string>
+
+    <!-- Periodic reminders (INDEFINITE contracts) -->
+    <string name="reminder_interval_title">Reminder interval</string>
+    <string name="reminder_interval_3_months">Every 3 months</string>
+    <string name="reminder_interval_6_months">Every 6 months</string>
+    <string name="reminder_interval_12_months">Every 12 months</string>
 
     <!-- Reminder History -->
     <string name="reminder_history_title">Reminder history</string>

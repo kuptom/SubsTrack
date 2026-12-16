@@ -1,0 +1,513 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SubsTrack</string>
+    <string name="yearly_costs">Koszty roczne</string>
+    <string name="overview_label">Przegląd</string>
+    <string name="no_active_costs">Brak aktywnych usług</string>
+    <string name="costs_summary">%1$d usług · %2$d walut · razem %3$s</string>
+    <string name="grand_total_annual">Koszt roczny</string>
+    <string name="add_subscription">Dodaj subskrypcję</string>
+    <string name="subscription_name">Nazwa usługi</string>
+    <string name="subscription_cost">Cena</string>
+    <string name="subscription_period">Okres</string>
+    <string name="period_monthly">Miesięcznie</string>
+    <string name="period_yearly">Rocznie</string>
+    <string name="save">Zapisz</string>
+    <string name="cancel">Anuluj</string>
+    <string name="delete">Trwale usuń</string>
+    <string name="confirm_delete_title">Trwale usunąć subskrypcję?</string>
+    <string name="confirm_delete_message">Tej operacji nie można cofnąć. Subskrypcja zostanie trwale usunięta ze wszystkich rekordów.</string>
+    <string name="delete_confirm_button">Trwale usuń</string>
+    <string name="yes">Tak</string>
+    <string name="no">Nie</string>
+    <string name="no_subscriptions">Nie masz jeszcze żadnych subskrypcji.
+Dodaj pierwszą, dotykając przycisku poniżej.</string>
+    <string name="error_enter_valid_cost">Wprowadź poprawną cenę</string>
+    <string name="per_year_suffix">/rok</string>
+    <string name="ok">OK</string>
+    <string name="error_service_name_empty">Nazwa usługi nie może być pusta</string>
+    <string name="edit">Edytuj</string>
+    <string name="edit_subscription_title">Edytuj %1$s</string>
+    <string name="subscription_start_date">Data rozpoczęcia</string>
+    <!-- Reminder settings -->
+    <string name="reminder_label">Kiedy ma zostać przypomniano o subskrypcji?</string>
+    <string name="reminder_one_week">1 tydzień</string>
+    <string name="reminder_two_weeks">2 tygodnie</string>
+    <string name="reminder_thirty_days">30 dni</string>
+    <string name="reminder_sixty_days">60 dni</string>
+    <string name="reminder_custom">Własny</string>
+    <string name="reminder_help">Wybierz, ile dni przed końcem umowy chcesz otrzymywać przypomnienia.
+
+💡 Usługi miesięczne zwykle wymagają 14 dni, roczne 30+ dni.</string>
+    <string name="reminder_custom_days">Liczba dni (1–90)</string>
+    <string name="days_before_prolongation">Dni przed końcem umowy na przypomnienia</string>
+
+    <!-- Notification -->
+    <string name="notification_prolongation_title">Nadchodzący koniec subskrypcji</string>
+    <string name="notification_prolongation_content">%1$s: Płatność za %2$d dni (%3$s). Czy trzeba anulować?</string>
+    <plurals name="prolongation_upcoming">
+        <item quantity="one">Odnowienie za %d dzień</item>
+        <item quantity="few">Odnowienie za %d dni</item>
+        <item quantity="many">Odnowienie za %d dni</item>
+        <item quantity="other">Odnowienie za %d dni</item>
+    </plurals>
+    <string name="prolongation_today">Odnowienie dziś!</string>
+    <string name="setup_notification_reminder">Skonfiguruj przypomnienie o przedłużeniu</string>
+    <string name="notification_channel_name">Przypomnienie o przedłużeniu subskrypcji</string>
+    <string name="cancel_action">Anuluj</string>
+
+    <!-- Notification Actions -->
+    <string name="notification_action_snooze">Odłóż</string>
+    <string name="notification_action_cancel_reminders">Anuluj przypomnienia</string>
+    <string name="notification_label_reminder">Przypomnienie</string>
+    <string name="notification_action_restore">Przywróć</string>
+    <string name="notification_undo_title">Usługa anulowana</string>
+    <string name="notification_confirm_terminate_title">Anulować %1$s?</string>
+    <string name="notification_confirm_terminate_message">Spowoduje to zatrzymanie przypomnień i oznaczenie subskrypcji jako anulowanej.</string>
+    <string name="notification_action_confirm_cancel">Potwierdź anulowanie</string>
+    <string name="notification_action_keep">Zachowaj</string>
+
+    <!-- Snooze Picker -->
+    <string name="snooze_picker_title">Odłóż przypomnienie</string>
+    <string name="snooze_picker_description">Kiedy chcesz otrzymać kolejne przypomnienie?</string>
+
+    <!-- Terminate Confirmation -->
+    <string name="terminate_confirmation_message">Czy na pewno chcesz anulować %s? Usługa zostanie oznaczona jako zakończona i nie będą wysyłane dalsze przypomnienia. Możesz ją przywrócić w dowolnym momencie.</string>
+    <string name="terminate_confirm_button">Anuluj usługę</string>
+
+    <!-- Notification History Tab -->
+    <string name="notification_history_tab">Historia przypomnień</string>
+    <string name="notification_history_empty">Brak przypomnień.</string>
+    <string name="notification_history_sent_at">Wysłano</string>
+    <string name="notification_history_action">Akcja</string>
+    <string name="notification_history_none">Przeczytano</string>
+    <string name="notification_history_snooze">Odłożono</string>
+    <string name="notification_history_prolongate">Przedłużono</string>
+    <string name="notification_history_terminate">Anulowano</string>
+    <string name="notification_history_dismiss">Odrzucono</string>
+
+    <!-- Payment frequency -->
+    <string name="payment_frequency">Częstotliwość płatności</string>
+    <string name="payment_frequency_daily">Dziennie</string>
+    <string name="payment_frequency_weekly">Tygodniowo</string>
+    <string name="payment_frequency_monthly">Miesięcznie</string>
+    <string name="payment_frequency_yearly">Rocznie</string>
+
+    <!-- Contract duration -->
+    <string name="contract_duration">Czas trwania umowy</string>
+    <string name="contract_duration_days">Dni</string>
+    <string name="contract_duration_months">Miesiące</string>
+    <string name="contract_duration_years">Lata</string>
+    <string name="contract_duration_specific_date">Konkretna data</string>
+    <string name="contract_duration_indefinite">Bezterminowo</string>
+    <string name="contract_end_date">Data zakończenia</string>
+    <!-- Contract period selector (new UX) -->
+    <string name="contract_period_start">Rozpoczyna się</string>
+    <string name="contract_period_end">Kończy się</string>
+    <string name="contract_period_indefinite">∞ Bezterminowo</string>
+    <string name="contract_duration_label">Czas trwania</string>
+    <string name="contract_payments_label">Płatności w umowie</string>
+    <string name="contract_total_label">Razem za okres</string>
+    <string name="contract_annual_cost_label">Koszt roczny</string>
+    <string name="contract_remaining_days">Pozostało</string>
+    <string name="contract_prolongation_title">Przypomnienie o przedłużeniu</string>
+    <string name="contract_quick_presets">Szybkie opcje</string>
+
+    <!-- Updated labels -->
+    <string name="subscription_payment_amount">Kwota płatności</string>
+    <string name="select_service">Wybierz usługę</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">Wygląd</string>
+    <string name="settings_theme_label">Motyw aplikacji</string>
+    <string name="settings_theme_system">Systemowy</string>
+    <string name="settings_theme_system_desc">Użyj ustawień urządzenia</string>
+    <string name="settings_theme_light">Jasny</string>
+    <string name="settings_theme_light_desc">Zawsze używaj jasnego motywu</string>
+    <string name="settings_theme_dark">Ciemny</string>
+    <string name="settings_theme_dark_desc">Zawsze używaj ciemnego motywu</string>
+    <string name="settings_back">Wstecz</string>
+
+    <!-- Language -->
+    <string name="settings_language">Język</string>
+    <string name="settings_language_system">Domyślny systemowy</string>
+    <string name="settings_language_system_desc">Użyj języka urządzenia</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_en_desc">Angielski</string>
+    <string name="settings_language_cs">Čeština</string>
+    <string name="settings_language_cs_desc">Czeski</string>
+    <string name="settings_language_de">Deutsch</string>
+    <string name="settings_language_de_desc">Niemiecki</string>
+    <string name="settings_language_pl">Polski</string>
+    <string name="settings_language_pl_desc">Użyj polskiego języka</string>
+
+    <!-- Currency -->
+    <string name="currency_label">Waluta</string>
+    <string name="select_currency">Wybierz walutę</string>
+
+    <!-- Exchange rates / base currency -->
+    <string name="settings_exchange_rates">Kursy walut</string>
+    <string name="settings_base_currency">Waluta sum na pulpicie</string>
+    <string name="settings_base_currency_desc">Używana do przeliczania sum, gdy subskrypcje używają różnych walut</string>
+    <string name="settings_rate_format">1 %1$s = %2$s CZK</string>
+    <string name="settings_rate_label">1 %1$s = ? %2$s</string>
+    <string name="settings_rates_relative_note">Kursy względem %1$s</string>
+    <string name="settings_reset_rates">Przywróć domyślne kursy</string>
+    <string name="settings_rates_auto_save">Zmiany zapisują się automatycznie</string>
+    <string name="settings_rates_toggle_description">Rozwiń lub zwiń kursy walut</string>
+
+    <!-- Reminder Settings Dialog -->
+    <string name="reminder_settings_title">Ustawienia przypomnień</string>
+    <string name="reminder_settings_enable">Włącz przypomnienia</string>
+
+    <string name="reminder_settings_lock_screen">Pokazuj na ekranie blokady</string>
+    <string name="reminder_settings_section_reminders">Przypomnienia</string>
+
+    <string name="reminder_settings_timing">Termin</string>
+    <string name="reminder_settings_when">Kiedy przypominać</string>
+    <string name="reminder_settings_time">Godzina przypomnienia</string>
+
+    <!-- Periodic reminders (INDEFINITE contracts) -->
+    <string name="reminder_interval_title">Interwał przypomnień</string>
+    <string name="reminder_interval_3_months">Co 3 miesiące</string>
+    <string name="reminder_interval_6_months">Co 6 miesięcy</string>
+    <string name="reminder_interval_12_months">Co 12 miesięcy</string>
+
+    <!-- Reminder History -->
+    <string name="reminder_history_title">Historia przypomnień</string>
+    <string name="reminder_history_empty">Brak historii przypomnień</string>
+    <string name="reminder_history_empty_desc">Tutaj zostanie pokazana historia wysłanych przypomnień.</string>
+    <string name="reminder_history_clear">Wyczyść historię</string>
+    <string name="reminder_history_clear_confirm">Czy na pewno wyczyścić historię przypomnień?</string>
+    <string name="reminder_history_sent_at">Wysłano</string>
+    <string name="reminder_history_action">Akcja</string>
+    <string name="reminder_history_dismissed">Odłożono</string>
+    <string name="reminder_history_viewed">Obejrzano</string>
+
+    <!-- Notification Channels -->
+    <string name="channel_general">Przypomnienia o subskrypcjach</string>
+    <string name="channel_general_desc">Przypomnienie wysyłane w skonfigurowany dzień wyzwalacza</string>
+    <string name="channel_action">Wymaga reakcji</string>
+    <string name="channel_action_desc">Powiadomienia wymagające natychmiastowej reakcji</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_reminder_history">Historia przypomnień</string>
+    <string name="settings_history_desc">Zobacz historię zdarzeń subskrypcji</string>
+    <string name="settings_test_notification">Testowe powiadomienie</string>
+    <string name="settings_test_notification_desc">Pokazuje testowe powiadomienie, aby sprawdzić, czy działa</string>
+    <string name="settings_sending_test_notification">Wysyłanie testowego powiadomienia...</string>
+    <string name="settings_notification_sent">Powiadomienie wysłane ✓</string>
+    <string name="settings_notification_error">Błąd: %s</string>
+    <string name="settings_test_notification_title">🧪 TEST — to jest testowe przypomnienie</string>
+    <string name="settings_test_notification_body">Tak będą wyglądać powiadomienia przypomnień.</string>
+
+    <!-- Reminder status / CTA -->
+    <string name="reminder_sent">PRZYPOMNIENIE WYSŁANE</string>
+    <string name="reminder_active">Przypomnienie aktywne</string>
+    <plurals name="reminder_in_days">
+        <item quantity="one">Przypomnienie za %1$d dzień</item>
+        <item quantity="few">Przypomnienie za %1$d dni</item>
+        <item quantity="many">Przypomnienie za %1$d dni</item>
+        <item quantity="other">Przypomnienie za %1$d dni</item>
+    </plurals>
+    <string name="add_first_subscription">Dodaj subskrypcję</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_segment_year">Rok</string>
+    <string name="dashboard_segment_month">Miesiąc</string>
+    <string name="dashboard_segment_week">Tydzień</string>
+    <string name="dashboard_segment_all">Wszystko</string>
+    <string name="dashboard_year_title">Rok</string>
+    <string name="dashboard_month_title">Miesiąc</string>
+    <string name="dashboard_week_title">Ten tydzień</string>
+    <string name="dashboard_all_title">Cały czas</string>
+    <plurals name="dashboard_active_subs">
+        <item quantity="one">%1$d aktywna usługa</item>
+        <item quantity="few">%1$d aktywne usługi</item>
+        <item quantity="many">%1$d aktywnych usług</item>
+        <item quantity="other">%1$d aktywnej usługi</item>
+    </plurals>
+    <plurals name="dashboard_month_ending">
+        <item quantity="one">%1$d umowa kończy się w tym miesiącu</item>
+        <item quantity="few">%1$d umowy kończą się w tym miesiącu</item>
+        <item quantity="many">%1$d umów kończy się w tym miesiącu</item>
+        <item quantity="other">%1$d umowy kończą się w tym miesiącu</item>
+    </plurals>
+    <plurals name="dashboard_tracked_count">
+        <item quantity="one">%1$d usługa śledzona</item>
+        <item quantity="few">%1$d usługi śledzone</item>
+        <item quantity="many">%1$d usług śledzonych</item>
+        <item quantity="other">%1$d usługi śledzone</item>
+    </plurals>
+    <string name="dashboard_month_ending_title">Wygasające w tym miesiącu</string>
+    <string name="dashboard_no_month_ending">Brak wygasień w tym miesiącu</string>
+    <string name="dashboard_year_total">Koszt roczny</string>
+    <string name="dashboard_month_total">Koszt miesięczny</string>
+    <string name="dashboard_active_count">%1$d aktywne</string>
+    <string name="dashboard_top_by_annual">Najlepsze usługi rocznie</string>
+    <string name="dashboard_top_by_monthly">Najlepsze usługi miesięcznie</string>
+    <string name="dashboard_top_lifetime">Najlepsze usługi według kosztu całkowitego</string>
+    <string name="dashboard_empty">Brak subskrypcji</string>
+    <string name="dashboard_today">Dziś</string>
+    <plurals name="dashboard_in_days">
+        <item quantity="one">za %1$d dzień</item>
+        <item quantity="few">za %1$d dni</item>
+        <item quantity="many">za %1$d dni</item>
+        <item quantity="other">za %1$d dni</item>
+    </plurals>
+    <string name="dashboard_more">+%1$d więcej</string>
+    <string name="dashboard_chart_projected_total">Przewidywana suma</string>
+    <string name="dashboard_chart_paid_so_far">Zapłacone dotąd</string>
+    <string name="dashboard_row_paid_label">(%1$s zapłacone)</string>
+    <string name="dashboard_top_by_week">Najlepsze usługi tygodniowo</string>
+    <string name="dashboard_year_header">%1$s %2$d</string>
+    <string name="dashboard_month_header_pattern">MMMM yyyy</string>
+    <string name="dashboard_collapse">Zwiń pulpit</string>
+    <string name="dashboard_expand">Rozwiń pulpit</string>
+    <string name="sort_title">Sortuj usługi</string>
+    <string name="sort_filter_title">Sortuj i filtruj</string>
+    <string name="filter_title">Filtr</string>
+    <string name="filter_all">Wszystko</string>
+    <string name="filter_currency_title">Waluta</string>
+    <string name="filter_empty_title">Żadne subskrypcje nie pasują do filtra</string>
+    <string name="filter_reset">Zresetuj filtr</string>
+    <string name="sort_section_title">Sortuj</string>
+    <string name="status_active">Aktywna</string>
+    <string name="sort_expiry_date">Data zakończenia umowy</string>
+    <string name="sort_name">Nazwa</string>
+    <string name="sort_price">Cena (miesięcznie)</string>
+    <string name="sort_frequency">Częstotliwość płatności</string>
+    <string name="sort_ascending">Rosnąco</string>
+    <string name="sort_descending">Malejąco</string>
+
+    <!-- Duration / presets / misc -->
+    <string name="ended">Zakończona</string>
+    <string name="expires_today">Wygasa dziś</string>
+    <string name="preset_months">%d mies.</string>
+    <string name="duration_years_months">%1$s i %2$s</string>
+    <string name="search_hint">Szukaj usługi...</string>
+    <string name="search_placeholder">Np. Netflix, Spotify, 🎵</string>
+    <string name="clear_search">Wyczyść wyszukiwanie</string>
+    <string name="add_custom_service">Dodaj własną usługę</string>
+    <string name="custom_service">Własna usługa</string>
+    <string name="custom_service_name_hint">Wprowadź nazwę własnej usługi</string>
+    <string name="apply_service">Zastosuj usługę</string>
+    <string name="save_service">Zapisz usługę</string>
+    <string name="service_other">Inne</string>
+
+    <!-- Money input -->
+    <string name="money_change_currency">Zmień walutę, obecnie %1$s (%2$s)</string>
+
+    <!-- Notification group and summary -->
+    <string name="notification_more_count">+%d więcej</string>
+
+    <!-- Notification message templates -->
+    <plurals name="notification_message_general">
+        <item quantity="one">%1$s kończy się za %2$d dzień (%3$s).
+Masz czas, aby anulować lub przedłużyć.</item>
+        <item quantity="few">%1$s kończy się za %2$d dni (%3$s).
+Masz czas, aby anulować lub przedłużyć.</item>
+        <item quantity="many">%1$s kończy się za %2$d dni (%3$s).
+Masz czas, aby anulować lub przedłużyć.</item>
+        <item quantity="other">%1$s kończy się za %2$d dni (%3$s).
+Masz czas, aby anulować lub przedłużyć.</item>
+    </plurals>
+    <plurals name="notification_message_14">
+        <item quantity="one">%1$s: pozostał %2$d dzień. Rozważ anulowanie lub przedłużenie.</item>
+        <item quantity="few">%1$s: pozostały %2$d dni. Rozważ anulowanie lub przedłużenie.</item>
+        <item quantity="many">%1$s: pozostały %2$d dni. Rozważ anulowanie lub przedłużenie.</item>
+        <item quantity="other">%1$s: pozostały %2$d dni. Rozważ anulowanie lub przedłużenie.</item>
+    </plurals>
+    <plurals name="notification_message_7">
+        <item quantity="one">%1$s kończy się za %2$d dzień! Ostatnia szansa na anulowanie.</item>
+        <item quantity="few">%1$s kończy się za %2$d dni! Ostatnia szansa na anulowanie.</item>
+        <item quantity="many">%1$s kończy się za %2$d dni! Ostatnia szansa na anulowanie.</item>
+        <item quantity="other">%1$s kończy się za %2$d dni! Ostatnia szansa na anulowanie.</item>
+    </plurals>
+    <plurals name="notification_message_3">
+        <item quantity="one">Pozostał tylko %1$d dzień! Rozważ przedłużenie lub natychmiastowe anulowanie.</item>
+        <item quantity="few">Pozostały tylko %1$d dni! Rozważ przedłużenie lub natychmiastowe anulowanie.</item>
+        <item quantity="many">Pozostały tylko %1$d dni! Rozważ przedłużenie lub natychmiastowe anulowanie.</item>
+        <item quantity="other">Pozostały tylko %1$d dni! Rozważ przedłużenie lub natychmiastowe anulowanie.</item>
+    </plurals>
+    <string name="notification_message_final">%1$s kończy się dziś (%2$s)!
+Odnow je teraz lub anuluj, aby uniknąć niechcianych opłat.</string>
+
+    <!-- Action details -->
+    <string name="action_details_snooze_until">Odłożono do %1$s</string>
+    <string name="action_details_snooze_7d">Odłożono na 7 dni</string>
+    <string name="action_details_snooze_30d">Odłożono na 30 dni</string>
+    <plurals name="action_details_snooze_days">
+        <item quantity="one">Odłożono na %1$d dzień</item>
+        <item quantity="few">Odłożono na %1$d dni</item>
+        <item quantity="many">Odłożono na %1$d dni</item>
+        <item quantity="other">Odłożono na %1$d dni</item>
+    </plurals>
+    <string name="action_details_snooze_cancelled">Odłożenie anulowane</string>
+    <string name="action_details_snoozed_hours">Odłożono na %d godzin</string>
+    <string name="action_details_prolongated">Przedłużono o %s</string>
+    <string name="action_details_terminated">Usługa zakończona</string>
+    <string name="action_details_restored">Usługa przywrócona</string>
+
+    <!-- Reminder history screen -->
+    <string name="history_title">Historia przypomnień</string>
+    <string name="history_empty">Brak historii przypomnień</string>
+    <string name="history_unknown_service">Nieznana usługa</string>
+
+    <!-- Event history screen (Historie událostí) -->
+    <string name="event_history_title">Historia zdarzeń</string>
+    <string name="event_history_empty">Brak zdarzeń</string>
+    <string name="event_filter_all">Wszystko</string>
+    <string name="event_filter_reminders">Przypomnienia</string>
+    <string name="event_filter_subscriptions">Subskrypcje</string>
+    <string name="event_type_created">Utworzono</string>
+    <string name="event_type_edited">Edytowano</string>
+    <string name="event_type_suspended">Zawieszono</string>
+    <string name="event_type_resumed">Wznowiono</string>
+    <string name="event_type_terminated">Zakończono</string>
+    <string name="event_type_restored">Przywrócono</string>
+    <string name="event_type_deleted">Usunięto</string>
+    <string name="event_type_reminder_sent">Przypomnienie wysłane</string>
+    <string name="event_type_reminder_action">Akcja przypomnienia</string>
+    <string name="event_type_reminder_config">Ustawienia przypomnień</string>
+    <string name="history_action_sent">Wysłano</string>
+    <string name="history_action_none">Obejrzano</string>
+    <string name="history_action_snooze">Odłożono</string>
+    <string name="history_action_prolongate">Przedłużono</string>
+    <string name="history_action_terminate">Zakończono</string>
+    <string name="history_action_reactivate">Wznowiono</string>
+    <string name="history_action_restore">Przywrócono</string>
+    <string name="history_action_dismiss">Odrzucono</string>
+    <!-- Subscription actions sheet -->
+    <string name="actions_prolong_period">Przedłuż o 1 okres</string>
+    <string name="prolong_dialog_title">Przedłuż o 1 okres</string>
+    <string name="prolong_dialog_new_end_date">Nowa data zakończenia: %1$s</string>
+    <string name="prolong_confirm_button">Przedłuż</string>
+    <plurals name="prolong_extra_days">
+        <item quantity="one">%d dzień extra</item>
+        <item quantity="few">%d dni extra</item>
+        <item quantity="many">%d dni extra</item>
+        <item quantity="other">%d dni extra</item>
+    </plurals>
+    <string name="actions_snooze_reminder">Odłóż przypomnienie</string>
+    <string name="actions_snooze_tomorrow_noon">Jutro w południe</string>
+    <string name="actions_snooze_tomorrow">Odłóż do jutra</string>
+    <string name="actions_snooze_7_days">Za 7 dni</string>
+    <string name="actions_snooze_30_days">Za 30 dni</string>
+    <string name="actions_terminate">Anuluj usługę (można przywrócić)</string>
+    <string name="actions_suspend">Zawieś subskrypcję</string>
+    <string name="actions_resume">Wznów subskrypcję</string>
+    <string name="actions_restore">Przywróć subskrypcję</string>
+    <string name="status_suspended">Zawieszona</string>
+    <string name="status_terminated">Zakończona</string>
+    <string name="status_warning">Okno przedłużenia</string>
+    <string name="status_urgent">Pilne</string>
+    <string name="status_expired">Wygasła</string>
+    <string name="actions_cancel_snooze">Anuluj odłożenie</string>
+    <string name="reminder_snoozed_until">Przypomnienie odłożone do %1$s</string>
+    <string name="snackbar_undo">Cofnij</string>
+    <string name="snackbar_snoozed_tomorrow">Przypomnienie odłożone do jutra o 12:00</string>
+    <string name="snackbar_snoozed_tomorrow_time">Przypomnienie odłożone do jutra o godzinie przypomnienia</string>
+    <plurals name="snackbar_snoozed_days">
+        <item quantity="one">Przypomnienie odłożone na %1$d dzień</item>
+        <item quantity="few">Przypomnienie odłożone na %1$d dni</item>
+        <item quantity="many">Przypomnienie odłożone na %1$d dni</item>
+        <item quantity="other">Przypomnienie odłożone na %1$d dni</item>
+    </plurals>
+    <string name="snackbar_prolonged">Umowa przedłużona o jeden okres rozliczeniowy</string>
+    <string name="snackbar_prolonged_until">Umowa przedłużona do %1$s</string>
+    <string name="snackbar_prolong_unavailable">Przedłużenie nie jest dostępne</string>
+    <string name="snackbar_suspended">Subskrypcja zawieszona</string>
+    <string name="snackbar_resumed">Subskrypcja wznowiona</string>
+    <string name="snackbar_restored">Subskrypcja przywrócona</string>
+    <string name="snackbar_deleted">Subskrypcja usunięta</string>
+
+    <!-- Plurals -->
+    <plurals name="duration_days">
+        <item quantity="one">%d dzień</item>
+        <item quantity="few">%d dni</item>
+        <item quantity="many">%d dni</item>
+        <item quantity="other">%d dni</item>
+    </plurals>
+    <plurals name="duration_months">
+        <item quantity="one">%d miesiąc</item>
+        <item quantity="few">%d miesiące</item>
+        <item quantity="many">%d miesięcy</item>
+        <item quantity="other">%d miesiąca</item>
+    </plurals>
+    <plurals name="duration_years">
+        <item quantity="one">%d rok</item>
+        <item quantity="few">%d lata</item>
+        <item quantity="many">%d lat</item>
+        <item quantity="other">%d roku</item>
+    </plurals>
+    <plurals name="notification_group_title">
+        <item quantity="one">1 przypomnienie</item>
+        <item quantity="few">%d przypomnienia</item>
+        <item quantity="many">%d przypomnień</item>
+        <item quantity="other">%d przypomnień</item>
+    </plurals>
+
+    <!-- Service picker / dialogs -->
+    <string name="step_1">Krok 1/2 · Usługa</string>
+    <string name="step_2">Krok 2/2 · Okres i przypomnienia</string>
+    <string name="next_button">Dalej</string>
+    <string name="back_button">Wstecz</string>
+    <string name="date_selection_title">Wybierz datę</string>
+    <string name="date_picker_title">Wybierz datę</string>
+    <string name="service_selected_placeholder">Wybierz usługę...</string>
+    <string name="open_picker">Otwórz wybór</string>
+    <string name="service_and_icon">Usługa i ikona</string>
+    <string name="service_tab">Usługa</string>
+    <string name="icon_tab">Ikona</string>
+    <string name="icon_label">Ikona:</string>
+    <string name="change">Zmień</string>
+    <string name="custom_emoji">Własna emoji</string>
+    <string name="custom_emoji_placeholder">Wprowadź emoji</string>
+    <string name="apply_icon">Zastosuj</string>
+    <!-- Backup & restore -->
+    <string name="backup_title">Kopia zapasowa i przywracanie</string>
+    <string name="backup_description">Utwórz kopię zapasową subskrypcji lub przywróć poprzednią.</string>
+    <string name="backup_card_title">Eksport</string>
+    <string name="backup_card_desc">Kopia zapasowa subskrypcji i ustawień</string>
+    <string name="backup_import_title">Import</string>
+    <string name="backup_export_desc">Utwórz kopię zapasową JSON subskrypcji, historii i preferencji.</string>
+    <string name="backup_export_button">Kopia zapasowa</string>
+    <string name="backup_export_confirm_title">Zapisać kopię zapasową danych?</string>
+    <string name="backup_export_confirm_message">Subskrypcje, historia powiadomień i preferencje zostaną zapisane do pliku JSON.
+
+Ten plik zawiera dane osobowe. Przechowuj go bezpiecznie.</string>
+    <string name="backup_export_saved">Kopia zapasowa zapisana: %1$d subskrypcji</string>
+    <string name="backup_export_failed">Eksport nie powiódł się: %1$s</string>
+    <string name="backup_never_exported">Jeszcze nie wyeksportowano</string>
+    <string name="backup_never_exported_desc">Utwórz kopię zapasową teraz, aby zapisać kopię danych.</string>
+    <string name="backup_export_last">Ostatni eksport</string>
+    <string name="backup_last_export_prefix">Ostatni eksport: %1$s</string>
+    <string name="backup_import_button">Przywróć</string>
+    <string name="backup_import_desc">Przywróć subskrypcje, historię i preferencje z pliku kopii zapasowej.</string>
+    <string name="backup_import_preview_title">Przywrócić z kopii zapasowej?</string>
+    <string name="backup_import_replace_button">Zastąp wszystkie dane</string>
+    <string name="backup_import_merge_button">Scal dane</string>
+    <string name="backup_import_confirm_title">Zastąpić wszystkie dane?</string>
+    <string name="backup_import_confirm_message">Trwale usunie to %1$d obecnych subskrypcji, a następnie zaimportuje kopię zapasową.</string>
+    <string name="backup_import_delete_warning">Usuń i przywróć</string>
+    <string name="backup_import_success">Przywrócono: %1$d subskrypcji</string>
+    <string name="backup_import_error_title">Przywracanie nie powiodło się</string>
+    <string name="backup_import_error_desc">Import zakończył się niepowodzeniem atomowo — żadne lokalne dane nie zostały zmienione. Sprawdź ostrzeżenia poniżej.</string>
+    <string name="backup_merge_confirm_title">Scalić dane?</string>
+    <string name="backup_merge_confirm_message">Kopia zapasowa zostanie scalona z obecnymi danymi. Wpisy o pasujących identyfikatorach zostaną pominięte.</string>
+    <string name="backup_cannot_read">Nie można odczytać wybranego pliku.</string>
+    <string name="backup_invalid_message">Nieprawidłowa kopia zapasowa</string>
+    <string name="backup_info_title">O kopiach zapasowych</string>
+    <string name="backup_info_1">Kopie zapasowe zawierają subskrypcje, historię powiadomień i preferencje (motyw, język, waluta, sortowanie).</string>
+    <string name="backup_info_2">Plik kopii zapasowej jest zapisywany lokalnie — ta aplikacja nie wysyła go nigdzie.</string>
+    <string name="backup_info_3">Przechowuj plik kopii zapasowej bezpiecznie: zawiera dane osobowe.</string>
+    <string name="backup_counts_line">Subskrypcje: %1$d</string>
+    <string name="backup_app_version_line">Wersja aplikacji: %1$s</string>
+    <string name="backup_created_at_line">Utworzono: %1$s</string>
+    <string name="backup_prefs_line">Motyw: %1$s · Język: %2$s · Waluta: %3$s · Sortowanie: %4$s</string>
+    <string name="backup_ok">OK</string>
+    <string name="backup_loading">Wczytywanie…</string>
+    <string name="backup_import_warnings_summary">%1$d ostrzeżeń — niektóre wiersze zostały pominięte</string>
+    <string name="backup_import_skipped_summary">%1$d wierszy zostało pominiętych</string>
+</resources>

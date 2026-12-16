@@ -120,6 +120,10 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="settings_language_en_desc">English</string>
     <string name="settings_language_cs">Čeština</string>
     <string name="settings_language_cs_desc">Český jazyk</string>
+    <string name="settings_language_de">Deutsch</string>
+    <string name="settings_language_de_desc">Němčina</string>
+    <string name="settings_language_pl">Polština</string>
+    <string name="settings_language_pl_desc">Použít polský jazyk</string>
 
     <!-- Currency -->
     <string name="currency_label">Měna</string>
@@ -144,6 +148,12 @@ Přidejte první klepnutím na tlačítko níže.</string>
 
     <string name="reminder_settings_when">Kdy připomenout</string>
     <string name="reminder_settings_time">Čas připomenutí</string>
+
+    <!-- Periodic reminders (INDEFINITE contracts) -->
+    <string name="reminder_interval_title">Interval připomínek</string>
+    <string name="reminder_interval_3_months">Každé 3 měsíce</string>
+    <string name="reminder_interval_6_months">Každých 6 měsíců</string>
+    <string name="reminder_interval_12_months">Každých 12 měsíců</string>
 
     <!-- Notification Channels -->
     <string name="channel_general">Připomínky k předplatným</string>

@@ -9,7 +9,9 @@ import android.os.Build
 import com.substrack.MainActivity
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionDatabase
+import com.substrack.data.getPeriodicReminderTriggerDayMillis
 import com.substrack.data.getReminderTriggerDayMillis
+import com.substrack.data.hasPeriodicReminders
 import com.substrack.data.isRemindersEnabled
 import com.substrack.receiver.NotificationActionReceiver
 import com.substrack.util.NotificationHelper
@@ -165,12 +167,22 @@ object ReminderScheduler {
      * expiry minus [Subscription.reminderDaysBefore] whole calendar days, DST-safe
      * Calendar arithmetic) plus [Subscription.reminderTimeHour] hours.
      *
-     * Returns null when reminders are disabled, the contract is INDEFINITE,
-     * reminderDaysBefore <= 0, a dismissal extends STRICTLY PAST today's reminder
-     * moment (a dismissal exactly at it is the snooze-day case and does NOT
-     * suppress), or the computed trigger is already in the past.
+     * Returns null when reminders are disabled, reminderDaysBefore <= 0, a
+     * dismissal extends STRICTLY PAST today's reminder moment (a dismissal
+     * exactly at it is the snooze-day case and does NOT suppress), or the
+     * computed trigger is already in the past.
+     *
+     * INDEFINITE contracts: on the PERIODIC path when
+     * [Subscription.hasPeriodicReminders] (positive reminderIntervalMonths) —
+     * the trigger is the next anniversary minus reminderDaysBefore, advanced to
+     * the next period when the current one has already passed. Otherwise
+     * (null/non-positive interval) the legacy behavior applies: no reminder.
      */
     fun getReminderTriggerMillis(subscription: Subscription): Long? {
+        if (subscription.hasPeriodicReminders()) {
+            if (subscription.reminderDaysBefore <= 0) return null
+            return getPeriodicReminderTriggerMillis(subscription)
+        }
         if (!subscription.isRemindersEnabled()) return null
         if (subscription.reminderDaysBefore <= 0) return null
         // Trigger day: start-of-day of expiry shifted by whole calendar days
@@ -205,6 +217,64 @@ object ReminderScheduler {
     }
 
     /**
+     * Periodic reminder trigger for INDEFINITE contracts with a positive
+     * [Subscription.reminderIntervalMonths] (see [Subscription.hasPeriodicReminders]).
+     *
+     * The trigger day comes from [Subscription.getPeriodicReminderTriggerDayMillis]
+     * (next anniversary of startDate, DST-safe Calendar arithmetic, minus
+     * reminderDaysBefore). The reminder hour is applied via Calendar — same
+     * DST-safe approach as the legacy path.
+     *
+     * Dismissal semantics mirror [getReminderTriggerMillis]: a dismissal
+     * suppresses the reminder only when it extends STRICTLY PAST today's
+     * reminder moment.
+     *
+     * If the trigger moment has already passed today (e.g. the alarm fired and
+     * this is the re-arm path), the next period is computed by adding the whole
+     * interval in months to the trigger day — Calendar arithmetic, DST-safe.
+     * Each iteration advances at least one month, so the loop always terminates
+     * with a trigger strictly in the future.
+     */
+    private fun getPeriodicReminderTriggerMillis(subscription: Subscription): Long? {
+        val interval = subscription.reminderIntervalMonths ?: return null
+        val hour = subscription.reminderTimeHour.coerceIn(0, 23)
+        // Dismissed check — identical semantics to the legacy path: compare
+        // dismissedUntil against today at reminderTimeHour (a dismissal exactly
+        // at it is the snooze-day case and does NOT suppress).
+        val todayReminderTime = Calendar.getInstance().apply {
+            timeInMillis = DateUtils.startOfDay(System.currentTimeMillis())
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        if ((subscription.dismissedUntil ?: 0L) > todayReminderTime) return null
+
+        var triggerDay = subscription.getPeriodicReminderTriggerDayMillis() ?: return null
+        while (true) {
+            // Add the reminder hour via Calendar (not raw millis arithmetic) so a
+            // DST transition on the trigger day is handled correctly.
+            val trigger = Calendar.getInstance().apply {
+                timeInMillis = triggerDay
+                set(Calendar.HOUR_OF_DAY, hour)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            if (trigger > System.currentTimeMillis()) return trigger
+            // Trigger already passed today — advance to the next period.
+            // [triggerDay] already includes the −reminderDaysBefore shift (it is
+            // "anniversary − reminderDaysBefore"), so adding the whole interval in
+            // months to it lands exactly on the next period's trigger day
+            // (Calendar month arithmetic, DST-safe). Shifting by reminderDaysBefore
+            // AGAIN here would subtract the lead time twice — do not do it.
+            val next = Calendar.getInstance().apply { timeInMillis = triggerDay }
+            next.add(Calendar.MONTH, interval)
+            triggerDay = next.timeInMillis
+        }
+    }
+
+    /**
      * Schedule the single-trigger reminder alarm for every active subscription
      * with reminders enabled, via [getReminderTriggerMillis]: one alarm per
      * subscription at expiry − reminderDaysBefore days + reminderTimeHour.
@@ -223,7 +293,9 @@ object ReminderScheduler {
                 return@launch
             }
             for (sub in subs) {
-                if (!sub.isActive || !sub.isRemindersEnabled()) continue
+                // Periodic reminders (INDEFINITE + positive interval) are included
+                // even though isRemindersEnabled() excludes INDEFINITE contracts.
+                if (!sub.isActive || (!sub.isRemindersEnabled() && !sub.hasPeriodicReminders())) continue
                 getReminderTriggerMillis(sub)?.let { trigger ->
                     scheduleReminder(context, sub.id, trigger)
                 }

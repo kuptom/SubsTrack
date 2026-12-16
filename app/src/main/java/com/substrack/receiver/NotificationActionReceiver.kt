@@ -8,6 +8,7 @@ import com.substrack.R
 import com.substrack.SubsTrackApp
 import com.substrack.data.ReminderConfig
 import com.substrack.data.daysUntilContractExpiry
+import com.substrack.data.hasPeriodicReminders
 import com.substrack.data.isReminderActive
 import com.substrack.data.isRemindersEnabled
 import com.substrack.data.isSnoozed
@@ -83,7 +84,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         Log.i(TAG, "Skipping send for inactive subscription $subscriptionId")
                         return@launch
                     }
-                    if (!subscription.isRemindersEnabled()) {
+                    // Periodic reminders (INDEFINITE + positive interval) are on
+                    // the reminder path even though isRemindersEnabled() excludes
+                    // INDEFINITE contracts.
+                    val periodic = subscription.hasPeriodicReminders()
+                    if (!periodic && !subscription.isRemindersEnabled()) {
                         Log.i(TAG, "Skipping send — reminders disabled for subscription $subscriptionId")
                         return@launch
                     }
@@ -114,18 +119,20 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         Log.i(TAG, "Skipping send — already notified today for subscription $subscriptionId")
                         return@launch
                     }
-                    val daysLeft = subscription.daysUntilContractExpiry()
-                    if (daysLeft < 0) {
-                        Log.i(TAG, "Skipping send — contract expired for subscription $subscriptionId")
-                        return@launch
-                    }
-                    // Reminder-window gate: mirrors ProlongationCheckWorker —
-                    // the alarm may be stale (armed before the user reduced
-                    // reminderDaysBefore), so only send when the contract is
-                    // inside the current reminder window.
-                    if (daysLeft > subscription.reminderDaysBefore) {
-                        Log.i(TAG, "Skipping send — outside reminder window (daysLeft=$daysLeft > ${subscription.reminderDaysBefore}) for subscription $subscriptionId")
-                        return@launch
+                    if (!periodic) {
+                        val daysLeft = subscription.daysUntilContractExpiry()
+                        if (daysLeft < 0) {
+                            Log.i(TAG, "Skipping send — contract expired for subscription $subscriptionId")
+                            return@launch
+                        }
+                        // Reminder-window gate: mirrors ProlongationCheckWorker —
+                        // the alarm may be stale (armed before the user reduced
+                        // reminderDaysBefore), so only send when the contract is
+                        // inside the current reminder window.
+                        if (daysLeft > subscription.reminderDaysBefore) {
+                            Log.i(TAG, "Skipping send — outside reminder window (daysLeft=$daysLeft > ${subscription.reminderDaysBefore}) for subscription $subscriptionId")
+                            return@launch
+                        }
                     }
                     // Single-trigger model: always use the single reminder_general
                     // channel; the label is the generic localized reminder label.
@@ -135,6 +142,16 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         context.getString(R.string.notification_label_reminder)
                     )
                     app.viewModel.markNotificationSent(subscriptionId)
+                    if (periodic) {
+                        // RE-ARM: the periodic reminder has just fired; schedule the
+                        // next period. The current trigger is at/past now, so
+                        // getReminderTriggerMillis advances to the next anniversary
+                        // period and returns a trigger strictly in the future — no
+                        // alarm loop is possible.
+                        ReminderScheduler.getReminderTriggerMillis(subscription)?.let { next ->
+                            ReminderScheduler.scheduleReminder(context, subscriptionId, next)
+                        }
+                    }
                     return@launch
                 }
 

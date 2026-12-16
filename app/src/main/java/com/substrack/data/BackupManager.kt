@@ -106,7 +106,13 @@ data class SubscriptionBackupDto(
      */
     val reminderDaysBefore: Int = 14,
     /** Hour of day (0–23) at which the reminder fires. Old backups default to 12. */
-    val reminderTimeHour: Int = 12
+    val reminderTimeHour: Int = 12,
+    /**
+     * Periodic reminder interval in months for INDEFINITE contracts (3, 6, 12).
+     * Old backups without this field import cleanly (Gson default = null → no
+     * periodic reminder, legacy behavior).
+     */
+    val reminderIntervalMonths: Int? = null
 )
 
 /**
@@ -476,7 +482,9 @@ object BackupManager {
         customReminderDays = customReminderDays,
         // Single source of truth for reminder lead time (single-trigger model).
         reminderDaysBefore = reminderDaysBefore,
-        reminderTimeHour = reminderTimeHour
+        reminderTimeHour = reminderTimeHour,
+        // Periodic reminder interval (INDEFINITE contracts); null = legacy behavior.
+        reminderIntervalMonths = reminderIntervalMonths
     )
 
     private fun SubscriptionEvent.toBackupDto() = SubscriptionEventBackupDto(
@@ -530,7 +538,9 @@ object BackupManager {
         reminderType = ReminderType.valueOf(reminderType),
         customReminderDays = customReminderDays,
         reminderDaysBefore = reminderDaysBefore.coerceAtLeast(0),
-        reminderTimeHour = reminderTimeHour.coerceIn(0, 23)
+        reminderTimeHour = reminderTimeHour.coerceIn(0, 23),
+        // Non-positive or absent interval → null (no periodic reminders).
+        reminderIntervalMonths = reminderIntervalMonths?.takeIf { it > 0 }
     )
 
     /** Parses a DTO to an entity, or null (with a warning) when enums are unknown. */

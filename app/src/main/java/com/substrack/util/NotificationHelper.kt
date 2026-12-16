@@ -169,9 +169,11 @@ object NotificationHelper {
      *
      * Action buttons are offered ONLY while the subscription's reminder is active
      * ([Subscription.isReminderActive] — the same shared gate as the actions sheet).
-     * When the reminder is inactive (reminders disabled, INDEFINITE contract, or
-     * contract expired) the notification carries no action buttons; the content
-     * intent still opens the app to the subscription.
+     * When the reminder is inactive (reminders disabled, or a finite contract
+     * expired/outside its reminder window) the notification carries no action
+     * buttons; the content intent still opens the app to the subscription.
+     * Periodic INDEFINITE subscriptions are always "active" per the shared gate
+     * (their trigger day is re-armed), so they always get the buttons.
      *
      * New single-trigger model — two direct broadcast actions:
      *  - Snooze: dismiss until tomorrow at the subscription's reminderTimeHour

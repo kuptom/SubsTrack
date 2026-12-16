@@ -471,8 +471,10 @@ fun SubsTrackApp(
             initialConfig = initialConfig,
             initialDaysBefore = sub.reminderDaysBefore,
             initialTimeHour = sub.reminderTimeHour,
+            isIndefinite = sub.contractDurationType == ContractDurationType.INDEFINITE,
+            initialIntervalMonths = sub.reminderIntervalMonths,
             onDismiss = { showReminderSettings = null },
-            onConfirm = { config, daysBefore, timeHour ->
+            onConfirm = { config, daysBefore, timeHour, intervalMonths ->
                 scope.launch {
                     // Save the updated reminder config to database
                     viewModel.updateReminderConfig(sub.id, config)
@@ -480,6 +482,11 @@ fun SubsTrackApp(
                     // alarm so the new timing takes effect (same pattern as the prolong
                     // action).
                     viewModel.updateReminderSettings(sub.id, daysBefore, timeHour)
+                    // INDEFINITE contracts: persist the periodic reminder interval
+                    // (3/6/12 months); null clears it (legacy — no reminder).
+                    if (sub.contractDurationType == ContractDurationType.INDEFINITE) {
+                        viewModel.updateReminderInterval(sub.id, intervalMonths)
+                    }
                     ReminderScheduler.cancelReminder(context, sub.id)
                     ReminderScheduler.scheduleAllReminders(context, viewModel)
                 }
@@ -541,7 +548,7 @@ fun SubsTrackApp(
         if (showAddDialog) {
             AddSubscriptionDialog(
                 onDismiss = { showAddDialog = false },
-                onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, icon, currency ->
+                onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, reminderIntervalMonths, icon, currency ->
                     scope.launch {
                         viewModel.insert(
                             Subscription(
@@ -558,6 +565,9 @@ fun SubsTrackApp(
                                 reminderType = reminderType,
                                 customReminderDays = customReminderDays,
                                 reminderDaysBefore = reminderType.getReminderDays(customReminderDays),
+                                // Periodic reminder interval — only INDEFINITE contracts
+                                // use it (finite contracts always get null).
+                                reminderIntervalMonths = if (contractDurationType == ContractDurationType.INDEFINITE) reminderIntervalMonths else null,
                                 icon = icon,
                                 currency = currency
                             )
@@ -574,7 +584,7 @@ fun SubsTrackApp(
             EditSubscriptionDialog(
                 subscription = sub,
                 onDismiss = { editingSubscriptionId = null },
-                onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, icon, currency ->
+                onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, reminderIntervalMonths, icon, currency ->
                     scope.launch {
                         // Copy the existing subscription and override only the fields
                         // the wizard edits, so reminder/snooze state (dismissedUntil,
@@ -595,6 +605,10 @@ fun SubsTrackApp(
                                 reminderType = reminderType,
                                 customReminderDays = customReminderDays,
                                 reminderDaysBefore = reminderType.getReminderDays(customReminderDays),
+                                // Periodic reminder interval — only INDEFINITE contracts
+                                // use it; switching a finite contract to INDEFINITE (or
+                                // vice versa) clears/sets the interval accordingly.
+                                reminderIntervalMonths = if (contractDurationType == ContractDurationType.INDEFINITE) reminderIntervalMonths else null,
                                 icon = icon,
                                 currency = currency
                             )
@@ -1321,6 +1335,8 @@ fun ContractPeriodSelector(
     reminderType: ReminderType,
     customReminderDays: Int?,
     onReminderTypeChanged: (ReminderType, Int?) -> Unit,
+    reminderIntervalMonths: Int?,
+    onReminderIntervalChanged: (Int?) -> Unit,
     paymentFrequency: PaymentFrequency,
     paymentAmount: Double,
     currency: Currency = Currency.CZK
@@ -1611,6 +1627,34 @@ fun ContractPeriodSelector(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
 
+                val isIndefiniteContract = endDate == null || endDate == Long.MAX_VALUE
+                if (isIndefiniteContract) {
+                    // INDEFINITE contracts: periodic reminder interval chips — the
+                    // same options as ReminderSettingsDialog. The reminder fires
+                    // reminderDaysBefore days before each anniversary of startDate.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf(3, 6, 12).forEach { months ->
+                            FilterChip(
+                                selected = reminderIntervalMonths == months,
+                                onClick = { onReminderIntervalChanged(months) },
+                                label = {
+                                    Text(
+                                        when (months) {
+                                            3 -> stringResource(R.string.reminder_interval_3_months)
+                                            6 -> stringResource(R.string.reminder_interval_6_months)
+                                            else -> stringResource(R.string.reminder_interval_12_months)
+                                        }
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                } else {
                 // Reminder type options (row-based, same pattern as Quick Presets).
                 // Presets are derived from the shared ReminderType.presets list so this
                 // wizard and the reminder settings dialog can never drift.
@@ -1695,6 +1739,7 @@ fun ContractPeriodSelector(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                } // end of else — finite contracts keep the days-before presets
             }
         }
     }
@@ -1755,11 +1800,12 @@ private fun SubscriptionFormModal(
     startEndDate: Long?,
     startReminderType: ReminderType,
     startCustomReminderDays: Int?,
+    startReminderIntervalMonths: Int?,
     startSelectedServiceIcon: String,
     startSelectedCurrency: String,
     isStartDateEditable: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderType: ReminderType, customReminderDays: Int?, icon: String, currency: String) -> Unit
+    onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderType: ReminderType, customReminderDays: Int?, reminderIntervalMonths: Int?, icon: String, currency: String) -> Unit
 ) {
     // rememberSaveable keeps the whole draft across configuration changes and
     // process death (all value types below are auto-savable, enums included).
@@ -1771,6 +1817,8 @@ private fun SubscriptionFormModal(
     var endDate by rememberSaveable { mutableStateOf(startEndDate) }
     var reminderType by rememberSaveable { mutableStateOf(startReminderType) }
     var customReminderDays by rememberSaveable { mutableStateOf(startCustomReminderDays) }
+    // Periodic reminder interval (months) — only meaningful for INDEFINITE contracts.
+    var reminderIntervalMonths by rememberSaveable { mutableStateOf(startReminderIntervalMonths) }
     var nameError by rememberSaveable { mutableStateOf(false) }
     var costError by rememberSaveable { mutableStateOf(false) }
     var selectedServiceIcon by rememberSaveable { mutableStateOf(startSelectedServiceIcon) }
@@ -1928,6 +1976,8 @@ private fun SubscriptionFormModal(
                                 reminderType = newType
                                 customReminderDays = customDays
                             },
+                            reminderIntervalMonths = reminderIntervalMonths,
+                            onReminderIntervalChanged = { reminderIntervalMonths = it },
                             paymentFrequency = paymentFrequency,
                             paymentAmount = paymentAmount.toDoubleOrNull() ?: 0.0,
                             currency = Currency.fromCode(selectedCurrency)
@@ -1979,6 +2029,7 @@ private fun SubscriptionFormModal(
                                     startDateValue,
                                     reminderType,
                                     customReminderDays,
+                                    reminderIntervalMonths,
                                     selectedServiceIcon,
                                     selectedCurrency
                                 )
@@ -1998,7 +2049,7 @@ private fun SubscriptionFormModal(
 @Composable
 fun AddSubscriptionDialog(
     onDismiss: () -> Unit,
-    onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderType: ReminderType, customReminderDays: Int?, icon: String, currency: String) -> Unit
+    onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderType: ReminderType, customReminderDays: Int?, reminderIntervalMonths: Int?, icon: String, currency: String) -> Unit
 ) {
     SubscriptionFormModal(
         title = stringResource(R.string.add_subscription),
@@ -2009,6 +2060,7 @@ fun AddSubscriptionDialog(
         startEndDate = null,
         startReminderType = ReminderType.TWO_WEEKS,
         startCustomReminderDays = null,
+        startReminderIntervalMonths = null,
         startSelectedServiceIcon = "",
         startSelectedCurrency = CurrencyPreference.getLastCurrency(LocalContext.current),
         isStartDateEditable = true,
@@ -2021,7 +2073,7 @@ fun AddSubscriptionDialog(
 fun EditSubscriptionDialog(
     subscription: Subscription,
     onDismiss: () -> Unit,
-    onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderType: ReminderType, customReminderDays: Int?, icon: String, currency: String) -> Unit
+    onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderType: ReminderType, customReminderDays: Int?, reminderIntervalMonths: Int?, icon: String, currency: String) -> Unit
 ) {
     SubscriptionFormModal(
         title = stringResource(R.string.edit_subscription_title, subscription.name),
@@ -2037,6 +2089,7 @@ fun EditSubscriptionDialog(
         ).takeIf { it != Long.MAX_VALUE },
         startReminderType = subscription.reminderType,
         startCustomReminderDays = subscription.customReminderDays,
+        startReminderIntervalMonths = subscription.reminderIntervalMonths,
         startSelectedServiceIcon = subscription.icon,
         startSelectedCurrency = subscription.currency,
         isStartDateEditable = true,

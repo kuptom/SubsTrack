@@ -58,13 +58,13 @@ interface SubscriptionDao {
              contract_duration_type, contract_duration_value, contract_end_date,
              icon, currency, dismissed_until, last_notified_date,
              reminders_enabled, reminder_type, custom_reminder_days,
-             reminder_days_before, reminder_time_hour)
+             reminder_days_before, reminder_time_hour, reminder_interval_months)
         VALUES
             (:id, :name, :paymentAmount, :status, :startDate, :paymentFrequency,
              :contractDurationType, :contractDurationValue, :contractEndDate,
              :icon, :currency, :dismissedUntil, :lastNotifiedDate,
              :remindersEnabled, :reminderType, :customReminderDays,
-             :reminderDaysBefore, :reminderTimeHour)
+             :reminderDaysBefore, :reminderTimeHour, :reminderIntervalMonths)
         """
     )
     suspend fun insertSubscriptionRow(
@@ -85,7 +85,8 @@ interface SubscriptionDao {
         reminderType: String,
         customReminderDays: Int?,
         reminderDaysBefore: Int,
-        reminderTimeHour: Int
+        reminderTimeHour: Int,
+        reminderIntervalMonths: Int?
     ): Long
 
     /**
@@ -117,7 +118,8 @@ interface SubscriptionDao {
                 reminderType = sub.reminderType.name,
                 customReminderDays = sub.customReminderDays,
                 reminderDaysBefore = sub.reminderDaysBefore,
-                reminderTimeHour = sub.reminderTimeHour
+                reminderTimeHour = sub.reminderTimeHour,
+                reminderIntervalMonths = sub.reminderIntervalMonths
             )
             subCount++
         }
@@ -153,7 +155,8 @@ interface SubscriptionDao {
                 reminderType = sub.reminderType.name,
                 customReminderDays = sub.customReminderDays,
                 reminderDaysBefore = sub.reminderDaysBefore,
-                reminderTimeHour = sub.reminderTimeHour
+                reminderTimeHour = sub.reminderTimeHour,
+                reminderIntervalMonths = sub.reminderIntervalMonths
             )
             subCount++
         }

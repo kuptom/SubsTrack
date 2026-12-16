@@ -1,0 +1,477 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SubsTrack</string>
+    <string name="yearly_costs">Jahreskosten</string>
+    <string name="overview_label">Übersicht</string>
+    <string name="no_active_costs">Noch keine aktiven Dienste</string>
+    <string name="costs_summary">%1$d Dienste · %2$d Währungen · gesamt %3$s</string>
+    <string name="grand_total_annual">Jahreskosten</string>
+    <string name="add_subscription">Abonnement hinzufügen</string>
+    <string name="subscription_name">Dienstname</string>
+    <string name="subscription_cost">Preis</string>
+    <string name="subscription_period">Zeitraum</string>
+    <string name="period_monthly">Monatlich</string>
+    <string name="period_yearly">Jährlich</string>
+    <string name="save">Speichern</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="delete">Endgültig löschen</string>
+    <string name="confirm_delete_title">Abonnement endgültig löschen?</string>
+    <string name="confirm_delete_message">Diese Aktion kann nicht rückgängig gemacht werden. Das Abonnement wird dauerhaft aus allen Aufzeichnungen entfernt.</string>
+    <string name="delete_confirm_button">Endgültig löschen</string>
+    <string name="yes">Ja</string>
+    <string name="no">Nein</string>
+    <string name="no_subscriptions">Sie haben noch keine Abonnements.
+Tippen Sie auf die Schaltfläche unten, um Ihr erstes hinzuzufügen.</string>
+    <string name="error_enter_valid_cost">Geben Sie einen gültigen Preis ein</string>
+    <string name="per_year_suffix">/Jahr</string>
+    <string name="ok">OK</string>
+    <string name="error_service_name_empty">Der Dienstname darf nicht leer sein</string>
+    <string name="edit">Bearbeiten</string>
+    <string name="edit_subscription_title">%1$s bearbeiten</string>
+    <string name="subscription_start_date">Startdatum</string>
+    <!-- Reminder settings -->
+    <string name="reminder_label">Wann soll an das Abonnement erinnert werden?</string>
+    <string name="reminder_one_week">1 Woche</string>
+    <string name="reminder_two_weeks">2 Wochen</string>
+    <string name="reminder_thirty_days">30 Tage</string>
+    <string name="reminder_sixty_days">60 Tage</string>
+    <string name="reminder_custom">Benutzerdefiniert</string>
+    <string name="reminder_help">Wählen Sie aus, wie viele Tage vor Vertragsende Sie erinnert werden möchten.
+
+💡 Monatliche Dienste benötigen in der Regel 14 Tage, jährliche 30+ Tage.</string>
+    <string name="reminder_custom_days">Anzahl der Tage (1–90)</string>
+    <string name="days_before_prolongation">Tage vor Vertragsende für Erinnerungen</string>
+
+    <!-- Notification -->
+    <string name="notification_prolongation_title">Bevorstehendes Vertragsende</string>
+    <string name="notification_prolongation_content">%1$s: Verlängerung in %2$d Tagen (%3$s). Möchten Sie kündigen?</string>
+    <plurals name="prolongation_upcoming">
+        <item quantity="one">Verlängerung in %d Tag</item>
+        <item quantity="other">Verlängerung in %d Tagen</item>
+    </plurals>
+    <string name="prolongation_today">Verlängerung heute!</string>
+    <string name="setup_notification_reminder">Verlängerungserinnerung einrichten</string>
+    <string name="notification_channel_name">Erinnerung an Vertragsverlängerung</string>
+    <string name="cancel_action">Abbrechen</string>
+
+    <!-- Notification Actions -->
+    <string name="notification_action_snooze">Später erinnern</string>
+    <string name="notification_action_cancel_reminders">Erinnerungen abbrechen</string>
+    <string name="notification_label_reminder">Erinnerung</string>
+    <string name="notification_action_restore">Wiederherstellen</string>
+    <string name="notification_undo_title">Dienst gekündigt</string>
+    <string name="notification_confirm_terminate_title">%1$s kündigen?</string>
+    <string name="notification_confirm_terminate_message">Dies stoppt die Erinnerungen und markiert das Abonnement als gekündigt.</string>
+    <string name="notification_action_confirm_cancel">Kündigung bestätigen</string>
+    <string name="notification_action_keep">Behalten</string>
+
+    <!-- Snooze Picker -->
+    <string name="snooze_picker_title">Erinnerung später stellen</string>
+    <string name="snooze_picker_description">Wann möchten Sie die nächste Erinnerung erhalten?</string>
+
+    <!-- Terminate Confirmation -->
+    <string name="terminate_confirmation_message">Sind Sie sicher, dass Sie %s kündigen möchten? Der Dienst wird als gekündigt markiert und es werden keine weiteren Erinnerungen gesendet. Sie können ihn jederzeit wiederherstellen.</string>
+    <string name="terminate_confirm_button">Dienst kündigen</string>
+
+    <!-- Notification History Tab -->
+    <string name="notification_history_tab">Erinnerungsverlauf</string>
+    <string name="notification_history_empty">Noch keine Erinnerungen.</string>
+    <string name="notification_history_sent_at">Gesendet</string>
+    <string name="notification_history_action">Aktion</string>
+    <string name="notification_history_none">Gelesen</string>
+    <string name="notification_history_snooze">Pausiert</string>
+    <string name="notification_history_prolongate">Verlängert</string>
+    <string name="notification_history_terminate">Gekündigt</string>
+    <string name="notification_history_dismiss">Verworfen</string>
+
+    <!-- Payment frequency -->
+    <string name="payment_frequency">Zahlungsintervall</string>
+    <string name="payment_frequency_daily">Täglich</string>
+    <string name="payment_frequency_weekly">Wöchentlich</string>
+    <string name="payment_frequency_monthly">Monatlich</string>
+    <string name="payment_frequency_yearly">Jährlich</string>
+
+    <!-- Contract duration -->
+    <string name="contract_duration">Vertragslaufzeit</string>
+    <string name="contract_duration_days">Tage</string>
+    <string name="contract_duration_months">Monate</string>
+    <string name="contract_duration_years">Jahre</string>
+    <string name="contract_duration_specific_date">Konkretes Datum</string>
+    <string name="contract_duration_indefinite">Unbefristet</string>
+    <string name="contract_end_date">Enddatum</string>
+    <!-- Contract period selector (new UX) -->
+    <string name="contract_period_start">Beginnt</string>
+    <string name="contract_period_end">Endet</string>
+    <string name="contract_period_indefinite">∞ Unbefristet</string>
+    <string name="contract_duration_label">Laufzeit</string>
+    <string name="contract_payments_label">Zahlungen im Vertrag</string>
+    <string name="contract_total_label">Gesamt für den Zeitraum</string>
+    <string name="contract_annual_cost_label">Jahreskosten</string>
+    <string name="contract_remaining_days">Verbleibend</string>
+    <string name="contract_prolongation_title">Verlängerungserinnerung</string>
+    <string name="contract_quick_presets">Schnellauswahl</string>
+
+    <!-- Updated labels -->
+    <string name="subscription_payment_amount">Zahlungsbetrag</string>
+    <string name="select_service">Dienst auswählen</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">Darstellung</string>
+    <string name="settings_theme_label">App-Design</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_system_desc">Die Geräteeinstellungen verwenden</string>
+    <string name="settings_theme_light">Hell</string>
+    <string name="settings_theme_light_desc">Immer das helle Design verwenden</string>
+    <string name="settings_theme_dark">Dunkel</string>
+    <string name="settings_theme_dark_desc">Immer das dunkle Design verwenden</string>
+    <string name="settings_back">Zurück</string>
+
+    <!-- Language -->
+    <string name="settings_language">Sprache</string>
+    <string name="settings_language_system">Systemstandard</string>
+    <string name="settings_language_system_desc">Die Sprache des Geräts verwenden</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_en_desc">Englisch</string>
+    <string name="settings_language_cs">Čeština</string>
+    <string name="settings_language_cs_desc">Tschechisch</string>
+    <string name="settings_language_de">Deutsch</string>
+    <string name="settings_language_de_desc">Deutsch</string>
+    <string name="settings_language_pl">Polnisch</string>
+    <string name="settings_language_pl_desc">Polnische Sprache verwenden</string>
+
+    <!-- Currency -->
+    <string name="currency_label">Währung</string>
+    <string name="select_currency">Währung auswählen</string>
+
+    <!-- Exchange rates / base currency -->
+    <string name="settings_exchange_rates">Wechselkurse</string>
+    <string name="settings_base_currency">Währung für Dashboard-Gesamtsummen</string>
+    <string name="settings_base_currency_desc">Wird zur Umrechnung von Gesamtsummen verwendet, wenn Abonnements unterschiedliche Währungen verwenden</string>
+    <string name="settings_rate_format">1 %1$s = %2$s CZK</string>
+    <string name="settings_rate_label">1 %1$s = ? %2$s</string>
+    <string name="settings_rates_relative_note">Kurse relativ zu %1$s</string>
+    <string name="settings_reset_rates">Auf Standardkurse zurücksetzen</string>
+    <string name="settings_rates_auto_save">Änderungen werden automatisch gespeichert</string>
+    <string name="settings_rates_toggle_description">Wechselkurse ausklappen oder einklappen</string>
+
+    <!-- Reminder Settings Dialog -->
+    <string name="reminder_settings_title">Erinnerungseinstellungen</string>
+    <string name="reminder_settings_enable">Erinnerungen aktivieren</string>
+
+    <string name="reminder_settings_lock_screen">Auf Sperrbildschirm anzeigen</string>
+    <string name="reminder_settings_section_reminders">Erinnerungen</string>
+
+    <string name="reminder_settings_timing">Zeitplan</string>
+    <string name="reminder_settings_when">Wann erinnert werden soll</string>
+    <string name="reminder_settings_time">Erinnerungszeit</string>
+
+    <!-- Periodic reminders (INDEFINITE contracts) -->
+    <string name="reminder_interval_title">Erinnerungsintervall</string>
+    <string name="reminder_interval_3_months">Alle 3 Monate</string>
+    <string name="reminder_interval_6_months">Alle 6 Monate</string>
+    <string name="reminder_interval_12_months">Alle 12 Monate</string>
+
+    <!-- Reminder History -->
+    <string name="reminder_history_title">Erinnerungsverlauf</string>
+    <string name="reminder_history_empty">Kein Erinnerungsverlauf</string>
+    <string name="reminder_history_empty_desc">Hier wird der Verlauf gesendeter Erinnerungen angezeigt.</string>
+    <string name="reminder_history_clear">Verlauf löschen</string>
+    <string name="reminder_history_clear_confirm">Erinnerungsverlauf wirklich löschen?</string>
+    <string name="reminder_history_sent_at">Gesendet</string>
+    <string name="reminder_history_action">Aktion</string>
+    <string name="reminder_history_dismissed">Pausiert</string>
+    <string name="reminder_history_viewed">Angezeigt</string>
+
+    <!-- Notification Channels -->
+    <string name="channel_general">Abonnement-Erinnerungen</string>
+    <string name="channel_general_desc">Erinnerung am eingestellten Auslösetag gesendet</string>
+    <string name="channel_action">Handlung erforderlich</string>
+    <string name="channel_action_desc">Benachrichtigungen, die sofortiges Handeln erfordern</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_reminder_history">Erinnerungsverlauf</string>
+    <string name="settings_history_desc">Verlauf der Abonnement-Ereignisse anzeigen</string>
+    <string name="settings_test_notification">Testbenachrichtigung</string>
+    <string name="settings_test_notification_desc">Zeigt eine Testbenachrichtigung, um die Funktion zu überprüfen</string>
+    <string name="settings_sending_test_notification">Testbenachrichtigung wird gesendet...</string>
+    <string name="settings_notification_sent">Benachrichtigung gesendet ✓</string>
+    <string name="settings_notification_error">Fehler: %s</string>
+    <string name="settings_test_notification_title">🧪 TEST — dies ist eine Erinnerung (Test)</string>
+    <string name="settings_test_notification_body">So sehen Erinnerungsbienachrichtigungen aus.</string>
+
+    <!-- Reminder status / CTA -->
+    <string name="reminder_sent">ERINNERUNG GESENDET</string>
+    <string name="reminder_active">Erinnerung aktiv</string>
+    <plurals name="reminder_in_days">
+        <item quantity="one">Erinnerung in %1$d Tag</item>
+        <item quantity="other">Erinnerung in %1$d Tagen</item>
+    </plurals>
+    <string name="add_first_subscription">Abonnement hinzufügen</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_segment_year">Jahr</string>
+    <string name="dashboard_segment_month">Monat</string>
+    <string name="dashboard_segment_week">Woche</string>
+    <string name="dashboard_segment_all">Alle</string>
+    <string name="dashboard_year_title">Jahr</string>
+    <string name="dashboard_month_title">Monat</string>
+    <string name="dashboard_week_title">Diese Woche</string>
+    <string name="dashboard_all_title">Alles</string>
+    <plurals name="dashboard_active_subs">
+        <item quantity="one">%1$d aktiver Dienst</item>
+        <item quantity="other">%1$d aktive Dienste</item>
+    </plurals>
+    <plurals name="dashboard_month_ending">
+        <item quantity="one">%1$d Vertrag endet diesen Monat</item>
+        <item quantity="other">%1$d Verträge enden diesen Monat</item>
+    </plurals>
+    <plurals name="dashboard_tracked_count">
+        <item quantity="one">%1$d Dienst verfolgt</item>
+        <item quantity="other">%1$d Dienste verfolgt</item>
+    </plurals>
+    <string name="dashboard_month_ending_title">Diesen Monat ablaufend</string>
+    <string name="dashboard_no_month_ending">Diesen Monat läuft nichts ab</string>
+    <string name="dashboard_year_total">Jahreskosten</string>
+    <string name="dashboard_month_total">Monatliche Kosten</string>
+    <string name="dashboard_active_count">%1$d aktiv</string>
+    <string name="dashboard_top_by_annual">Top-Dienste pro Jahr</string>
+    <string name="dashboard_top_by_monthly">Top-Dienste pro Monat</string>
+    <string name="dashboard_top_lifetime">Top-Dienste nach Gesamtkosten</string>
+    <string name="dashboard_empty">Noch keine Abonnements</string>
+    <string name="dashboard_today">Heute</string>
+    <plurals name="dashboard_in_days">
+        <item quantity="one">in %1$d Tag</item>
+        <item quantity="other">in %1$d Tagen</item>
+    </plurals>
+    <string name="dashboard_more">+%1$d weitere</string>
+    <string name="dashboard_chart_projected_total">Prognostizierte Gesamtsumme</string>
+    <string name="dashboard_chart_paid_so_far">Bisher bezahlt</string>
+    <string name="dashboard_row_paid_label">(%1$s bezahlt)</string>
+    <string name="dashboard_top_by_week">Top-Dienste pro Woche</string>
+    <string name="dashboard_year_header">%1$s %2$d</string>
+    <string name="dashboard_month_header_pattern">MMMM yyyy</string>
+    <string name="dashboard_collapse">Dashboard einklappen</string>
+    <string name="dashboard_expand">Dashboard ausklappen</string>
+    <string name="sort_title">Dienste sortieren</string>
+    <string name="sort_filter_title">Sortieren &amp; filtern</string>
+    <string name="filter_title">Filtern</string>
+    <string name="filter_all">Alle</string>
+    <string name="filter_currency_title">Währung</string>
+    <string name="filter_empty_title">Keine Abonnements entsprechen dem Filter</string>
+    <string name="filter_reset">Filter zurücksetzen</string>
+    <string name="sort_section_title">Sortieren</string>
+    <string name="status_active">Aktiv</string>
+    <string name="sort_expiry_date">Vertragsenddatum</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_price">Preis (monatlich)</string>
+    <string name="sort_frequency">Zahlungsintervall</string>
+    <string name="sort_ascending">Aufsteigend</string>
+    <string name="sort_descending">Absteigend</string>
+
+    <!-- Duration / presets / misc -->
+    <string name="ended">Beendet</string>
+    <string name="expires_today">Läuft heute ab</string>
+    <string name="preset_months">%d Mon.</string>
+    <string name="duration_years_months">%1$s und %2$s</string>
+    <string name="search_hint">Dienst suchen...</string>
+    <string name="search_placeholder">Z. B. Netflix, Spotify, 🎵</string>
+    <string name="clear_search">Suche löschen</string>
+    <string name="add_custom_service">Eigenen Dienst hinzufügen</string>
+    <string name="custom_service">Eigener Dienst</string>
+    <string name="custom_service_name_hint">Geben Sie einen eigenen Dienstnamen ein</string>
+    <string name="apply_service">Dienst anwenden</string>
+    <string name="save_service">Dienst speichern</string>
+    <string name="service_other">Andere</string>
+
+    <!-- Money input -->
+    <string name="money_change_currency">Währung ändern, aktuell %1$s (%2$s)</string>
+
+    <!-- Notification group and summary -->
+    <string name="notification_more_count">+%d weitere</string>
+
+    <!-- Notification message templates -->
+    <plurals name="notification_message_general">
+        <item quantity="one">%1$s endet in %2$d Tag (%3$s).
+Sie haben noch Zeit zu kündigen oder zu verlängern.</item>
+        <item quantity="other">%1$s endet in %2$d Tagen (%3$s).
+Sie haben noch Zeit zu kündigen oder zu verlängern.</item>
+    </plurals>
+    <plurals name="notification_message_14">
+        <item quantity="one">%1$s: %2$d Tag verbleibend. Ziehen Sie eine Kündigung oder Verlängerung in Betracht.</item>
+        <item quantity="other">%1$s: %2$d Tage verbleibend. Ziehen Sie eine Kündigung oder Verlängerung in Betracht.</item>
+    </plurals>
+    <plurals name="notification_message_7">
+        <item quantity="one">%1$s endet in %2$d Tag! Letzte Chance zu kündigen.</item>
+        <item quantity="other">%1$s endet in %2$d Tagen! Letzte Chance zu kündigen.</item>
+    </plurals>
+    <plurals name="notification_message_3">
+        <item quantity="one">Nur noch %1$d Tag! Ziehen Sie eine sofortige Verlängerung oder Kündigung in Betracht.</item>
+        <item quantity="other">Nur noch %1$d Tage! Ziehen Sie eine sofortige Verlängerung oder Kündigung in Betracht.</item>
+    </plurals>
+    <string name="notification_message_final">%1$s endet heute (%2$s)!
+Verlängern Sie es jetzt oder kündigen Sie, um ungewollte Gebühren zu vermeiden.</string>
+
+    <!-- Action details -->
+    <string name="action_details_snooze_until">Pausiert bis %1$s</string>
+    <string name="action_details_snooze_7d">7 Tage pausiert</string>
+    <string name="action_details_snooze_30d">30 Tage pausiert</string>
+    <plurals name="action_details_snooze_days">
+        <item quantity="one">%1$d Tag pausiert</item>
+        <item quantity="other">%1$d Tage pausiert</item>
+    </plurals>
+    <string name="action_details_snooze_cancelled">Pausierung aufgehoben</string>
+    <string name="action_details_snoozed_hours">%d Stunden pausiert</string>
+    <string name="action_details_prolongated">Um %s verlängert</string>
+    <string name="action_details_terminated">Dienst beendet</string>
+    <string name="action_details_restored">Dienst wiederhergestellt</string>
+
+    <!-- Reminder history screen -->
+    <string name="history_title">Erinnerungsverlauf</string>
+    <string name="history_empty">Noch kein Erinnerungsverlauf</string>
+    <string name="history_unknown_service">Unbekannter Dienst</string>
+
+    <!-- Event history screen (Historie událostí) -->
+    <string name="event_history_title">Ereignisverlauf</string>
+    <string name="event_history_empty">Noch keine Ereignisse</string>
+    <string name="event_filter_all">Alle</string>
+    <string name="event_filter_reminders">Erinnerungen</string>
+    <string name="event_filter_subscriptions">Abonnements</string>
+    <string name="event_type_created">Erstellt</string>
+    <string name="event_type_edited">Bearbeitet</string>
+    <string name="event_type_suspended">Pausiert</string>
+    <string name="event_type_resumed">Reaktiviert</string>
+    <string name="event_type_terminated">Beendet</string>
+    <string name="event_type_restored">Wiederhergestellt</string>
+    <string name="event_type_deleted">Gelöscht</string>
+    <string name="event_type_reminder_sent">Erinnerung gesendet</string>
+    <string name="event_type_reminder_action">Aktion bei Erinnerung</string>
+    <string name="event_type_reminder_config">Erinnerungseinstellungen</string>
+    <string name="history_action_sent">Gesendet</string>
+    <string name="history_action_none">Angezeigt</string>
+    <string name="history_action_snooze">Pausiert</string>
+    <string name="history_action_prolongate">Verlängert</string>
+    <string name="history_action_terminate">Beendet</string>
+    <string name="history_action_reactivate">Reaktiviert</string>
+    <string name="history_action_restore">Wiederhergestellt</string>
+    <string name="history_action_dismiss">Verworfen</string>
+    <!-- Subscription actions sheet -->
+    <string name="actions_prolong_period">Um 1 Zeitraum verlängern</string>
+    <string name="prolong_dialog_title">Um 1 Zeitraum verlängern</string>
+    <string name="prolong_dialog_new_end_date">Neues Enddatum: %1$s</string>
+    <string name="prolong_confirm_button">Verlängern</string>
+    <plurals name="prolong_extra_days">
+        <item quantity="one">%d Tag extra</item>
+        <item quantity="other">%d Tage extra</item>
+    </plurals>
+    <string name="actions_snooze_reminder">Erinnerung später stellen</string>
+    <string name="actions_snooze_tomorrow_noon">Morgen mittags</string>
+    <string name="actions_snooze_tomorrow">Bis morgen verschieben</string>
+    <string name="actions_snooze_7_days">In 7 Tagen</string>
+    <string name="actions_snooze_30_days">In 30 Tagen</string>
+    <string name="actions_terminate">Dienst kündigen (kann wiederhergestellt werden)</string>
+    <string name="actions_suspend">Abonnement pausieren</string>
+    <string name="actions_resume">Abonnement fortsetzen</string>
+    <string name="actions_restore">Abonnement wiederherstellen</string>
+    <string name="status_suspended">Pausiert</string>
+    <string name="status_terminated">Beendet</string>
+    <string name="status_warning">Verlängerungsfenster</string>
+    <string name="status_urgent">Dringend</string>
+    <string name="status_expired">Abgelaufen</string>
+    <string name="actions_cancel_snooze">Pausierung aufheben</string>
+    <string name="reminder_snoozed_until">Erinnerung bis %1$s pausiert</string>
+    <string name="snackbar_undo">Rückgängig</string>
+    <string name="snackbar_snoozed_tomorrow">Erinnerung bis morgen 12:00 Uhr pausiert</string>
+    <string name="snackbar_snoozed_tomorrow_time">Erinnerung bis zur Erinnerungszeit morgen pausiert</string>
+    <plurals name="snackbar_snoozed_days">
+        <item quantity="one">Erinnerung %1$d Tag pausiert</item>
+        <item quantity="other">Erinnerung %1$d Tage pausiert</item>
+    </plurals>
+    <string name="snackbar_prolonged">Vertrag um eine Abrechnungsperiode verlängert</string>
+    <string name="snackbar_prolonged_until">Vertrag bis %1$s verlängert</string>
+    <string name="snackbar_prolong_unavailable">Verlängerung ist nicht verfügbar</string>
+    <string name="snackbar_suspended">Abonnement pausiert</string>
+    <string name="snackbar_resumed">Abonnement fortgesetzt</string>
+    <string name="snackbar_restored">Abonnement wiederhergestellt</string>
+    <string name="snackbar_deleted">Abonnement gelöscht</string>
+
+    <!-- Plurals -->
+    <plurals name="duration_days">
+        <item quantity="one">%d Tag</item>
+        <item quantity="other">%d Tage</item>
+    </plurals>
+    <plurals name="duration_months">
+        <item quantity="one">%d Monat</item>
+        <item quantity="other">%d Monate</item>
+    </plurals>
+    <plurals name="duration_years">
+        <item quantity="one">%d Jahr</item>
+        <item quantity="other">%d Jahre</item>
+    </plurals>
+    <plurals name="notification_group_title">
+        <item quantity="one">1 Erinnerung</item>
+        <item quantity="other">%d Erinnerungen</item>
+    </plurals>
+
+    <!-- Service picker / dialogs -->
+    <string name="step_1">Schritt 1/2 · Dienst</string>
+    <string name="step_2">Schritt 2/2 · Zeitraum &amp; Erinnerungen</string>
+    <string name="next_button">Weiter</string>
+    <string name="back_button">Zurück</string>
+    <string name="date_selection_title">Datum auswählen</string>
+    <string name="date_picker_title">Datum wählen</string>
+    <string name="service_selected_placeholder">Dienst auswählen...</string>
+    <string name="open_picker">Auswahlfeld öffnen</string>
+    <string name="service_and_icon">Dienst &amp; Symbol</string>
+    <string name="service_tab">Dienst</string>
+    <string name="icon_tab">Symbol</string>
+    <string name="icon_label">Symbol:</string>
+    <string name="change">Ändern</string>
+    <string name="custom_emoji">Eigenes Emoji</string>
+    <string name="custom_emoji_placeholder">Emoji eingeben</string>
+    <string name="apply_icon">Anwenden</string>
+    <!-- Backup & restore -->
+    <string name="backup_title">Sicherung &amp; Wiederherstellung</string>
+    <string name="backup_description">Erstellen Sie eine Sicherung Ihrer Abonnements oder stellen Sie eine frühere wieder her.</string>
+    <string name="backup_card_title">Exportieren</string>
+    <string name="backup_card_desc">Abonnements &amp; Einstellungen sichern</string>
+    <string name="backup_import_title">Importieren</string>
+    <string name="backup_export_desc">Erstellen Sie eine JSON-Sicherung Ihrer Abonnements, des Verlaufs und der Einstellungen.</string>
+    <string name="backup_export_button">Sichern</string>
+    <string name="backup_export_confirm_title">Daten sichern?</string>
+    <string name="backup_export_confirm_message">Abonnements, Benachrichtigungsverlauf und Einstellungen werden in einer JSON-Datei gespeichert.
+
+Diese Datei enthält personenbezogene Daten. Bewahren Sie sie sicher auf.</string>
+    <string name="backup_export_saved">Sicherung gespeichert: %1$d Abonnements</string>
+    <string name="backup_export_failed">Export fehlgeschlagen: %1$s</string>
+    <string name="backup_never_exported">Noch nicht exportiert</string>
+    <string name="backup_never_exported_desc">Erstellen Sie jetzt eine Sicherung, um eine Kopie Ihrer Daten zu speichern.</string>
+    <string name="backup_export_last">Letzter Export</string>
+    <string name="backup_last_export_prefix">Letzter Export: %1$s</string>
+    <string name="backup_import_button">Wiederherstellen</string>
+    <string name="backup_import_desc">Abonnements, Verlauf und Einstellungen aus einer Sicherungsdatei wiederherstellen.</string>
+    <string name="backup_import_preview_title">Aus Sicherung wiederherstellen?</string>
+    <string name="backup_import_replace_button">Alle Daten ersetzen</string>
+    <string name="backup_import_merge_button">Daten zusammenführen</string>
+    <string name="backup_import_confirm_title">Alle Daten ersetzen?</string>
+    <string name="backup_import_confirm_message">Dies löscht dauerhaft %1$d aktuelle Abonnements und importiert dann die Sicherung.</string>
+    <string name="backup_import_delete_warning">Löschen &amp; wiederherstellen</string>
+    <string name="backup_import_success">Wiederhergestellt: %1$d Abonnements</string>
+    <string name="backup_import_error_title">Wiederherstellung fehlgeschlagen</string>
+    <string name="backup_import_error_desc">Der Import ist atomar fehlgeschlagen — keine lokalen Daten wurden geändert. Überprüfen Sie die Warnungen unten.</string>
+    <string name="backup_merge_confirm_title">Daten zusammenführen?</string>
+    <string name="backup_merge_confirm_message">Die Sicherung wird mit Ihren aktuellen Daten zusammengeführt. Einträge mit übereinstimmenden IDs werden übersprungen.</string>
+    <string name="backup_cannot_read">Die ausgewählte Datei konnte nicht gelesen werden.</string>
+    <string name="backup_invalid_message">Ungültige Sicherung</string>
+    <string name="backup_info_title">Über Sicherungen</string>
+    <string name="backup_info_1">Sicherungen umfassen Abonnements, Benachrichtigungsverlauf und Einstellungen (Design, Sprache, Währung, Sortierung).</string>
+    <string name="backup_info_2">Die Sicherungsdatei wird lokal gespeichert — diese App lädt sie nirgendwo hoch.</string>
+    <string name="backup_info_3">Bewahren Sie Ihre Sicherungsdatei sicher auf: Sie enthält personenbezogene Daten.</string>
+    <string name="backup_counts_line">Abonnements: %1$d</string>
+    <string name="backup_app_version_line">App-Version: %1$s</string>
+    <string name="backup_created_at_line">Erstellt: %1$s</string>
+    <string name="backup_prefs_line">Design: %1$s · Sprache: %2$s · Währung: %3$s · Sortierung: %4$s</string>
+    <string name="backup_ok">OK</string>
+    <string name="backup_loading">Wird geladen…</string>
+    <string name="backup_import_warnings_summary">%1$d Warnungen — einige Zeilen wurden übersprungen</string>
+    <string name="backup_import_skipped_summary">%1$d Zeilen wurden übersprungen</string>
+</resources>

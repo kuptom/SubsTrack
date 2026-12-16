@@ -97,7 +97,7 @@ fun MoneyInput(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = currentCurrency.symbol,
+                                text = "${currentCurrency.flag} ${currentCurrency.symbol}",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -137,7 +137,7 @@ fun MoneyInput(
                                             Spacer(modifier = Modifier.width(26.dp))
                                         }
                                         Text(
-                                            text = "${curr.symbol}  ${curr.code}",
+                                            text = "${curr.flag} ${curr.symbol}  ${curr.code}",
                                             fontSize = 14.sp,
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                         )

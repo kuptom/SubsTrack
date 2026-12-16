@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "app": "substrack",
+  "appVersion": "1.0.0-test",
+  "createdAt": 1748736000000,
+  "counts": {
+    "sub": 6,
+    "events": 3
+  },
+  "preferences": {
+    "theme": "LIGHT",
+    "language": "en",
+    "currency": "EUR",
+    "sort": {
+      "key": "EXPIRY_DATE",
+      "direction": "ASCENDING"
+    }
+  },
+  "subscriptions": [
+    {
+      "id": 10,
+      "name": "Fortnightly Box",
+      "paymentAmount": 100.0,
+      "status": "ACTIVE",
+      "startDate": 1704067200000,
+      "paymentFrequency": "FORTNIGHTLY",
+      "contractDurationType": "MONTHS",
+      "contractDurationValue": 1,
+      "contractEndDate": null,
+      "icon": "📦",
+      "currency": "CZK",
+      "remindersEnabled": true,
+      "reminderType": "TWO_WEEKS",
+      "reminderDaysBefore": 14,
+      "reminderTimeHour": 12
+    },
+    {
+      "id": 11,
+      "name": "Weird Duration",
+      "paymentAmount": 50.0,
+      "status": "ACTIVE",
+      "startDate": 1704067200000,
+      "paymentFrequency": "MONTHLY",
+      "contractDurationType": "FORTNIGHTS",
+      "contractDurationValue": 1,
+      "contractEndDate": null,
+      "icon": "⏳",
+      "currency": "CZK",
+      "remindersEnabled": true,
+      "reminderType": "TWO_WEEKS",
+      "reminderDaysBefore": 14,
+      "reminderTimeHour": 12
+    },
+    {
+      "id": 12,
+      "name": "Odd Reminder",
+      "paymentAmount": 60.0,
+      "status": "ACTIVE",
+      "startDate": 1704067200000,
+      "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS",
+      "contractDurationValue": 1,
+      "contractEndDate": null,
+      "icon": "🔔",
+      "currency": "CZK",
+      "remindersEnabled": true,
+      "reminderType": "DAILY",
+      "reminderDaysBefore": 14,
+      "reminderTimeHour": 12
+    },
+    {
+      "id": 13,
+      "name": "Paused Account",
+      "paymentAmount": 70.0,
+      "status": "PAUSED",
+      "startDate": 1704067200000,
+      "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS",
+      "contractDurationValue": 1,
+      "contractEndDate": null,
+      "icon": "⏸️",
+      "currency": "CZK",
+      "remindersEnabled": true,
+      "reminderType": "TWO_WEEKS",
+      "reminderDaysBefore": 14,
+      "reminderTimeHour": 12
+    },
+    {
+      "id": 14,
+      "name": "Valid One",
+      "paymentAmount": 80.0,
+      "status": "ACTIVE",
+      "startDate": 1704067200000,
+      "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS",
+      "contractDurationValue": 1,
+      "contractEndDate": null,
+      "icon": "✅",
+      "currency": "CZK",
+      "remindersEnabled": true,
+      "reminderType": "TWO_WEEKS",
+      "reminderDaysBefore": 14,
+      "reminderTimeHour": 12
+    },
+    {
+      "id": 14,
+      "name": "Valid One Copy",
+      "paymentAmount": 80.0,
+      "status": "ACTIVE",
+      "startDate": 1704067200000,
+      "paymentFrequency": "MONTHLY",
+      "contractDurationType": "MONTHS",
+      "contractDurationValue": 1,
+      "contractEndDate": null,
+      "icon": "✅",
+      "currency": "CZK",
+      "remindersEnabled": true,
+      "reminderType": "TWO_WEEKS",
+      "reminderDaysBefore": 14,
+      "reminderTimeHour": 12
+    }
+  ],
+  "events": [
+    {
+      "id": 201,
+      "subscriptionId": 13,
+      "subscriptionName": "Paused Account",
+      "eventType": "EXPLODED",
+      "timestamp": 1748736000000,
+      "details": null
+    },
+    {
+      "id": 202,
+      "subscriptionId": 14,
+      "subscriptionName": "Valid One",
+      "eventType": "CREATED",
+      "timestamp": 1704067200000,
+      "details": null
+    },
+    {
+      "id": 202,
+      "subscriptionId": 14,
+      "subscriptionName": "Valid One",
+      "eventType": "EDITED",
+      "timestamp": 1735689600000,
+      "details": null
+    }
+  ]
+}
