@@ -1,6 +1,12 @@
 package com.substrack.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,6 +31,8 @@ import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
@@ -63,6 +71,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 import android.content.Context
@@ -250,6 +259,9 @@ fun SettingsScreen(
             }
         }
 
+        // Base currency selector card
+        BaseCurrencyCard(context)
+
         // Exchange rates card
         ExchangeRatesCard(context)
 
@@ -425,31 +437,16 @@ fun SettingsScreen(
 }
 
 /**
- * Exchange rates card: base currency dropdown, editable rates relative to the
- * base currency (auto-saved when all values are valid), and a reset button.
+ * Base currency card: dropdown selecting the currency that exchange rates are
+ * expressed relative to. Persisted via [ExchangeRatePreference.saveBaseCurrency].
  */
 @androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
-private fun ExchangeRatesCard(context: Context) {
-    val rates by ExchangeRatePreference.getRatesFlow(context).collectAsState(
-        initial = ExchangeRatePreference.getRatesToCzk(context)
-    )
+private fun BaseCurrencyCard(context: Context) {
     val baseCurrency by ExchangeRatePreference.getBaseCurrencyFlow(context).collectAsState(
         initial = ExchangeRatePreference.getBaseCurrency(context)
     )
-    // Editable rate texts; expressed relative to the current base currency
-    // (displayed value = rates[X] / rates[base]). Recomputed when the base changes.
-    var rateTexts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    // Canonical rate codes the user has actually edited; untouched fields keep
-    // their exact canonical values when persisting.
-    var editedCodes by remember { mutableStateOf<Set<String>>(emptySet()) }
-    LaunchedEffect(baseCurrency) {
-        rateTexts = RateConversion.displayRateTexts(ExchangeRatePreference.getRatesToCzk(context), baseCurrency)
-        editedCodes = emptySet()
-    }
-
     var baseCurrencyExpanded by remember { mutableStateOf(false) }
-    val otherCurrencies = Currency.entries.filter { it != baseCurrency }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -462,22 +459,6 @@ private fun ExchangeRatesCard(context: Context) {
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            Text(
-                text = stringResource(R.string.settings_exchange_rates),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-
-            Text(
-                text = stringResource(R.string.settings_rates_relative_note, baseCurrency.code),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-
-            // Base currency selector
             ExposedDropdownMenuBox(
                 expanded = baseCurrencyExpanded,
                 onExpandedChange = { baseCurrencyExpanded = it }
@@ -510,74 +491,175 @@ private fun ExchangeRatesCard(context: Context) {
                     }
                 }
             }
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.height(8.dp))
+/**
+ * Exchange rates card: editable rates relative to the base currency
+ * (auto-saved when all values are valid), and a reset button.
+ */
+@androidx.compose.material3.ExperimentalMaterial3Api
+@Composable
+private fun ExchangeRatesCard(context: Context) {
+    val rates by ExchangeRatePreference.getRatesFlow(context).collectAsState(
+        initial = ExchangeRatePreference.getRatesToCzk(context)
+    )
+    val baseCurrency by ExchangeRatePreference.getBaseCurrencyFlow(context).collectAsState(
+        initial = ExchangeRatePreference.getBaseCurrency(context)
+    )
+    // Editable rate texts; expressed relative to the current base currency
+    // (displayed value = "X per 1 base" = rates[base] / rates[X]). Recomputed when the base changes.
+    var rateTexts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    // Canonical rate codes the user has actually edited; untouched fields keep
+    // their exact canonical values when persisting.
+    var editedCodes by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(baseCurrency) {
+        rateTexts = RateConversion.displayRateTexts(ExchangeRatePreference.getRatesToCzk(context), baseCurrency)
+        editedCodes = emptySet()
+    }
 
-            // Editable rates: "1 BASE = [rate] X", expressed relative to the base currency.
-            otherCurrencies.forEachIndexed { index, currency ->
-                val text = rateTexts[currency.code] ?: ""
-                val parsed = text.toDoubleOrNull()
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { raw ->
-                        val updated = rateTexts + (currency.code to raw)
-                        rateTexts = updated
-                        editedCodes = editedCodes + currency.code
-                        // Persist only when every displayed rate parses to a valid
-                        // positive number.
-                        val allValid = otherCurrencies.all { entry ->
-                            val value = updated[entry.code]?.toDoubleOrNull()
-                            value != null && value > 0.0 && !value.isNaN() && !value.isInfinite()
-                        }
-                        if (allValid) {
-                            // Overwrite only the edited entries; untouched fields keep
-                            // their exact canonical values. Convert edited values back
-                            // to the canonical "CZK per 1 unit" form.
-                            val edited = editedCodes.mapNotNull { code ->
-                                updated[code]?.toDoubleOrNull()?.let { code to it }
-                            }.toMap()
-                            val canonical = RateConversion.enteredToCanonical(rates, baseCurrency, edited)
-                            ExchangeRatePreference.saveRatesToCzk(context, canonical)
-                        }
-                    },
-                    label = {
+    // Collapsible card: collapsed by default; the header row toggles it.
+    var expanded by remember { mutableStateOf(false) }
+    val otherCurrencies = Currency.entries.filter { it != baseCurrency }
+
+    // Compact summary of current rates for the collapsed header, e.g.
+    // "EUR = 25.00 · USD = 23.00 · ...". Derived from the canonical rates so
+    // it always reflects what is actually stored.
+    val displayRates = RateConversion.displayRateTexts(rates, baseCurrency)
+    val ratesSummary = Currency.entries
+        .filter { it != baseCurrency }
+        .joinToString(" · ") { currency ->
+            "${currency.code} = ${displayRates[currency.code] ?: ""}"
+        }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            // Header row: title + (collapsed) summary + expand/collapse chevron.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(),
+                        onClick = { expanded = !expanded }
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_exchange_rates),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (!expanded) {
                         Text(
-                            stringResource(
-                                R.string.settings_rate_label,
-                                baseCurrency.code,
-                                currency.code
-                            )
+                            text = ratesSummary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    isError = text.isNotBlank() && (parsed == null || parsed <= 0.0),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (index < otherCurrencies.lastIndex) {
-                    Divider(modifier = Modifier.padding(vertical = 8.dp))
+                    }
                 }
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = stringResource(R.string.settings_rates_toggle_description),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp)
+                )
             }
 
-            Text(
-                text = stringResource(R.string.settings_rates_auto_save),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-
-            OutlinedButton(
-                onClick = {
-                    ExchangeRatePreference.resetRatesToDefaults(context)
-                    rateTexts = RateConversion.displayRateTexts(
-                        ExchangeRatePreference.getRatesToCzk(context),
-                        baseCurrency
-                    )
-                    editedCodes = emptySet()
-                },
-                modifier = Modifier.fillMaxWidth()
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(animationSpec = tween(200)) + fadeIn(animationSpec = tween(200)),
+                exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(animationSpec = tween(200))
             ) {
-                Text(stringResource(R.string.settings_reset_rates))
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_rates_relative_note, baseCurrency.code),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+
+                    // Editable rates: "1 BASE = [rate] X", expressed relative to the base currency.
+                    otherCurrencies.forEachIndexed { index, currency ->
+                        val text = rateTexts[currency.code] ?: ""
+                        val parsed = text.toDoubleOrNull()
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = { raw ->
+                                val updated = rateTexts + (currency.code to raw)
+                                rateTexts = updated
+                                editedCodes = editedCodes + currency.code
+                                // Persist only when every displayed rate parses to a valid
+                                // positive number.
+                                val allValid = otherCurrencies.all { entry ->
+                                    val value = updated[entry.code]?.toDoubleOrNull()
+                                    value != null && value > 0.0 && !value.isNaN() && !value.isInfinite()
+                                }
+                                if (allValid) {
+                                    // Overwrite only the edited entries; untouched fields keep
+                                    // their exact canonical values. Convert edited values back
+                                    // to the canonical "CZK per 1 unit" form.
+                                    val edited = editedCodes.mapNotNull { code ->
+                                        updated[code]?.toDoubleOrNull()?.let { code to it }
+                                    }.toMap()
+                                    val canonical = RateConversion.enteredToCanonical(rates, baseCurrency, edited)
+                                    ExchangeRatePreference.saveRatesToCzk(context, canonical)
+                                }
+                            },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        R.string.settings_rate_label,
+                                        baseCurrency.code,
+                                        currency.code
+                                    )
+                                )
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            isError = text.isNotBlank() && (parsed == null || parsed <= 0.0),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (index < otherCurrencies.lastIndex) {
+                            Divider(modifier = Modifier.padding(vertical = 8.dp))
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.settings_rates_auto_save),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+
+                    OutlinedButton(
+                        onClick = {
+                            ExchangeRatePreference.resetRatesToDefaults(context)
+                            rateTexts = RateConversion.displayRateTexts(
+                                ExchangeRatePreference.getRatesToCzk(context),
+                                baseCurrency
+                            )
+                            editedCodes = emptySet()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.settings_reset_rates))
+                    }
+                }
             }
         }
     }

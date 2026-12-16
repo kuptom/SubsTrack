@@ -300,40 +300,49 @@ fun Subscription.formatContractExpiryDate(): String {
 
 // ==================== Notification Tracking ====================
 
-/** Shift a contract end date by the given number of months. */
-private fun shiftMonths(millis: Long, months: Int): Long {
-    val cal = java.util.Calendar.getInstance().apply { timeInMillis = millis }
-    cal.add(java.util.Calendar.MONTH, months)
-    return cal.timeInMillis
-}
-
 /**
- * Prolong (extend) the contract by the given number of months.
- * Handles every contract duration type:
- *  - DAYS  -> +30 days per month
- *  - MONTHS -> +1 month per month
- *  - YEARS -> +1 year per 12 months (granularity of a year)
- *  - SPECIFIC_DATE -> contract end date shifted by months
- *  - INDEFINITE -> no change (no end date)
- * Also clears dismissal and the last-notified marker so a fresh reminder cycle starts.
+ * Prolong (extend) the contract by exactly ONE FULL CONTRACT PERIOD.
+ * Adds the contract's own duration regardless of its unit:
+ *  - DAYS(n)        -> +n days (contractDurationValue doubles)
+ *  - MONTHS(n)      -> +n months (contractDurationValue doubles)
+ *  - YEARS(n)       -> +n years (contractDurationValue doubles)
+ *  - SPECIFIC_DATE  -> end date shifted by the contract's length in days
+ *                      (periodDays = daysBetween(startDate, expiry)). The
+ *                      shift is a no-op only when periodDays <= 0, i.e. the
+ *                      contract end is not after its start. Note: an
+ *                      already-expired contract (end in the past but after
+ *                      start) still has periodDays > 0 and IS shifted.
+ *  - INDEFINITE     -> no change (no end date)
+ * Also clears dismissal and the last-notified marker so a fresh reminder cycle
+ * starts.
+ *
+ * DST-safe: all date math goes through [DateUtils] (startOfDay/shiftDays/
+ * daysBetween) — never raw millisecond arithmetic. The resulting end date is
+ * start-of-day normalized and round-trips through
+ * [DateUtils.contractParamsToEndDate].
  */
-fun Subscription.prolongedContract(extraMonths: Int): Subscription {
-    if (extraMonths <= 0 || contractDurationType == ContractDurationType.INDEFINITE) return this
+fun Subscription.prolongedByContractPeriod(): Subscription {
+    if (contractDurationType == ContractDurationType.INDEFINITE) return this
     val updated = when (contractDurationType) {
-        ContractDurationType.DAYS -> copy(contractDurationValue = contractDurationValue + extraMonths * 30)
-        ContractDurationType.MONTHS -> copy(contractDurationValue = contractDurationValue + extraMonths)
-        ContractDurationType.YEARS -> copy(contractDurationValue = contractDurationValue + (extraMonths / 12).coerceAtLeast(1))
+        // One full period = the contract's own length, so the value doubles.
+        // The end date is derived from startDate by contractParamsToEndDate.
+        ContractDurationType.DAYS ->
+            copy(contractDurationValue = contractDurationValue + contractDurationValue)
+        ContractDurationType.MONTHS ->
+            copy(contractDurationValue = contractDurationValue + contractDurationValue)
+        ContractDurationType.YEARS ->
+            copy(contractDurationValue = contractDurationValue + contractDurationValue)
         ContractDurationType.SPECIFIC_DATE -> {
-            // Inclusive-day convention: on the expiry day itself the contract is still
-            // active, so prolong from the (normalized) contract end date unless the
-            // expiry day has fully passed — then shift from today's start-of-day.
-            val today = DateUtils.startOfDay(System.currentTimeMillis())
+            // Shift from the normalized contract end date (falls back to
+            // startDate when null).
             val currentEnd = DateUtils.startOfDay(contractEndDate ?: getContractExpirationDate())
-            val base = if (currentEnd >= today) currentEnd else today
-            // base is start-of-day and Calendar.add preserves the time-of-day, so the
-            // result stays normalized start-of-day and round-trips through
+            val periodDays = DateUtils.daysBetween(startDate, currentEnd).toInt()
+            // No-op only when the end is not after the start (zero/negative span).
+            if (periodDays <= 0) return this
+            // shiftDays is Calendar arithmetic on a start-of-day base, so the
+            // result stays normalized and round-trips through
             // DateUtils.contractParamsToEndDate.
-            copy(contractEndDate = DateUtils.startOfDay(shiftMonths(base, extraMonths)))
+            copy(contractEndDate = DateUtils.startOfDay(DateUtils.shiftDays(currentEnd, periodDays)))
         }
         ContractDurationType.INDEFINITE -> this
     }

@@ -22,7 +22,7 @@ import com.substrack.data.getReminderConfig
 import com.substrack.data.isRemindersEnabled
 import com.substrack.data.isWithinCancellationWindow
 import com.substrack.data.markAsNotified
-import com.substrack.data.prolongedContract
+import com.substrack.data.prolongedByContractPeriod
 import com.substrack.data.FilterPreference
 import com.substrack.data.SortKey
 import com.substrack.data.SortOption
@@ -400,23 +400,96 @@ class SubscriptionViewModel(
     // ==================== Prolongate ====================
 
     /**
-     * Prolong (extend) a subscription by specified months.
+     * Prolong (extend) a subscription by ONE FULL CONTRACT PERIOD. The added
+     * amount is the contract's own duration (DAYS(n) -> +n days, MONTHS(n) ->
+     * +n months, YEARS(n) -> +n years, SPECIFIC_DATE -> shifted by the
+     * contract's length in days); see [Subscription.prolongedByContractPeriod].
+     *
+     * Currently no production caller — the in-app dialog flow uses
+     * [prolongateUntil]; this method is kept as the programmatic API for a
+     * future notification PROLONGATE action.
+     *
      * @param subscriptionId ID of the subscription to prolongate
-     * @param extraMonths Number of months to add
      * @return true if the subscription was updated; false for a missing id or
      *         INDEFINITE contract type (no-op).
+     *
+     * History entry ("Prolonged by %s") uses the duration_months plural with
+     * the period expressed in months: MONTHS(n) -> n, YEARS(n) -> n * 12.
+     * DAYS/SPECIFIC_DATE have no natural month count, so they are reported as
+     * 1 month (coerceAtLeast(1) semantics) — a deliberately coarse fallback.
      */
-    suspend fun prolongateSubscription(subscriptionId: Long, extraMonths: Int = 1): Boolean =
+    suspend fun prolongateSubscription(subscriptionId: Long): Boolean =
         withContext(Dispatchers.IO) {
             val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext false
             // Only ACTIVE subscriptions can be prolonged (SUSPENDED/TERMINATED are no-ops).
             if (!sub.isActive) return@withContext false
             if (sub.contractDurationType == com.substrack.data.ContractDurationType.INDEFINITE) return@withContext false
-            val updated = sub.prolongedContract(extraMonths)
+            val updated = sub.prolongedByContractPeriod()
             dao.update(updated)
+            // Period length expressed in months for the duration_months plural.
+            val months = when (sub.contractDurationType) {
+                com.substrack.data.ContractDurationType.MONTHS -> sub.contractDurationValue
+                com.substrack.data.ContractDurationType.YEARS -> sub.contractDurationValue * 12
+                // DAYS/SPECIFIC_DATE: no natural month count — coarse 1-month fallback.
+                else -> 1
+            }
             val prolongDetails: String? = context.getString(
                 com.substrack.R.string.action_details_prolongated,
-                context.resources.getQuantityString(com.substrack.R.plurals.duration_months, extraMonths, extraMonths)
+                context.resources.getQuantityString(com.substrack.R.plurals.duration_months, months, months)
+            )
+            recordEvent(
+                subscriptionId = subscriptionId,
+                subscriptionName = sub.name,
+                type = SubscriptionEventType.REMINDER_ACTION,
+                details = prolongDetails
+            )
+            true
+        }
+
+    /**
+     * Prolong the contract to a specific end date chosen by the user (the
+     * "Prolong by 1 period" dialog flow in [com.substrack.SubscriptionActionsSheet]).
+     *
+     * Unlike [prolongateSubscription] (which adds one full period), the
+     * new end date is authoritative: the contract duration parameters are
+     * recomputed from [Subscription.startDate] to [newEndDateMillis] via
+     * [DateUtils.endDateToContractParams], which falls back to SPECIFIC_DATE
+     * when the span is not a whole-month/year alignment or falls outside the
+     * 1..29-day DAYS window. Dismissal and the last-notified marker are cleared
+     * so a fresh reminder cycle starts, mirroring
+     * [Subscription.prolongedByContractPeriod].
+     *
+     * @param subscriptionId ID of the subscription to prolongate
+     * @param newEndDateMillis user-picked end date (normalized to local start-of-day)
+     * @return true if the subscription was updated; false for a missing id,
+     *         non-ACTIVE status, or INDEFINITE contract type (no-op).
+     */
+    suspend fun prolongateUntil(subscriptionId: Long, newEndDateMillis: Long): Boolean =
+        withContext(Dispatchers.IO) {
+            val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext false
+            // Same guards as prolongateSubscription — only ACTIVE, non-INDEFINITE.
+            if (!sub.isActive) return@withContext false
+            if (sub.contractDurationType == com.substrack.data.ContractDurationType.INDEFINITE) return@withContext false
+            val end = DateUtils.startOfDay(newEndDateMillis)
+            // Reject past dates — prolonging to a date before today is a no-op
+            // (no write, no history entry). The dialog's DatePicker already
+            // constrains selection to today.., this is the data-layer guard.
+            if (end < DateUtils.startOfDay(System.currentTimeMillis())) return@withContext false
+            val (params, normalizedEnd) = DateUtils.endDateToContractParams(sub.startDate, end)
+            val updated = sub.copy(
+                contractDurationType = params.first,
+                contractDurationValue = params.second,
+                contractEndDate = normalizedEnd,
+                lastNotifiedDate = null,
+                dismissedUntil = null
+            )
+            dao.update(updated)
+            // History entry mirrors the prolongateSubscription format ("Prolonged by %s"),
+            // expressed in the actual number of extra days from today.
+            val extraDays = DateUtils.daysBetween(System.currentTimeMillis(), end).toInt()
+            val prolongDetails: String? = context.getString(
+                com.substrack.R.string.action_details_prolongated,
+                context.resources.getQuantityString(com.substrack.R.plurals.prolong_extra_days, extraDays, extraDays)
             )
             recordEvent(
                 subscriptionId = subscriptionId,

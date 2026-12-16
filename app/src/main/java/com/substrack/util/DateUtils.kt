@@ -94,6 +94,16 @@ object DateUtils {
     }
 
     /**
+     * Format a timestamp as a short local date ("dd.MM.yyyy") for user-facing
+     * labels such as the prolong end-date dialog. A fresh SimpleDateFormat is
+     * created per call (SimpleDateFormat is not thread-safe).
+     */
+    fun formatDate(millis: Long): String {
+        val format = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault())
+        return format.format(java.util.Date(millis))
+    }
+
+    /**
      * Convert startDate + endDate into ContractDurationType, contractDurationValue,
      * and a normalized contractEndDate (local start-of-day).
      *

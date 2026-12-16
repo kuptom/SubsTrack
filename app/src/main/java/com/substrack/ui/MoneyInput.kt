@@ -17,17 +17,17 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.semantics.contentDescription
@@ -38,9 +38,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.substrack.R
 import com.substrack.data.Currency
+import com.substrack.data.ExchangeRateCalculator
+import com.substrack.data.ExchangeRatePreference
 import com.substrack.data.Money
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoneyInput(
     value: String,
@@ -54,6 +55,15 @@ fun MoneyInput(
     val currentCurrency = Currency.fromCode(currency)
     var menuExpanded by remember { mutableStateOf(false) }
 
+    // Base currency + rates are the source of truth for the "≈" preview row.
+    val context = LocalContext.current
+    val baseCurrency by ExchangeRatePreference.getBaseCurrencyFlow(context).collectAsState(
+        initial = ExchangeRatePreference.getBaseCurrency(context)
+    )
+    val ratesToCzk by ExchangeRatePreference.getRatesFlow(context).collectAsState(
+        initial = ExchangeRatePreference.getRatesToCzk(context)
+    )
+
     Column(modifier = modifier) {
         Text(
             text = label,
@@ -62,42 +72,79 @@ fun MoneyInput(
             modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
         )
 
-        // Amount field with currency prefix
+        // Amount field — the currency symbol lives only in the trailing
+        // selector, so the field itself just prompts for a number.
         OutlinedTextField(
             value = value,
             onValueChange = { raw -> onValueChange(sanitizeAmountInput(raw)) },
-            prefix = {
+            placeholder = {
                 Text(
-                    text = currentCurrency.symbol,
+                    text = "0.00",
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 )
             },
             trailingIcon = {
                 val changeCurrencyDesc = stringResource(R.string.money_change_currency, currentCurrency.symbol, currentCurrency.code)
-                IconButton(
-                    onClick = { menuExpanded = !menuExpanded },
-                    modifier = Modifier.semantics {
-                        contentDescription = changeCurrencyDesc
+                // Box anchors the DropdownMenu to the trailing icon button,
+                // so the menu opens near the right side of the field.
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = !menuExpanded },
+                        modifier = Modifier.semantics {
+                            contentDescription = changeCurrencyDesc
+                        }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = currentCurrency.symbol,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = currentCurrency.symbol,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        Icon(
-                            imageVector = Icons.Default.ArrowDropDown,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        Currency.entries.forEach { curr ->
+                            val isSelected = curr.code == currency
+                            DropdownMenuItem(
+                                onClick = {
+                                    onCurrencyChange(curr.code)
+                                    menuExpanded = false
+                                },
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                        } else {
+                                            Spacer(modifier = Modifier.width(26.dp))
+                                        }
+                                        Text(
+                                            text = "${curr.symbol}  ${curr.code}",
+                                            fontSize = 14.sp,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                        )
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             },
@@ -110,42 +157,6 @@ fun MoneyInput(
             textStyle = MaterialTheme.typography.bodyMedium
         )
 
-        // Currency dropdown menu (triggered by trailing icon)
-        DropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false }
-        ) {
-            Currency.entries.forEach { curr ->
-                val isSelected = curr.code == currency
-                DropdownMenuItem(
-                    onClick = {
-                        onCurrencyChange(curr.code)
-                        menuExpanded = false
-                    },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                            } else {
-                                Spacer(modifier = Modifier.width(26.dp))
-                            }
-                            Text(
-                                text = "${curr.symbol}  ${curr.code}",
-                                fontSize = 14.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                            )
-                        }
-                    }
-                )
-            }
-        }
-
         // Live preview (only when the value parses to a number > 0)
         val parsedAmount = value.toDoubleOrNull()
         if (parsedAmount != null && parsedAmount > 0.0) {
@@ -155,10 +166,10 @@ fun MoneyInput(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
             )
-            if (currentCurrency != Currency.CZK) {
-                val czkEquivalent = Currency.toCZK(parsedAmount, currentCurrency)
+            if (currentCurrency != baseCurrency) {
+                val converted = ExchangeRateCalculator.convert(parsedAmount, currentCurrency, baseCurrency, ratesToCzk)
                 Text(
-                    text = "≈ " + Money(czkEquivalent, Currency.CZK).format(),
+                    text = "≈ " + Money(converted, baseCurrency).format(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                     modifier = Modifier.padding(top = 2.dp)

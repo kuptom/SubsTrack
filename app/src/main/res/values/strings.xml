@@ -27,6 +27,7 @@ Add your first one by tapping the button below.</string>
     <string name="ok">OK</string>
     <string name="error_service_name_empty">Service name must not be empty</string>
     <string name="edit">Edit</string>
+    <string name="edit_subscription_title">Edit %1$s</string>
     <string name="subscription_start_date">Start date</string>
     <!-- Reminder settings -->
     <string name="reminder_label">When should the subscription be reminded?</string>
@@ -147,6 +148,7 @@ Add your first one by tapping the button below.</string>
     <string name="settings_rates_relative_note">Rates relative to %1$s</string>
     <string name="settings_reset_rates">Reset to default rates</string>
     <string name="settings_rates_auto_save">Changes are saved automatically</string>
+    <string name="settings_rates_toggle_description">Expand or collapse exchange rates</string>
 
     <!-- Reminder Settings Dialog -->
     <string name="reminder_settings_title">Reminder settings</string>
@@ -344,6 +346,13 @@ Renew it now or cancel to avoid unwanted charges.</string>
     <string name="history_action_dismiss">Dismissed</string>
     <!-- Subscription actions sheet -->
     <string name="actions_prolong_period">Prolong by 1 period</string>
+    <string name="prolong_dialog_title">Prolong by 1 period</string>
+    <string name="prolong_dialog_new_end_date">New end date: %1$s</string>
+    <string name="prolong_confirm_button">Prolong</string>
+    <plurals name="prolong_extra_days">
+        <item quantity="one">%d day extra</item>
+        <item quantity="other">%d days extra</item>
+    </plurals>
     <string name="actions_snooze_reminder">Snooze reminder</string>
     <string name="actions_snooze_tomorrow_noon">Tomorrow at noon</string>
     <string name="actions_snooze_tomorrow">Snooze until tomorrow</string>
@@ -368,6 +377,7 @@ Renew it now or cancel to avoid unwanted charges.</string>
         <item quantity="other">Reminder snoozed for %1$d days</item>
     </plurals>
     <string name="snackbar_prolonged">Contract extended by one billing period</string>
+    <string name="snackbar_prolonged_until">Contract prolonged until %1$s</string>
     <string name="snackbar_prolong_unavailable">Prolongation is not available</string>
     <string name="snackbar_suspended">Subscription suspended</string>
     <string name="snackbar_resumed">Subscription resumed</string>

@@ -119,6 +119,9 @@ fun DashboardSection(
     collapsed: Boolean = false,
     /** Toggles between the collapsed summary row and the full pager. */
     onToggleCollapse: () -> Unit = {},
+    /** When false, the swipe-to-collapse gesture on the root Column is disabled
+     *  (e.g. two-pane layouts where the pane itself scrolls vertically). */
+    collapseGestureEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { DashboardPage.entries.size })
@@ -164,24 +167,31 @@ fun DashboardSection(
             // let this detector fire. A downward swipe past the threshold expands the
             // collapsed dashboard; an upward swipe past it collapses the expanded one.
             // `triggered` prevents a second toggle within the same gesture.
-            .pointerInput(collapsed) {
-                var accumulated = 0f
-                var triggered = false
-                detectVerticalDragGestures(
-                    onVerticalDrag = { change, dragAmount ->
-                        change.consume()
-                        if (triggered) return@detectVerticalDragGestures
-                        accumulated += dragAmount
-                        if (accumulated >= swipeThresholdPx && collapsed) {
-                            triggered = true
-                            onToggleCollapse()
-                        } else if (accumulated <= -swipeThresholdPx && !collapsed) {
-                            triggered = true
-                            onToggleCollapse()
-                        }
+            // Disabled in two-pane layouts where the pane scrolls instead.
+            .then(
+                if (collapseGestureEnabled) {
+                    Modifier.pointerInput(collapsed) {
+                        var accumulated = 0f
+                        var triggered = false
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                if (triggered) return@detectVerticalDragGestures
+                                accumulated += dragAmount
+                                if (accumulated >= swipeThresholdPx && collapsed) {
+                                    triggered = true
+                                    onToggleCollapse()
+                                } else if (accumulated <= -swipeThresholdPx && !collapsed) {
+                                    triggered = true
+                                    onToggleCollapse()
+                                }
+                            }
+                        )
                     }
-                )
-            }
+                } else {
+                    Modifier
+                }
+            )
     ) {
         // Segmented control (M3 SingleChoiceSegmentedButtonRow, ≥48.dp by default)
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -271,6 +281,8 @@ fun DashboardSection(
  * current page label + combined "paid so far / projected total" figure
  * (converted to the base currency) + expand icon. The whole row acts as the
  * expand trigger. "All time" shows the lifetime paid amount only.
+ * The figure is two-tone: paid so far in the palette's paid color (green),
+ * predicted total in the palette's predicted color (amber).
  */
 @Composable
 private fun CompactSummaryRow(
@@ -278,6 +290,7 @@ private fun CompactSummaryRow(
     selectedPage: Int,
     onExpand: () -> Unit
 ) {
+    val palette = LocalStatusPalette.current
     val label = when (selectedPage) {
         0 -> {
             val year = remember { java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) }
@@ -310,11 +323,8 @@ private fun CompactSummaryRow(
         2 -> aggregates.weekPredictedTotalInBaseCurrency
         else -> null
     }
-    val figure = if (predicted != null) {
-        "${aggregates.baseCurrency.format(paid)} / ${aggregates.baseCurrency.format(predicted)}"
-    } else {
-        aggregates.baseCurrency.format(paid)
-    }
+    // Figure is rendered as two separately colored Texts (see below); no
+    // pre-concatenated string here.
 
     Surface(
         modifier = Modifier
@@ -336,15 +346,38 @@ private fun CompactSummaryRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Text(
-                text = figure,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                textAlign = TextAlign.Center,
+            // Two-tone figure: green paid amount, amber predicted amount.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
                 modifier = Modifier.weight(3f)
-            )
+            ) {
+                Text(
+                    text = aggregates.baseCurrency.format(paid),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = palette.paid,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center
+                )
+                if (predicted != null) {
+                    Text(
+                        text = " / ",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = aggregates.baseCurrency.format(predicted),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = palette.predicted,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
             Icon(
                 imageVector = Icons.Default.ExpandMore,
                 contentDescription = stringResource(R.string.dashboard_expand),
@@ -386,7 +419,9 @@ private fun rememberReduceMotionEnabled(): Boolean {
  * Renders the amount paid so far and (optionally) the predicted total for the
  * period, e.g. "10 100 Kč / 16 497 Kč", each with a small label underneath.
  * Amounts must already be converted into [baseCurrency] — no currency mixing.
- * Rendered directly, no entrance animation.
+ * The paid amount uses the palette's paid color (green), the predicted amount
+ * the palette's predicted color (amber). Rendered directly, no entrance
+ * animation.
  */
 @Composable
 private fun PeriodHeaderFigure(
@@ -395,6 +430,7 @@ private fun PeriodHeaderFigure(
     baseCurrency: Currency,
     showPrediction: Boolean
 ) {
+    val palette = LocalStatusPalette.current
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -403,7 +439,7 @@ private fun PeriodHeaderFigure(
             Text(
                 text = baseCurrency.format(accrued),
                 style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = palette.paid,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
@@ -424,7 +460,7 @@ private fun PeriodHeaderFigure(
                 Text(
                     text = baseCurrency.format(predicted),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = palette.predicted,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
@@ -442,10 +478,12 @@ private fun PeriodHeaderFigure(
 /**
  * Proportional cost bar. Total length is proportional to this service's period
  * total relative to the largest total in the list ([maxTotal]), so bar length
- * encodes cost magnitude. Within the bar: SOLID (primary) segment = paid so
- * far, DASHED (tertiary) segment = predicted remainder until the period end.
- * When [showPrediction] is false (lifetime view) the bar is fully solid.
- * Guards against division by zero (total <= 0 or maxTotal <= 0 draws nothing).
+ * encodes cost magnitude. A neutral chart-track line is drawn across the full
+ * bar width; on top of it: SOLID (paid, green) segment =
+ * paid so far, DASHED (predicted, amber) segment = predicted remainder until
+ * the period end. When [showPrediction] is false (lifetime view) the bar is
+ * fully solid. Guards against division by zero (total <= 0 or maxTotal <= 0
+ * draws nothing).
  */
 @Composable
 private fun PeriodCostBar(
@@ -454,8 +492,9 @@ private fun PeriodCostBar(
     maxTotal: Double,
     showPrediction: Boolean
 ) {
-    val solidColor = MaterialTheme.colorScheme.primary
-    val predictedColor = MaterialTheme.colorScheme.tertiary
+    val palette = LocalStatusPalette.current
+    val solidColor = palette.paid
+    val predictedColor = palette.predicted
     val total = accrued + predictedRemaining
     Canvas(
         modifier = Modifier
@@ -467,6 +506,14 @@ private fun PeriodCostBar(
         val stroke = size.height
         val barWidth = size.width * (total / maxTotal).toFloat().coerceIn(0f, 1f)
         val paidWidth = barWidth * (accrued / total).toFloat().coerceIn(0f, 1f)
+        // Neutral track behind both segments, across the full bar width.
+        drawLine(
+            color = palette.chartTrack,
+            start = Offset(0f, y),
+            end = Offset(barWidth, y),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
         if (paidWidth > 0f) {
             drawLine(
                 color = solidColor,
@@ -490,8 +537,10 @@ private fun PeriodCostBar(
 }
 
 /**
- * One top-3 cost row: rank badge, service name, "(paid)" amount and the
- * period total, with a two-segment bar (paid vs predicted remainder).
+ * One top-3 cost row: rank badge, service name, the period TOTAL as the single
+ * prominent amount, and a two-segment bar (paid vs predicted remainder).
+ * The "(paid)" split is only surfaced as a subtle secondary label when there
+ * is a predicted remainder — never repeat the identical number twice.
  */
 @Composable
 private fun TopCostsRow(
@@ -534,15 +583,19 @@ private fun TopCostsRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Text(
-                text = stringResource(
-                    R.string.dashboard_row_paid_label,
-                    baseCurrency.format(cost.accruedInBaseCurrency)
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.width(8.dp))
+            // Show the paid split only when a predicted remainder exists;
+            // otherwise the total alone is shown (avoids "317.11 €  317.11 €").
+            if (cost.predictedRemainingInBaseCurrency > 0.005) {
+                Text(
+                    text = stringResource(
+                        R.string.dashboard_row_paid_label,
+                        baseCurrency.format(cost.accruedInBaseCurrency)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
             Text(
                 text = baseCurrency.format(cost.totalInBaseCurrency),
                 style = MaterialTheme.typography.bodyMedium,

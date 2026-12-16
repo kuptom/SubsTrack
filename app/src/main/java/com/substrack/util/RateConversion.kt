@@ -18,33 +18,41 @@ object RateConversion {
 
     /**
      * Express canonical "CZK per 1 unit" rates relative to [base]:
-     * displayed value for currency X = rates[X] / rates[base].
+     * the label reads "1 BASE = ? X", so the displayed value for currency X is
+     * "X per 1 base" = rates[base] / rates[X].
      * The base currency itself is excluded.
      * Formatted with [Locale.US] so decimals always use a dot separator,
      * regardless of the device locale.
      */
     fun displayRateTexts(rates: Map<String, Double>, base: Currency): Map<String, String> {
-        val baseRate = rates[base.code] ?: FALLBACK_RATE
+        val baseRate = rates[base.code]?.takeIf { it > 0.0 } ?: FALLBACK_RATE
         return Currency.entries
             .filter { it != base }
-            .associate { it.code to String.format(Locale.US, "%.2f", (rates[it.code] ?: FALLBACK_RATE) / baseRate) }
+            .associate { it.code to String.format(
+                Locale.US,
+                "%.2f",
+                baseRate / ((rates[it.code] ?: FALLBACK_RATE).takeIf { v -> v > 0.0 } ?: FALLBACK_RATE)
+            ) }
     }
 
     /**
      * Convert entered display rates back to the canonical "CZK per 1 unit"
-     * form: canonical[X] = entered * rates[base], using [FALLBACK_RATE] when
-     * the base rate is missing. Only the entries in [edited] are overwritten;
-     * untouched currencies keep their exact canonical values.
+     * form. The entered value means "X per 1 base", so
+     * canonical[X] = rates[base] / entered. Entries with a non-positive value
+     * are ignored (they would make the division undefined); untouched
+     * currencies keep their exact canonical values.
      */
     fun enteredToCanonical(
         rates: Map<String, Double>,
         base: Currency,
         edited: Map<String, Double>
     ): Map<String, Double> {
-        val baseRate = rates[base.code] ?: FALLBACK_RATE
+        val baseRate = rates[base.code]?.takeIf { it > 0.0 } ?: FALLBACK_RATE
         val canonical = rates.toMutableMap()
         edited.forEach { (code, entered) ->
-            canonical[code] = entered * baseRate
+            if (entered > 0.0) {
+                canonical[code] = baseRate / entered
+            }
         }
         return canonical
     }

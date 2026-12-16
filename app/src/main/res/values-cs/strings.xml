@@ -27,6 +27,7 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="ok">OK</string>
     <string name="error_service_name_empty">Název nesmí být prázdný</string>
     <string name="edit">Upravit</string>
+    <string name="edit_subscription_title">Upravit: %1$s</string>
     <string name="subscription_start_date">Datum zahájení</string>
     <!-- Reminder settings -->
     <string name="reminder_label">Kdy připomenout předplatné?</string>
@@ -133,6 +134,7 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="settings_rates_relative_note">Kurzy vzhledem k %1$s</string>
     <string name="settings_reset_rates">Obnovit výchozí kurzy</string>
     <string name="settings_rates_auto_save">Změny se ukládají automaticky</string>
+    <string name="settings_rates_toggle_description">Rozbalit nebo sbalit kurzy</string>
 
     <!-- Reminder Settings Dialog -->
     <string name="reminder_settings_title">Nastavení připomínek</string>
@@ -327,6 +329,14 @@ Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
     <string name="history_action_dismiss">Zahozeno</string>
     <!-- Subscription actions sheet -->
     <string name="actions_prolong_period">Prodloužit o 1 období</string>
+    <string name="prolong_dialog_title">Prodloužit o 1 období</string>
+    <string name="prolong_dialog_new_end_date">Nové datum konce: %1$s</string>
+    <string name="prolong_confirm_button">Prodloužit</string>
+    <plurals name="prolong_extra_days">
+        <item quantity="one">%d den navíc</item>
+        <item quantity="few">%d dny navíc</item>
+        <item quantity="other">%d dní navíc</item>
+    </plurals>
     <string name="actions_snooze_reminder">Odložit upomínku</string>
     <string name="actions_snooze_tomorrow_noon">Zítra v poledne</string>
     <string name="actions_snooze_tomorrow">Odložit na zítra</string>
@@ -352,6 +362,7 @@ Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
         <item quantity="other">Upomínka odložena na %1$d dní</item>
     </plurals>
     <string name="snackbar_prolonged">Smlouva prodloužena o jedno platební období</string>
+    <string name="snackbar_prolonged_until">Smlouva prodloužena do %1$s</string>
     <string name="snackbar_prolong_unavailable">Prodloužení není k dispozici</string>
     <string name="snackbar_suspended">Předplatné pozastaveno</string>
     <string name="snackbar_resumed">Předplatné obnoveno</string>

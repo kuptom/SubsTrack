@@ -231,7 +231,7 @@ class SnoozeProlongateTest {
     // ────────────────────────────────────────────────────────────
 
     @Test
-    fun `prolongate extends a MONTHS contract by one period and clears dismissal`() {
+    fun `prolongate extends a MONTHS contract by one full period and clears dismissal`() {
         val sub = Subscription(
             id = 11L,
             name = "prolong-test",
@@ -249,27 +249,12 @@ class SnoozeProlongateTest {
 
         val stored = runBlocking { dao.getSubscriptionById(11L) }
         assertTrue("subscription should still exist", stored != null)
-        assertEquals("contract duration should be extended by one month", 13, stored!!.contractDurationValue)
+        // One full period of MONTHS(12) is 12 months — the value doubles.
+        assertEquals("contract duration should be extended by one full period", 24, stored!!.contractDurationValue)
         assertNull("prolongation should clear the dismissal", stored.dismissedUntil)
         assertNull("prolongation should clear the last-notified marker", stored.lastNotifiedDate)
         assertEquals("name/price must be untouched", sub.name, stored.name)
         assertEquals(sub.paymentAmount, stored.paymentAmount, 0.0)
-    }
-
-    @Test
-    fun `prolongate with explicit extra months adds that many months`() {
-        val sub = Subscription(
-            id = 12L,
-            contractDurationType = ContractDurationType.MONTHS,
-            contractDurationValue = 6,
-            startDate = System.currentTimeMillis()
-        )
-        val dao = StubSubscriptionDao(listOf(sub))
-        val viewModel = viewModelFor(dao)
-
-        runBlocking { viewModel.prolongateSubscription(12L, extraMonths = 6) }
-
-        assertEquals(12, runBlocking { dao.getSubscriptionById(12L) }!!.contractDurationValue)
     }
 
     @Test
@@ -315,15 +300,15 @@ class SnoozeProlongateTest {
 
         assertTrue(
             "finite contract prolongation must report success",
-            runBlocking { viewModel.prolongateSubscription(56L, 1) }
+            runBlocking { viewModel.prolongateSubscription(56L) }
         )
         assertFalse(
             "INDEFINITE contracts must not be prolongable",
-            runBlocking { viewModel.prolongateSubscription(57L, 1) }
+            runBlocking { viewModel.prolongateSubscription(57L) }
         )
         assertFalse(
             "missing id must report failure",
-            runBlocking { viewModel.prolongateSubscription(999L, 1) }
+            runBlocking { viewModel.prolongateSubscription(999L) }
         )
     }
 

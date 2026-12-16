@@ -65,6 +65,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Divider
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
@@ -118,6 +119,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -216,6 +220,9 @@ object SubsTrackTheme {
      * Semantic subscription-state colors. Each state gets a dedicated hue so the
      * card (accent stripe, tint, chip, status dot) is recognizable at a glance;
      * light/dark variants are chosen for sufficient contrast on their surface.
+     * Also carries dashboard chart colors: [paid] for confirmed/spent amounts,
+     * [predicted] for projected amounts, and [chartTrack] for the neutral
+     * background track line behind cost bars.
      */
     data class StatusPalette(
         val ok: Color,
@@ -223,6 +230,9 @@ object SubsTrackTheme {
         val urgent: Color,
         val paused: Color,
         val ended: Color,
+        val paid: Color,
+        val predicted: Color,
+        val chartTrack: Color,
     )
 
     val LightStatusPalette = StatusPalette(
@@ -231,6 +241,9 @@ object SubsTrackTheme {
         urgent = Color(0xFFC62828),
         paused = Color(0xFF1565C0),
         ended = Color(0xFF616161),
+        paid = Color(0xFF2E7D32),
+        predicted = Color(0xFFB26A00),
+        chartTrack = Color(0xFFE0DAE6),
     )
 
     val DarkStatusPalette = StatusPalette(
@@ -239,6 +252,9 @@ object SubsTrackTheme {
         urgent = Color(0xFFEF9A9A),
         paused = Color(0xFF90CAF9),
         ended = Color(0xFFB0B0B0),
+        paid = Color(0xFF81C784),
+        predicted = Color(0xFFFFB74D),
+        chartTrack = Color(0xFF3A3A3A),
     )
 }
 
@@ -329,9 +345,10 @@ class MainActivity : AppCompatActivity() {
         database = SubscriptionDatabase.getDatabase(this)
 
         // Read the pending subscription id passed via notification intent (if any).
-        // Consume the extra immediately so it does not replay on configuration change;
-        // the actions-sheet state is rememberSaveable, so a replay would re-open the
-        // sheet the user may have just dismissed.
+        // Consume the extra immediately so the intent is not re-read on activity
+        // recreation; the pending id itself is rememberSaveable, so the deep link
+        // survives configuration changes and opens the actions sheet exactly once
+        // (LaunchedEffect clears it as soon as the sheet is opened).
         val openSubscriptionId = intent.getLongExtra("OPEN_SUBSCRIPTION_ID", -1L)
         if (openSubscriptionId != -1L) intent.removeExtra("OPEN_SUBSCRIPTION_ID")
 
@@ -403,11 +420,11 @@ fun SubsTrackApp(
     // Saveable identity (not the entity) so the subscription actions sheet survives process death
     var actionsSheetSubscriptionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showReminderSettings by remember { mutableStateOf<Subscription?>(null) }
-    var showSettings by remember { mutableStateOf(false) }
-    var showBackupScreen by remember { mutableStateOf(false) }
-    var showHistoryScreen by remember { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showBackupScreen by rememberSaveable { mutableStateOf(false) }
+    var showHistoryScreen by rememberSaveable { mutableStateOf(false) }
 
-    var pendingOpenSubscriptionId by remember { mutableStateOf(initialOpenSubscriptionId) }
+    var pendingOpenSubscriptionId by rememberSaveable { mutableStateOf(initialOpenSubscriptionId) }
 
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -617,7 +634,7 @@ fun SubsTrackScreen(
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier
 ) {
-    var showSortSheet by remember { mutableStateOf(false) }
+    var showSortSheet by rememberSaveable { mutableStateOf(false) }
     // Dashboard collapse state survives configuration changes and process death.
     var dashboardCollapsed by rememberSaveable { mutableStateOf(false) }
 
@@ -703,9 +720,11 @@ fun SubsTrackScreen(
                                 pagerHeight = 200.dp,
                                 collapsed = dashboardCollapsed,
                                 onToggleCollapse = { dashboardCollapsed = !dashboardCollapsed },
+                                collapseGestureEnabled = false,
                                 modifier = Modifier
                                     .width(320.dp)
                                     .fillMaxHeight()
+                                    .verticalScroll(rememberScrollState())
                             )
 
                             Spacer(modifier = Modifier.width(16.dp))
@@ -806,7 +825,9 @@ fun SubscriptionList(
         val sortedSubscriptions = sortSubscriptions(subscriptions, sortOption, baseCurrency, ratesToCzk)
         LazyColumn(
             modifier = modifier,
-            contentPadding = PaddingValues(vertical = 8.dp),
+            // Extra bottom padding so the last card can scroll fully above the
+            // FAB (56.dp) + Scaffold margins; shared by portrait and two-pane.
+            contentPadding = PaddingValues(top = 8.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(sortedSubscriptions, key = { it.id }) { subscription ->
@@ -1301,7 +1322,8 @@ fun ContractPeriodSelector(
     customReminderDays: Int?,
     onReminderTypeChanged: (ReminderType, Int?) -> Unit,
     paymentFrequency: PaymentFrequency,
-    paymentAmount: Double
+    paymentAmount: Double,
+    currency: Currency = Currency.CZK
 ) {
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker by remember { mutableStateOf(false) }
@@ -1431,7 +1453,12 @@ fun ContractPeriodSelector(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 val displayEndDate = if (endDate != null && endDate != Long.MAX_VALUE) endDate else startDate
+                // Indefinite contracts: only the Annual cost row is meaningful,
+                // so hide the Duration / Payments / Total rows entirely.
+                val isIndefinite = endDate == null || endDate == Long.MAX_VALUE
+                val previewCurrency = currency
 
+                if (!isIndefinite) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1486,8 +1513,6 @@ fun ContractPeriodSelector(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                val previewCurrency = com.substrack.data.Currency.CZK
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1517,6 +1542,7 @@ fun ContractPeriodSelector(
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1787,27 +1813,38 @@ private fun SubscriptionFormModal(
                             text = title,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = if (step == 1) stringResource(R.string.step_1) else stringResource(R.string.step_2),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        val stepLabel = if (step == 1) stringResource(R.string.step_1) else stringResource(R.string.step_2)
+                        LinearProgressIndicator(
+                            progress = { step / 2f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
+                                .height(4.dp)
+                                .semantics { contentDescription = stepLabel },
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            strokeCap = StrokeCap.Round
                         )
                     }
                     Spacer(modifier = Modifier.width(48.dp))
                 }
 
                 // ── Scrollable content ───────────────────────────────────
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .imePadding()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                ) {
-                    if (step == 1) {
-                        // ── Service selector ─────────────────────────────
+                // Both steps are top-aligned; the content Column scrolls
+                // when the keyboard or a small screen makes it taller than
+                // the viewport.
+                if (step == 1) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .imePadding()
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                    ) {
                         Text(
                             text = stringResource(R.string.service_tab),
                             style = MaterialTheme.typography.bodySmall,
@@ -1867,9 +1904,17 @@ private fun SubscriptionFormModal(
                                 CurrencyPreference.saveLastCurrency(currentContext, newCode)
                             },
                             isError = costError,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .imePadding()
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                    ) {
                         ContractPeriodSelector(
                             startDate = startDateValue,
                             endDate = endDate,
@@ -1884,7 +1929,8 @@ private fun SubscriptionFormModal(
                                 customReminderDays = customDays
                             },
                             paymentFrequency = paymentFrequency,
-                            paymentAmount = paymentAmount.toDoubleOrNull() ?: 0.0
+                            paymentAmount = paymentAmount.toDoubleOrNull() ?: 0.0,
+                            currency = Currency.fromCode(selectedCurrency)
                         )
                     }
                 }
@@ -1906,14 +1952,8 @@ private fun SubscriptionFormModal(
                             Text(stringResource(R.string.cancel))
                         }
                         Button(
-                            onClick = {
-                                if (isValid) {
-                                    step = 2
-                                } else {
-                                    nameError = name.isBlank()
-                                    costError = !priceValid
-                                }
-                            },
+                            onClick = { step = 2 },
+                            enabled = isValid,
                             modifier = Modifier.weight(2f)
                         ) {
                             Text(stringResource(R.string.next_button))
@@ -1927,28 +1967,23 @@ private fun SubscriptionFormModal(
                         }
                         Button(
                             onClick = {
-                                if (isValid) {
-                                    val (contractParams, contractEndDate) = endDateToContractParams(startDateValue, endDate)
-                                    onConfirm(
-                                        name,
-                                        paymentAmount.toDouble(),
-                                        paymentFrequency,
-                                        contractParams.first,
-                                        contractParams.second,
-                                        contractEndDate,
-                                        startDateValue,
-                                        reminderType,
-                                        customReminderDays,
-                                        selectedServiceIcon,
-                                        selectedCurrency
-                                    )
-                                } else {
-                                    // Jump back to the step where the error lives
-                                    nameError = name.isBlank()
-                                    costError = !priceValid
-                                    step = 1
-                                }
+                                val (contractParams, contractEndDate) = endDateToContractParams(startDateValue, endDate)
+                                val amount = paymentAmount.toDoubleOrNull() ?: return@Button
+                                onConfirm(
+                                    name,
+                                    amount,
+                                    paymentFrequency,
+                                    contractParams.first,
+                                    contractParams.second,
+                                    contractEndDate,
+                                    startDateValue,
+                                    reminderType,
+                                    customReminderDays,
+                                    selectedServiceIcon,
+                                    selectedCurrency
+                                )
                             },
+                            enabled = isValid,
                             modifier = Modifier.weight(2f)
                         ) {
                             Text(stringResource(R.string.save))
@@ -1989,9 +2024,9 @@ fun EditSubscriptionDialog(
     onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderType: ReminderType, customReminderDays: Int?, icon: String, currency: String) -> Unit
 ) {
     SubscriptionFormModal(
-        title = stringResource(R.string.edit),
+        title = stringResource(R.string.edit_subscription_title, subscription.name),
         startName = subscription.name,
-        startAmount = subscription.paymentAmount.toString(),
+        startAmount = String.format(java.util.Locale.US, "%.2f", subscription.paymentAmount),
         startFrequency = subscription.paymentFrequency,
         startDate = subscription.startDate,
         startEndDate = contractParamsToEndDate(
@@ -2019,7 +2054,6 @@ fun SimpleDatePickerDialog(
     onDismiss: () -> Unit,
     onConfirm: (Long) -> Unit
 ) {
-    val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
     val datePickerState = rememberDatePickerState(
         // DatePicker expects UTC-midnight millis; convert the local timestamp.
         initialSelectedDateMillis = DateUtils.toUtcMillis(initialDate)
@@ -2030,29 +2064,39 @@ fun SimpleDatePickerDialog(
         Surface(
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .heightIn(max = 560.dp)
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
-                Text(
-                    text = stringResource(R.string.date_selection_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                DatePicker(
-                    state = datePickerState,
-                    title = { Text(stringResource(R.string.date_picker_title)) },
-                    colors = DatePickerDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                        headlineContentColor = MaterialTheme.colorScheme.onSurface,
-                        subheadContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        todayDateBorderColor = Color.Transparent,
-                        todayContentColor = MaterialTheme.colorScheme.primary,
-                        selectedDayContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedDayContentColor = MaterialTheme.colorScheme.onPrimary
+                // Scrollable middle section; buttons below stay pinned.
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = stringResource(R.string.date_selection_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    DatePicker(
+                        state = datePickerState,
+                        title = { Text(stringResource(R.string.date_picker_title)) },
+                        colors = DatePickerDefaults.colors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            titleContentColor = MaterialTheme.colorScheme.onSurface,
+                            headlineContentColor = MaterialTheme.colorScheme.onSurface,
+                            subheadContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            todayDateBorderColor = Color.Transparent,
+                            todayContentColor = MaterialTheme.colorScheme.primary,
+                            selectedDayContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedDayContentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    )
+                }
                 Spacer(modifier = Modifier.height(24.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2188,6 +2232,7 @@ fun EnhancedServiceSelector(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UnifiedServiceIconPicker(
     initialIcon: String,
@@ -2195,17 +2240,13 @@ fun UnifiedServiceIconPicker(
     onDismiss: () -> Unit,
     onApply: (icon: String, name: String) -> Unit
 ) {
-    var selectedTab by rememberSaveable { mutableStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     // Selection is stored by service identity (name), never by index into the
     // filtered list — the index would point at a different service after a search change.
     var selectedServiceName by rememberSaveable { mutableStateOf<String?>(null) }
-    var customIcon by rememberSaveable { mutableStateOf(initialIcon) }
-
-    // Custom service state
-    var currentServiceName by rememberSaveable { mutableStateOf(initialName) }
-    var currentServiceIcon by rememberSaveable { mutableStateOf(initialIcon) }
-    var showCustomInput by rememberSaveable { mutableStateOf(false) }
+    var customName by rememberSaveable { mutableStateOf(initialName) }
+    var customEmoji by rememberSaveable { mutableStateOf(initialIcon) }
+    var showEmojiSheet by rememberSaveable { mutableStateOf(false) }
 
     // Resolve the selected service from the full (unfiltered) list by identity
     val selectedService = remember(selectedServiceName) {
@@ -2220,6 +2261,11 @@ fun UnifiedServiceIconPicker(
         }
     }
 
+    val trimmedCustomName = customName.trim()
+    // Custom input takes priority over a grid selection; fall back to the grid selection.
+    val useCustom = trimmedCustomName.isNotBlank()
+    val applyEnabled = useCustom || selectedService != null
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.service_and_icon)) },
@@ -2230,412 +2276,189 @@ fun UnifiedServiceIconPicker(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // TabRow
-                TabRow(
-                    selectedTabIndex = selectedTab,
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.primary
-                ) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        text = { Text(stringResource(R.string.service_tab)) }
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        text = { Text(stringResource(R.string.icon_tab)) }
-                    )
-                }
-
-                when (selectedTab) {
-                    0 -> {
-                        // ── Tab: Služba ──
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            // Search
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                label = { Text(stringResource(R.string.search_hint)) },
-                                placeholder = { Text(stringResource(R.string.search_placeholder)) },
-                                trailingIcon = {
-                                    if (searchQuery.isNotEmpty()) {
-                                        IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(Icons.Default.Close, stringResource(R.string.clear_search))
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            // Service grid
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(2),
-                                modifier = Modifier.heightIn(max = 300.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                contentPadding = PaddingValues(vertical = 4.dp)
-                            ) {
-                                items(filteredServices.size, { i -> filteredServices[i].name }) { index ->
-                                    val service = filteredServices[index]
-                                    val isSelected = selectedServiceName == service.name
-
-                                    Card(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                selectedServiceName = service.name
-                                                currentServiceName = service.name
-                                                currentServiceIcon = service.iconResourceName
-                                                showCustomInput = false
-                                            },
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = if (isSelected)
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                                            else
-                                                MaterialTheme.colorScheme.surface
-                                        ),
-                                        elevation = CardDefaults.cardElevation(
-                                            defaultElevation = if (isSelected) 2.dp else 0.dp
-                                        )
-                                    ) {
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(12.dp)
-                                        ) {
-                                            val context = LocalContext.current
-                                            val iconResId = context.resolveIconResId(service.iconResourceName)
-                                            if (iconResId != 0) {
-                                                Image(
-                                                    painter = painterResource(iconResId),
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(32.dp)
-                                                )
-                                            } else if (service.iconResourceName.isNotBlank()) {
-                                                Text(
-                                                    text = service.iconResourceName,
-                                                    fontSize = 28.sp
-                                                )
-                                            }
-                                            Text(
-                                                text = if (service === PredefinedService.Other) stringResource(R.string.service_other) else service.name,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = if (isSelected)
-                                                    MaterialTheme.colorScheme.primary
-                                                else
-                                                    MaterialTheme.colorScheme.onSurface,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                                modifier = Modifier.weight(1f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                softWrap = false
-                                            )
-                                        }
-                                    }
-                                }
+                // 1. Search
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = { Text(stringResource(R.string.search_hint)) },
+                    placeholder = { Text(stringResource(R.string.search_placeholder)) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Close, stringResource(R.string.clear_search))
                             }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-                            // Custom service button
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                                thickness = 1.dp,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
+                // 2. Predefined services grid — tap highlights, does not apply
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.heightIn(max = 300.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    items(filteredServices.size, { i -> filteredServices[i].name }) { index ->
+                        val service = filteredServices[index]
+                        val isSelected = service.name == selectedServiceName
+
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedServiceName = service.name },
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isSelected)
+                                    MaterialTheme.colorScheme.primaryContainer
+                                else
+                                    MaterialTheme.colorScheme.surface
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { showCustomInput = true }
-                                    .padding(horizontal = 4.dp)
+                                    .padding(12.dp)
                             ) {
-                                Icon(
-                                    Icons.Default.Add,
-                                    contentDescription = stringResource(R.string.add_custom_service),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.custom_service),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-
-                            // Custom service input section
-                            if (showCustomInput) {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                                    ),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        // Name input
-                                        OutlinedTextField(
-                                            value = currentServiceName,
-                                            onValueChange = { currentServiceName = it },
-                                            label = { Text(stringResource(R.string.subscription_name)) },
-                                            placeholder = { Text(stringResource(R.string.custom_service_name_hint)) },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            singleLine = true
-                                        )
-
-                                        // Icon row
-                                        val pickerContext = LocalContext.current
-                                        val pickerIconResId = if (currentServiceIcon.isNotBlank()) pickerContext.resolveIconResId(currentServiceIcon) else 0
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            if (pickerIconResId != 0) {
-                                                Image(
-                                                    painter = painterResource(pickerIconResId),
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(28.dp),
-                                                    colorFilter = ColorFilter.tint(Color.White)
-                                                )
-                                            } else {
-                                                Text(
-                                                    text = currentServiceIcon.ifBlank { "📌" },
-                                                    fontSize = 24.sp
-                                                )
-                                            }
-                                            Text(
-                                                text = stringResource(R.string.icon_label),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = Color.Gray
-                                            )
-                                            Spacer(modifier = Modifier.weight(1f))
-                                            TextButton(onClick = { selectedTab = 1 }) {
-                                                Text(stringResource(R.string.change))
-                                            }
-                                        }
-
-                                        // Live preview
-                                        if (currentServiceName.isNotBlank()) {
-                                            Row(
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Text(
-                                                    text = "→",
-                                                    fontSize = 20.sp,
-                                                    color = MaterialTheme.colorScheme.primary
-                                                )
-                                                if (pickerIconResId != 0) {
-                                                    Image(
-                                                        painter = painterResource(pickerIconResId),
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(18.dp),
-                                                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary)
-                                                    )
-                                                }
-                                                Text(
-                                                    text = currentServiceName,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    fontWeight = FontWeight.Medium,
-                                                    modifier = Modifier.weight(1f),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    softWrap = false
-                                                )
-                                            }
-                                        }
-
-                                        // Cancel button
-                                        TextButton(
-                                            onClick = { showCustomInput = false },
-                                            modifier = Modifier.align(Alignment.End)
-                                        ) {
-                                            Text(stringResource(R.string.cancel))
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Unified preview row (predefined or custom)
-                            val hasPredefinedSelection = selectedService != null
-                            val hasCustomSelection = showCustomInput && currentServiceName.isNotBlank()
-                            if (hasPredefinedSelection || hasCustomSelection) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 4.dp)
-                                ) {
-                                    val context = LocalContext.current
-                                    if (hasCustomSelection) {
-                                        val customResId = context.resolveIconResId(currentServiceIcon)
-                                        if (customResId != 0) {
-                                            Image(
-                                                painter = painterResource(customResId),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(28.dp),
-                                                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary)
-                                            )
-                                        } else {
-                                            Text(
-                                                text = currentServiceIcon,
-                                                fontSize = 24.sp
-                                            )
-                                        }
-                                    } else if (selectedService != null) {
-                                        val iconResId = context.resolveIconResId(selectedService.iconResourceName)
-                                        if (iconResId != 0) {
-                                            Image(
-                                                painter = painterResource(iconResId),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(28.dp),
-                                                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary)
-                                            )
-                                        } else {
-                                            Text(
-                                                text = selectedService.iconResourceName,
-                                                fontSize = 24.sp
-                                            )
-                                        }
-                                    }
+                                val context = LocalContext.current
+                                val iconResId = context.resolveIconResId(service.iconResourceName)
+                                if (iconResId != 0) {
+                                    Image(
+                                        painter = painterResource(iconResId),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                } else if (service.iconResourceName.isNotBlank()) {
                                     Text(
-                                        text = "→ ${if (hasCustomSelection) currentServiceName else selectedService?.let { if (it === PredefinedService.Other) stringResource(R.string.service_other) else it.name } }",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        softWrap = false
+                                        text = service.iconResourceName,
+                                        fontSize = 28.sp
                                     )
                                 }
+                                Text(
+                                    text = if (service === PredefinedService.Other) stringResource(R.string.service_other) else service.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (isSelected)
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    else
+                                        MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    softWrap = false
+                                )
                             }
                         }
                     }
+                }
 
-                    1 -> {
-                        // ── Tab: Ikona ──
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            // Custom emoji input
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                OutlinedTextField(
-                                    value = customIcon,
-                                    onValueChange = { customIcon = it },
-                                    label = { Text(stringResource(R.string.custom_emoji)) },
-                                    placeholder = { Text(stringResource(R.string.custom_emoji_placeholder)) },
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1
-                                )
-                                IconButton(onClick = {
-                                    if (customIcon.isNotBlank()) {
-                                        currentServiceIcon = customIcon
-                                        onApply(customIcon, currentServiceName)
-                                        onDismiss()
-                                    }
-                                }) {
-                                    Icon(Icons.Default.Check, stringResource(R.string.apply_icon), tint = MaterialTheme.colorScheme.primary)
-                                }
-                            }
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
 
-                            // Emoji grid
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(8),
-                                modifier = Modifier.heightIn(max = 280.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                contentPadding = PaddingValues(vertical = 4.dp)
-                            ) {
-                                items(commonIconList.size) { index ->
-                                    val emoji = commonIconList[index]
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .aspectRatio(1f)
-                                            .clickable {
-                                                currentServiceIcon = emoji
-                                                onApply(emoji, currentServiceName)
-                                                onDismiss()
-                                            }
-                                            .background(
-                                                if (emoji == currentServiceIcon)
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                                                else
-                                                    Color.Transparent,
-                                                CircleShape
-                                            )
-                                            .padding(4.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(text = emoji, fontSize = 22.sp)
-                                    }
-                                }
-                            }
-                        }
+                // 3. Custom service row — always visible
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = customName,
+                        onValueChange = { customName = it },
+                        label = { Text(stringResource(R.string.custom_service)) },
+                        placeholder = { Text(stringResource(R.string.custom_service_name_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { showEmojiSheet = true }) {
+                        Text(
+                            text = customEmoji.ifBlank { "📌" },
+                            fontSize = 22.sp
+                        )
                     }
                 }
             }
         },
         confirmButton = {
-            val hasPredefinedSelection = selectedTab == 0 && selectedService != null
-            val hasCustomSelection = showCustomInput && currentServiceName.isNotBlank()
-
-            if (hasPredefinedSelection) {
-                val service = selectedService
-                TextButton(
-                    onClick = {
-                        onApply(service.iconResourceName, service.name)
-                        onDismiss()
+            TextButton(
+                onClick = {
+                    if (useCustom) {
+                        onApply(customEmoji.ifBlank { "📌" }, trimmedCustomName)
+                    } else if (selectedService != null) {
+                        onApply(selectedService.iconResourceName, selectedService.name)
                     }
-                ) {
-                    Text(stringResource(R.string.apply_service))
-                }
-            } else if (hasCustomSelection) {
-                TextButton(
-                    onClick = {
-                        onApply(currentServiceIcon, currentServiceName)
-                        onDismiss()
-                    }
-                ) {
-                    Text(stringResource(R.string.save_service))
-                }
-            } else {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel))
-                }
+                    onDismiss()
+                },
+                enabled = applyEnabled
+            ) {
+                Text(stringResource(R.string.apply_service))
             }
         },
         dismissButton = {
-            val dismissAllowed = (selectedTab == 0 && selectedService != null) || (showCustomInput && currentServiceName.isNotBlank())
-            if (dismissAllowed) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel))
-                }
-            } else {
-                // Already handled in confirmButton for icon tab
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
             }
         }
     )
+
+    // Emoji picker bottom sheet
+    if (showEmojiSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showEmojiSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.custom_emoji),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(8),
+                    modifier = Modifier.heightIn(max = 320.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    items(commonIconList.size) { index ->
+                        val emoji = commonIconList[index]
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .clickable {
+                                    customEmoji = emoji
+                                    showEmojiSheet = false
+                                }
+                                .background(
+                                    if (emoji == customEmoji)
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                                    else
+                                        Color.Transparent,
+                                    CircleShape
+                                )
+                                .padding(4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = emoji, fontSize = 22.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
-// Shared emoji list used by the Icon tab
+// Shared emoji list used by the emoji picker bottom sheet
 private val commonIconList = listOf(
     "🎵", "🎶", "🎧", "🎤", "🎹", "🎺", "🎸", "🥁",
     "📺", "🎬", "🎭", "🎪", "🎮", "🕹️", "🎯", "🎳",
