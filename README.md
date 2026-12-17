@@ -13,12 +13,12 @@
 
 | Dashboard | Subscription list | Service picker |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/en_dashboard.png" width="300" alt="Dashboard with yearly totals and top services" /> | <img src="docs/screenshots/en_list.png" width="300" alt="All-time subscription list with lifetime costs" /> | <img src="docs/screenshots/en_services.png" width="300" alt="Predefined service and icon picker" /> |
+| <img src="docs/screenshots/dashboard.png" width="300" alt="Dashboard with yearly totals and top services" /> | <img src="docs/screenshots/list.png" width="300" alt="All-time subscription list with lifetime costs" /> | <img src="docs/screenshots/services.png" width="300" alt="Predefined service and icon picker" /> |
 | *Yearly totals & top services* | *Lifetime costs per subscription* | *24 predefined services* |
 
 | Add subscription | Subscription actions | Appearance & language |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/en_add.png" width="300" alt="Add subscription form with frequency and price" /> | <img src="docs/screenshots/en_actions.png" width="300" alt="Subscription actions: edit, remind, suspend, cancel" /> | <img src="docs/screenshots/en_settings.png" width="300" alt="Theme, language and currency settings" /> |
+| <img src="docs/screenshots/add.png" width="300" alt="Add subscription form with frequency and price" /> | <img src="docs/screenshots/actions.png" width="300" alt="Subscription actions: edit, remind, suspend, cancel" /> | <img src="docs/screenshots/settings.png" width="300" alt="Theme, language and currency settings" /> |
 | *Quick-add form with price & frequency* | *Edit, remind, suspend or cancel* | *Theme, language, dashboard currency* |
 
 </div>
