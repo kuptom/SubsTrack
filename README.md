@@ -24,14 +24,16 @@
 ## Features
 
 - **Subscription Management** — Add, edit, suspend, or terminate subscriptions with name, cost, payment frequency, and currency
-- **Dashboard** — Horizontally-scrolling yearly/monthly/weekly summaries grouped by currency
-- **Multi-Currency Support** — Track in CZK, EUR, USD, GBP, PLN, CHF with per-currency totals
+- **Dashboard** — Horizontally-scrolling yearly/monthly/weekly summaries grouped by currency, with accrued and predicted cost per period
+- **Multi-Currency Support** — Track in CZK, EUR, USD, GBP, PLN, CHF with per-currency totals and configurable exchange rates
 - **Smart Notifications** — Multi-phase reminders (30 days → critical → final) with prolong/snooze actions from the notification panel
-- **Reminder Presets** — Per-subscription reminder configuration (1 week, 2 weeks, 30 days, 60 days, or custom)
+- **Reminder Presets** — Per-subscription reminder configuration (1 week, 2 weeks, 30 days, 60 days, or custom); indefinite contracts can also get periodic reminders on a monthly interval
+- **Prolongate-Until Flow** — Extend a contract by a chosen period directly from a subscription or its notification
 - **24 Predefined Services** — Quick-add popular services (Netflix, Spotify, YouTube, etc.) with built-in icons; custom emoji icons supported
 - **Contract Duration Types** — Fixed-duration contracts (days, months, years, specific date) and indefinite subscriptions
-- **Sorting** — Sort by name, price, frequency, or expiry date (indefinite contracts always at the end)
-- **Localization** — English and Czech UI; language preference persisted and applied at startup
+- **Sorting & Filtering** — Sort by name, price, frequency, or expiry date (indefinite contracts always at the end); filter by status and reminders
+- **Event History** — Unified history of subscription events (changes, reminders, notifications) with a dedicated history screen
+- **Localization** — English, Czech, German, and Polish UI; language preference persisted and applied at startup
 - **Theme** — Light / dark / system theme switching, persisted
 - **Backup & Restore** — JSON export/import with SHA-256 checksum, replace or merge modes
 - **Privacy First** — All data stored locally in Room (SQLite); no network calls, no analytics
@@ -84,19 +86,30 @@
 SubsTrack/
 ├── app/
 │   ├── src/main/java/com/substrack/
-│   │   ├── data/                    # Data layer (entity, DAO, database, enums)
-│   │   ├── ui/                      # MoneyInput field, reminder/settings screens
+│   │   ├── data/                    # Data layer (entity, DAO, database, enums, backup)
+│   │   ├── ui/                      # Compose UI
+│   │   │   ├── contract/            # Contract period selector
+│   │   │   ├── form/                # Subscription form, service picker
+│   │   │   ├── list/                # Subscription list
+│   │   │   ├── reminder/            # Reminder settings dialog
+│   │   │   ├── settings/            # Settings, backup, event history screens
+│   │   │   ├── sort/                # Sort/filter bottom sheet
+│   │   │   └── theme/               # App theme
 │   │   ├── viewmodel/               # SubscriptionViewModel with Flow-based state
 │   │   ├── workers/                 # ProlongationCheckWorker (WorkManager)
 │   │   ├── scheduler/               # ReminderScheduler (AlarmManager)
-│   │   ├── receiver/                # Broadcast receivers for notification actions
+│   │   ├── receiver/                # Notification actions, reminder alarms, boot receiver
 │   │   ├── util/                    # NotificationHelper, DateUtils
 │   │   ├── DashboardSection.kt      # Scrollable year/month/week dashboard
+│   │   ├── DashboardPages.kt        # Dashboard page composition
+│   │   ├── DashboardWidgets.kt      # Reusable dashboard widgets
+│   │   ├── ProlongPeriodDialog.kt   # Prolongate-until period picker
+│   │   ├── SubscriptionActionsSheet.kt # Per-subscription actions
 │   │   ├── MainActivity.kt          # Main UI entry point
 │   │   └── SubsTrackApp.kt          # Application class
-│   ├── src/main/res/                # Resources (values/, values-cs/, drawables, themes)
+│   ├── src/main/res/                # Resources (values/, values-cs/, values-de/, values-pl/, drawables, themes)
 │   └── build.gradle.kts             # App-level Gradle configuration
-├── docs/                            # Documentation (ARCHITECTURE, API, DEVELOPMENT)
+├── docs/                            # Documentation (ARCHITECTURE, API, DEVELOPMENT, store-listings)
 └── gradle/                          # Gradle wrapper
 ```
 
@@ -105,9 +118,9 @@ SubsTrack/
 Tests are located in `app/src/test/java/com/substrack/`:
 
 - Unit tests for the ViewModel
-- DAO tests with in-memory Room database
+- DAO tests with in-memory Room database, including real-SQLite migration execution tests
 - UI component tests
-- Tests for language selection, sorting, backup/restore, and data-layer logic
+- Tests for language selection, sorting, backup/restore, exchange rates, periodic reminders, and data-layer logic
 
 ```bash
 # All JVM tests (no device needed)
@@ -124,6 +137,7 @@ Tests are located in `app/src/test/java/com/substrack/`:
 | [Architecture](docs/ARCHITECTURE.md) | Detailed architecture, data flow, component interactions |
 | [API & Data Model](docs/API.md) | Data model, ViewModel API, database schema |
 | [Development Guide](docs/DEVELOPMENT.md) | Development setup, build instructions, testing guide |
+| [Store Listings](docs/store-listings.md) | Store listing metadata (Google Play / F-Droid) |
 
 ## Contributing
 

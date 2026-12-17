@@ -10,6 +10,7 @@ SubsTrack is an Android application for managing subscription services, tracking
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Detailed architecture, data flow, component interactions |
 | [API.md](API.md) | Data model, ViewModel API, database schema documentation |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Development setup, build instructions, testing guide |
+| [store-listings.md](store-listings.md) | Store listing metadata (Google Play / F-Droid) |
 
 ## Quick Links
 
