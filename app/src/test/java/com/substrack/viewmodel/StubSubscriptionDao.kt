@@ -46,7 +46,18 @@ class StubSubscriptionDao(
         flow.value = current
     }
 
-    override suspend fun delete(subscription: Subscription) {}
+    /** Every entity passed to [delete], in call order — for write assertions. */
+    val deleted: MutableList<Subscription> = mutableListOf()
+
+    /**
+     * Records the delete and applies it to [current], mirroring real DAO semantics,
+     * so bulk-action tests can assert both write calls and post-state.
+     */
+    override suspend fun delete(subscription: Subscription) {
+        synchronized(updated) { deleted += subscription }
+        current = current.filterNot { it.id == subscription.id }
+        flow.value = current
+    }
 
     override suspend fun getSubscriptionById(id: Long): Subscription? = current.find { it.id == id }
 

@@ -1,8 +1,11 @@
 package com.substrack.ui.list
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +29,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,10 +44,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +81,9 @@ fun SubscriptionList(
     filterActive: Boolean = false,
     onResetFilters: () -> Unit = {},
     onSubscriptionClick: (Subscription) -> Unit,
+    onSubscriptionLongClick: (Subscription) -> Unit = {},
+    selectionMode: Boolean = false,
+    selectedIds: Set<Long> = emptySet(),
     modifier: Modifier = Modifier.fillMaxSize()
 ) {
     if (subscriptions.isEmpty()) {
@@ -94,6 +105,7 @@ fun SubscriptionList(
             initial = ExchangeRatePreference.getRatesToCzk(context)
         )
         val sortedSubscriptions = sortSubscriptions(subscriptions, sortOption, baseCurrency, ratesToCzk)
+        val hapticFeedback = LocalHapticFeedback.current
         LazyColumn(
             modifier = modifier,
             // Extra bottom padding so the last card can scroll fully above the
@@ -104,7 +116,17 @@ fun SubscriptionList(
             items(sortedSubscriptions, key = { it.id }) { subscription ->
                 SubscriptionItem(
                     subscription = subscription,
+                    selectionMode = selectionMode,
+                    selected = subscription.id in selectedIds,
                     onCardClick = { onSubscriptionClick(subscription) },
+                    onCardLongClick = {
+                        // Haptic feedback fires only when the long press actually
+                        // starts selection (already in selection mode it's a no-op).
+                        if (!selectionMode) {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onSubscriptionLongClick(subscription)
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -173,25 +195,50 @@ fun EmptyState() {
 
 // ──── Subscription Item ────────────────────────────────────────────────────────
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SubscriptionItem(
     subscription: Subscription,
     onCardClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onCardLongClick: () -> Unit = {}
 ) {
     val daysLeft = subscription.daysUntilContractExpiry()
+    // Captured outside the semantics lambda: inside it, `selected` would
+    // resolve to the SemanticsPropertyReceiver property, not the parameter.
+    val isSelected = selected
     val cardState = resolveCardState(subscription)
     val statusColor = cardState.color
     val isActive = subscription.status == SubscriptionStatus.ACTIVE
 
     // Whole card opens the Subscription actions sheet (edit / delete live there).
+    // In selection mode a tap toggles selection (caller decides) and the long
+    // press is disabled — selection mode is exited via the toolbar / Back.
     Card(
-        modifier = modifier.clickable(onClick = onCardClick),
+        modifier = modifier
+            .combinedClickable(
+                onClick = onCardClick,
+                onLongClick = if (selectionMode) null else onCardLongClick
+            )
+            // Expose the selection state so TalkBack announces "Selected" on
+            // checked cards (a11y equivalent of the visual checkbox/border).
+            .semantics(mergeDescendants = true) {
+                if (selectionMode) this.selected = isSelected
+            },
         colors = CardDefaults.cardColors(
             // Opaque blend of the state color into the surface: a subtle tint that
             // reads as healthy / warning / urgent / paused / ended in both themes.
-            containerColor = lerp(MaterialTheme.colorScheme.surface, statusColor, 0.07f)
+            // Selected cards get a stronger primary tint so the selection stands
+            // out over the status tint.
+            containerColor = if (selected) {
+                lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primary, 0.12f)
+            } else {
+                lerp(MaterialTheme.colorScheme.surface, statusColor, 0.07f)
+            }
         ),
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         // IntrinsicSize.Min lets the wrap-content Card give the Row a definite
@@ -218,6 +265,10 @@ fun SubscriptionItem(
                         .fillMaxWidth()
                         .padding(16.dp)
                 ) {
+                    // Selection checkbox — only rendered in bulk-selection mode.
+                    if (selectionMode) {
+                        Checkbox(checked = selected, onCheckedChange = null)
+                    }
                     // Icon (drawable for predefined services, emoji for custom).
                     // Desaturated + dimmed while the subscription is not ACTIVE.
                     if (subscription.icon.isNotBlank()) {

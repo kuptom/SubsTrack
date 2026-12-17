@@ -524,4 +524,55 @@ Tento soubor obsahuje osobní údaje. Uchovávejte ho bezpečně.</string>
     <string name="backup_version_unknown">neznámá</string>
     <string name="backup_error_could_not_read_file">Nelze přečíst soubor: %1$s</string>
     <string name="backup_error_validation_failed">validace zálohy selhala</string>
+
+    <!-- Hromadný výběr -->
+    <string name="selection_cancel">Zrušit výběr</string>
+    <string name="selection_select_all">Vybrat vše</string>
+    <plurals name="selection_count">
+        <item quantity="one">%1$d služba vybrána</item>
+        <item quantity="few">%1$d služby vybrány</item>
+        <item quantity="many">%1$d služeb vybráno</item>
+        <item quantity="other">%1$d služeb vybráno</item>
+    </plurals>
+    <string name="bulk_suspend">Pozastavit</string>
+    <string name="bulk_terminate">Ukončit</string>
+    <string name="bulk_resume">Aktivovat</string>
+    <string name="bulk_restore">Obnovit</string>
+    <string name="bulk_delete">Smazat</string>
+    <plurals name="bulk_delete_confirm">
+        <item quantity="one">Smazat %1$d službu?</item>
+        <item quantity="few">Smazat %1$d služby?</item>
+        <item quantity="many">Smazat %1$d služeb?</item>
+        <item quantity="other">Smazat %1$d služeb?</item>
+    </plurals>
+    <plurals name="bulk_suspended">
+        <item quantity="one">%1$d služba pozastavena</item>
+        <item quantity="few">%1$d služby pozastaveny</item>
+        <item quantity="many">%1$d služeb pozastaveno</item>
+        <item quantity="other">%1$d služeb pozastaveno</item>
+    </plurals>
+    <plurals name="bulk_terminated">
+        <item quantity="one">%1$d služba ukončena</item>
+        <item quantity="few">%1$d služby ukončeny</item>
+        <item quantity="many">%1$d služeb ukončeno</item>
+        <item quantity="other">%1$d služeb ukončeno</item>
+    </plurals>
+    <plurals name="bulk_activated">
+        <item quantity="one">%1$d služba aktivována</item>
+        <item quantity="few">%1$d služby aktivovány</item>
+        <item quantity="many">%1$d služeb aktivováno</item>
+        <item quantity="other">%1$d služeb aktivováno</item>
+    </plurals>
+    <plurals name="bulk_restored">
+        <item quantity="one">%1$d služba obnovena</item>
+        <item quantity="few">%1$d služby obnoveny</item>
+        <item quantity="many">%1$d služeb obnoveno</item>
+        <item quantity="other">%1$d služeb obnoveno</item>
+    </plurals>
+    <plurals name="bulk_deleted">
+        <item quantity="one">%1$d služba smazána</item>
+        <item quantity="few">%1$d služby smazány</item>
+        <item quantity="many">%1$d služeb smazáno</item>
+        <item quantity="other">%1$d služeb smazáno</item>
+    </plurals>
 </resources>

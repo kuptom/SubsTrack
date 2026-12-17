@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,12 +13,17 @@ import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBarsPadding
 
 
 import androidx.compose.foundation.layout.padding
@@ -31,7 +37,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.FloatingActionButton
@@ -40,6 +51,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 
@@ -61,7 +73,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import com.substrack.scheduler.ReminderScheduler
@@ -75,6 +86,7 @@ import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -85,6 +97,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.substrack.data.ContractDurationType
+import com.substrack.data.DashboardPreference
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionStatus
 import com.substrack.data.SubscriptionDatabase
@@ -95,7 +108,11 @@ import com.substrack.ui.settings.SettingsScreen
 import com.substrack.ui.theme.SubsTrackTheme
 import com.substrack.ui.settings.BackupScreen
 import com.substrack.ui.settings.EventHistoryScreen
+import com.substrack.util.NotificationHelper
 import com.substrack.workers.ProlongationCheckWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import java.util.concurrent.TimeUnit
 
 // ──── Theme ────────────────────────────────────────────────────────────────────
@@ -303,6 +320,136 @@ fun SubsTrackApp(
         }
     }
 
+    // ── Bulk selection (multi-select mode) ──────────────────────────────────
+    // Both are plain remember on purpose: selectedIds is transient in-session
+    // UI state (Set<Long> has no built-in Saver), and selectionMode is kept in
+    // sync with it (the cleanup effect below exits selection mode whenever the
+    // selection becomes empty — including right after recreation with an empty
+    // selection). So configuration changes / process death simply clear the
+    // selection and leave selection mode; nothing is intentionally persisted.
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
+
+    fun exitSelectionMode() {
+        selectionMode = false
+        selectedIds = emptySet()
+    }
+
+    // Back exits selection mode instead of the system default.
+    BackHandler(enabled = selectionMode) { exitSelectionMode() }
+
+    // Stale-selection cleanup — same pattern as actionsSheetSubscriptionId:
+    // drop selected ids that no longer exist in the list; once the selection
+    // becomes empty (including via manual deselection), leave selection mode.
+    LaunchedEffect(subscriptions, selectedIds) {
+        if (selectedIds.isEmpty()) {
+            if (selectionMode) selectionMode = false
+            return@LaunchedEffect
+        }
+        val aliveIds = subscriptions.map { it.id }.toSet()
+        val stale = selectedIds.filterNot { it in aliveIds }
+        if (stale.isNotEmpty()) selectedIds = selectedIds - stale.toSet()
+    }
+
+    val selectedSubs = subscriptions.filter { it.id in selectedIds }
+
+    // Bulk actions run on bulkScope — a long-lived scope owned by SubsTrackApp,
+    // unlike rememberCoroutineScope() it is NOT cancelled on composable teardown,
+    // so a bulk delete cannot be aborted half-way. Process death cannot be
+    // survived by any means (the loop is plain in-memory work) — that is a known
+    // limitation, not something this scope solves. State transitions still go
+    // through the ViewModel guards: pre-filtering below only makes the snackbar /
+    // dialog counts match the real transitions; the guards stay as a second
+    // layer (wrong state = safe no-op), so no transition logic is duplicated.
+    val bulkScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+
+    fun bulkSuspend() {
+        // Prefilter to states that actually transition (VM guard is the safety net).
+        val targets = selectedSubs.filter { it.status == SubscriptionStatus.ACTIVE }
+        if (targets.isEmpty()) return
+        bulkScope.launch {
+            targets.forEach { sub ->
+                viewModel.suspendSubscription(sub.id)
+                ReminderScheduler.cancelReminder(context, sub.id)
+                NotificationHelper.cancelReminderNotification(context, sub.id)
+            }
+            snackbarHostState.showSnackbar(
+                message = context.resources.getQuantityString(
+                    R.plurals.bulk_suspended, targets.size, targets.size
+                )
+            )
+        }
+    }
+
+    fun bulkTerminate() {
+        val targets = selectedSubs.filter {
+            it.status == SubscriptionStatus.ACTIVE || it.status == SubscriptionStatus.SUSPENDED
+        }
+        if (targets.isEmpty()) return
+        bulkScope.launch {
+            targets.forEach { sub ->
+                viewModel.terminateSubscription(sub.id)
+                ReminderScheduler.cancelReminder(context, sub.id)
+                NotificationHelper.cancelReminderNotification(context, sub.id)
+                // No undo notification here on purpose — a bulk action would
+                // spam the notification tray with one per subscription.
+            }
+            snackbarHostState.showSnackbar(
+                message = context.resources.getQuantityString(
+                    R.plurals.bulk_terminated, targets.size, targets.size
+                )
+            )
+        }
+    }
+
+    fun bulkResume() {
+        val targets = selectedSubs.filter { it.status == SubscriptionStatus.SUSPENDED }
+        if (targets.isEmpty()) return
+        bulkScope.launch {
+            targets.forEach { viewModel.resumeSubscription(it.id) }
+            ReminderScheduler.scheduleAllReminders(context, viewModel)
+            snackbarHostState.showSnackbar(
+                message = context.resources.getQuantityString(
+                    R.plurals.bulk_activated, targets.size, targets.size
+                )
+            )
+        }
+    }
+
+    fun bulkRestore() {
+        val targets = selectedSubs.filter { it.status == SubscriptionStatus.TERMINATED }
+        if (targets.isEmpty()) return
+        bulkScope.launch {
+            targets.forEach { viewModel.restoreSubscription(it.id) }
+            ReminderScheduler.scheduleAllReminders(context, viewModel)
+            snackbarHostState.showSnackbar(
+                message = context.resources.getQuantityString(
+                    R.plurals.bulk_restored, targets.size, targets.size
+                )
+            )
+        }
+    }
+
+    fun bulkDelete() {
+        // Delete applies to any state — no prefilter needed.
+        val targets = selectedSubs
+        if (targets.isEmpty()) return
+        bulkScope.launch {
+            targets.forEach { sub ->
+                viewModel.delete(sub)
+                ReminderScheduler.cancelReminder(context, sub.id)
+                NotificationHelper.cancelReminderNotification(context, sub.id)
+            }
+            snackbarHostState.showSnackbar(
+                message = context.resources.getQuantityString(
+                    R.plurals.bulk_deleted, targets.size, targets.size
+                )
+            )
+        }
+        // Selected rows disappear — leave selection mode immediately.
+        exitSelectionMode()
+    }
+
     showReminderSettings?.let { sub ->
         // Get the actual reminder config from the subscription
         val initialConfig = sub.getReminderConfig()
@@ -376,8 +523,54 @@ fun SubsTrackApp(
                 onClearStatusFilter = { viewModel.clearStatusFilter() },
                 onResetFilters = { viewModel.resetFilters() },
                 onAddClick = { showAddDialog = true },
-                onSubscriptionClick = { actionsSheetSubscriptionId = it.id },
+                onSubscriptionClick = { sub ->
+                    if (selectionMode) {
+                        // In selection mode a tap toggles selection instead of
+                        // opening the actions sheet.
+                        selectedIds = if (sub.id in selectedIds) selectedIds - sub.id
+                        else selectedIds + sub.id
+                    } else {
+                        actionsSheetSubscriptionId = sub.id
+                    }
+                },
+                onSubscriptionLongClick = { sub ->
+                    if (!selectionMode) {
+                        // Long press activates selection mode and selects the card.
+                        selectionMode = true
+                        selectedIds = selectedIds + sub.id
+                    }
+                },
                 onSettingsClick = { showSettings = true },
+                selectionMode = selectionMode,
+                selectedIds = selectedIds,
+                selectionTopBar = if (selectionMode) {
+                    {
+                        // Bulk-selection toolbar replaces the app bar while active.
+                        SelectionToolbar(
+                            selectedCount = selectedSubs.size,
+                            anyActive = selectedSubs.any { it.status == SubscriptionStatus.ACTIVE },
+                            anySuspended = selectedSubs.any { it.status == SubscriptionStatus.SUSPENDED },
+                            anyTerminated = selectedSubs.any { it.status == SubscriptionStatus.TERMINATED },
+                            onSelectAll = {
+                                // Select all currently visible (filtered) services;
+                                // tapping again clears the selection.
+                                val visibleIds = filterSubscriptions(subscriptions, filterOption)
+                                    .map { it.id }.toSet()
+                                selectedIds = if (visibleIds.isNotEmpty() && selectedIds.containsAll(visibleIds)) {
+                                    emptySet()
+                                } else {
+                                    visibleIds
+                                }
+                            },
+                            onExit = { exitSelectionMode() },
+                            onSuspend = { bulkSuspend() },
+                            onTerminate = { bulkTerminate() },
+                            onResume = { bulkResume() },
+                            onRestore = { bulkRestore() },
+                            onDelete = { bulkDelete() }
+                        )
+                    }
+                } else null,
                 snackbarHostState = snackbarHostState,
                 modifier = modifier.fillMaxSize()
             )
@@ -484,13 +677,24 @@ fun SubsTrackScreen(
     onResetFilters: () -> Unit,
     onAddClick: () -> Unit,
     onSubscriptionClick: (Subscription) -> Unit,
+    onSubscriptionLongClick: (Subscription) -> Unit = {},
+    selectionMode: Boolean = false,
+    selectedIds: Set<Long> = emptySet(),
     onSettingsClick: () -> Unit,
+    /** Replaces the app bar while non-null (bulk-selection toolbar). */
+    selectionTopBar: (@Composable () -> Unit)? = null,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier
 ) {
     var showSortSheet by rememberSaveable { mutableStateOf(false) }
-    // Dashboard collapse state survives configuration changes and process death.
-    var dashboardCollapsed by rememberSaveable { mutableStateOf(false) }
+    // Dashboard collapse state survives configuration changes and process death
+    // (rememberSaveable) and, via DashboardPreference, also full app restarts
+    // (swipe away from recents, force stop).
+    val context = LocalContext.current
+    var dashboardCollapsed by rememberSaveable {
+        mutableStateOf(DashboardPreference.isCollapsed(context))
+    }
+
 
     // Apply the list filter before sorting/rendering. The raw list drives the
     // dashboard and the "filtered-empty" empty state; the filtered list feeds
@@ -509,7 +713,10 @@ fun SubsTrackScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
+            if (selectionTopBar != null) {
+                // Bulk-selection toolbar replaces the app bar while active.
+                selectionTopBar()
+            } else TopAppBar(
                 title = {
                     Text(
                         text = stringResource(R.string.app_name),
@@ -573,7 +780,11 @@ fun SubsTrackScreen(
                                 totalsByCurrency = totalsByCurrency,
                                 pagerHeight = 200.dp,
                                 collapsed = dashboardCollapsed,
-                                onToggleCollapse = { dashboardCollapsed = !dashboardCollapsed },
+                                onToggleCollapse = {
+                                    val newValue = !dashboardCollapsed
+                                    dashboardCollapsed = newValue
+                                    DashboardPreference.setCollapsed(context, newValue)
+                                },
                                 collapseGestureEnabled = false,
                                 modifier = Modifier
                                     .width(320.dp)
@@ -592,6 +803,9 @@ fun SubsTrackScreen(
                             filterActive = filterOption.isActive && subscriptions.isNotEmpty(),
                             onResetFilters = onResetFilters,
                             onSubscriptionClick = onSubscriptionClick,
+                            onSubscriptionLongClick = onSubscriptionLongClick,
+                            selectionMode = selectionMode,
+                            selectedIds = selectedIds,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
@@ -609,7 +823,11 @@ fun SubsTrackScreen(
                                 aggregates = dashboardAggregates,
                                 totalsByCurrency = totalsByCurrency,
                                 collapsed = dashboardCollapsed,
-                                onToggleCollapse = { dashboardCollapsed = !dashboardCollapsed }
+                                onToggleCollapse = {
+                                    val newValue = !dashboardCollapsed
+                                    dashboardCollapsed = newValue
+                                    DashboardPreference.setCollapsed(context, newValue)
+                                }
                             )
 
                             Spacer(modifier = Modifier.height(16.dp))
@@ -623,7 +841,10 @@ fun SubsTrackScreen(
                             // is non-empty; a truly empty list keeps the generic EmptyState.
                             filterActive = filterOption.isActive && subscriptions.isNotEmpty(),
                             onResetFilters = onResetFilters,
-                            onSubscriptionClick = onSubscriptionClick
+                            onSubscriptionClick = onSubscriptionClick,
+                            onSubscriptionLongClick = onSubscriptionLongClick,
+                            selectionMode = selectionMode,
+                            selectedIds = selectedIds
                         )
                     }
                 }
@@ -643,6 +864,120 @@ fun SubsTrackScreen(
             onClearStatusFilter = onClearStatusFilter,
             onResetFilters = onResetFilters,
             onDismiss = { showSortSheet = false }
+        )
+    }
+}
+
+// ──── Bulk selection toolbar ───────────────────────────────────────────────────
+
+/**
+ * Top bar shown instead of the app bar while bulk-selection mode is active:
+ * selection count, "select all", exit, and the bulk actions offered according
+ * to the lifecycle states of the selected subscriptions. The actual state
+ * transitions are guarded by the ViewModel (see the bulk* functions in
+ * [SubsTrackApp]) — this toolbar only decides which actions are offered.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SelectionToolbar(
+    selectedCount: Int,
+    anyActive: Boolean,
+    anySuspended: Boolean,
+    anyTerminated: Boolean,
+    onSelectAll: () -> Unit,
+    onExit: () -> Unit,
+    onSuspend: () -> Unit,
+    onTerminate: () -> Unit,
+    onResume: () -> Unit,
+    onRestore: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 4.dp, vertical = 4.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onExit) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(R.string.selection_cancel)
+                )
+            }
+            Text(
+                text = pluralStringResource(R.plurals.selection_count, selectedCount, selectedCount),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onSelectAll) {
+                Text(stringResource(R.string.selection_select_all))
+            }
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+        ) {
+            if (anyActive) {
+                Button(onClick = onSuspend) { Text(stringResource(R.string.bulk_suspend)) }
+            }
+            if (anyActive || anySuspended) {
+                Button(onClick = onTerminate) { Text(stringResource(R.string.bulk_terminate)) }
+            }
+            if (anySuspended) {
+                Button(onClick = onResume) { Text(stringResource(R.string.bulk_resume)) }
+            }
+            if (anyTerminated) {
+                Button(onClick = onRestore) { Text(stringResource(R.string.bulk_restore)) }
+            }
+            // Destructive — confirmed via AlertDialog with the affected count.
+            Button(
+                onClick = { showDeleteDialog = true },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                )
+            ) {
+                Text(stringResource(R.string.bulk_delete))
+            }
+        }
+    }
+
+    if (showDeleteDialog) {
+        // Hard delete — warning tone, with the affected count.
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = {
+                Text(
+                    pluralStringResource(R.plurals.bulk_delete_confirm, selectedCount, selectedCount)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    onDelete()
+                }) {
+                    Text(
+                        text = stringResource(R.string.delete_confirm_button),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
         )
     }
 }

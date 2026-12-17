@@ -498,4 +498,41 @@ This file contains personal data. Keep it safe.</string>
     <string name="backup_version_unknown">unknown</string>
     <string name="backup_error_could_not_read_file">Could not read file: %1$s</string>
     <string name="backup_error_validation_failed">backup validation failed</string>
+
+    <!-- Bulk selection -->
+    <string name="selection_cancel">Clear selection</string>
+    <string name="selection_select_all">Select all</string>
+    <plurals name="selection_count">
+        <item quantity="one">%1$d service selected</item>
+        <item quantity="other">%1$d services selected</item>
+    </plurals>
+    <string name="bulk_suspend">Suspend</string>
+    <string name="bulk_terminate">Terminate</string>
+    <string name="bulk_resume">Activate</string>
+    <string name="bulk_restore">Restore</string>
+    <string name="bulk_delete">Delete</string>
+    <plurals name="bulk_delete_confirm">
+        <item quantity="one">Delete %1$d service?</item>
+        <item quantity="other">Delete %1$d services?</item>
+    </plurals>
+    <plurals name="bulk_suspended">
+        <item quantity="one">%1$d service suspended</item>
+        <item quantity="other">%1$d services suspended</item>
+    </plurals>
+    <plurals name="bulk_terminated">
+        <item quantity="one">%1$d service terminated</item>
+        <item quantity="other">%1$d services terminated</item>
+    </plurals>
+    <plurals name="bulk_activated">
+        <item quantity="one">%1$d service activated</item>
+        <item quantity="other">%1$d services activated</item>
+    </plurals>
+    <plurals name="bulk_restored">
+        <item quantity="one">%1$d service restored</item>
+        <item quantity="other">%1$d services restored</item>
+    </plurals>
+    <plurals name="bulk_deleted">
+        <item quantity="one">%1$d service deleted</item>
+        <item quantity="other">%1$d services deleted</item>
+    </plurals>
 </resources>

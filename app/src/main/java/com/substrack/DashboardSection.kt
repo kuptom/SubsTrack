@@ -1,6 +1,7 @@
 package com.substrack
 
 import android.content.Context
+import com.substrack.data.DashboardPreference
 import com.substrack.ui.theme.resolveIconResId
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
@@ -43,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,6 +64,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import com.substrack.viewmodel.DashboardAggregates
 
@@ -97,11 +100,20 @@ fun DashboardSection(
     collapseGestureEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { DashboardPage.entries.size })
+    // Read the persisted page once and use it for both the pager and the
+    // selected-page state, so the pager starts directly on the last-selected
+    // page (no startup animation/flicker). Initialized from DashboardPreference
+    // so the last selected page survives full app restarts (rememberSaveable
+    // alone only covers config changes and process death).
+    val context = LocalContext.current
+    val initialPage = DashboardPreference.getSelectedPage(context)
     // Selected page is independent state: while collapsed the pager is not composed,
     // so pagerState.currentPage cannot be the source of truth (segment taps would
     // silently do nothing). The pager is kept in sync in both directions below.
-    var selectedPage by remember { mutableIntStateOf(0) }
+    var selectedPage by rememberSaveable {
+        mutableIntStateOf(initialPage)
+    }
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { DashboardPage.entries.size })
     val reduceMotion = rememberReduceMotionEnabled()
 
     // When expanded, move the pager to the selected page (segment tap or expand).
@@ -122,9 +134,17 @@ fun DashboardSection(
     // for both programmatic (segment tap) and user-initiated (swipe) scrolls.
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.isScrollInProgress to pagerState.currentPage }
+            // Drop the initial snapshot: after process death the pagerState is fresh
+            // (currentPage = 0) while selectedPage was restored from the saved state.
+            // Without drop(1) this initial (false, 0) emission would immediately
+            // overwrite the restored selectedPage, defeating rememberSaveable.
+            .drop(1)
             .filter { (isScrolling, _) -> !isScrolling }
             .collect { (_, page) ->
-                if (page != selectedPage) selectedPage = page
+                if (page != selectedPage) {
+                    selectedPage = page
+                    DashboardPreference.setSelectedPage(context, page)
+                }
             }
     }
 
@@ -177,7 +197,10 @@ fun DashboardSection(
                 }
                 SegmentedButton(
                     selected = selectedPage == index,
-                    onClick = { selectedPage = index },
+                    onClick = {
+                        selectedPage = index
+                        DashboardPreference.setSelectedPage(context, index)
+                    },
                     shape = SegmentedButtonDefaults.itemShape(
                         index = index,
                         count = DashboardPage.entries.size
