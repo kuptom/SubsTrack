@@ -15,8 +15,8 @@ android {
         applicationId = "com.substrack"
         minSdk = 21
         targetSdk = 36
-        versionCode = 8099
-        versionName = "8099"
+        versionCode = 1
+        versionName = "1.0"
 
         vectorDrawables {
             useSupportLibrary = true
