@@ -3,6 +3,7 @@ package com.substrack.data
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
+import com.substrack.R
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
@@ -34,10 +35,19 @@ object BackupManager {
 
     private val gson: Gson = GsonBuilder().serializeNulls().create()
 
+    // ── Localization helper ─────────────────────────────────────────
+    /** Get a localized string, falling back to [fallback] when [context] is null. */
+    private fun localized(context: Context?, resId: Int, fallback: String, vararg args: Any): String {
+        return context?.getString(resId, *args) ?: fallback
+    }
+
     // ── Public API ─────────────────────────────────────────────────
 
     /**
      * Parses and validates a backup file.
+     *
+     * [context] is optional — when provided, user-facing messages are localized;
+     * when null (e.g. in tests), English fallback strings are used.
      *
      * Hard failures (throws [BackupFormatException]):
      *  - JSON cannot be parsed
@@ -51,29 +61,43 @@ object BackupManager {
      *    null-ed for optional enums)
      *  - missing optional fields (defaulted by Gson)
      */
-    fun loadAndValidate(json: String): BackupFile {
+    fun loadAndValidate(json: String, context: Context? = null): BackupFile {
         val parsed: BackupFile = try {
             val tree = gson.fromJson(json, BackupFile::class.java)
-            if (tree == null) throw BackupFormatException("JSON is empty or not a SubsTrack backup")
+            if (tree == null) throw BackupFormatException(
+                localized(context, R.string.backup_format_json_empty, "JSON is empty or not a SubsTrack backup")
+            )
             tree
         } catch (e: BackupFormatException) {
             throw e
         } catch (e: Exception) {
-            throw BackupFormatException("JSON is not parseable as a backup (${e.message})")
+            throw BackupFormatException(
+                localized(context, R.string.backup_format_json_unparseable, "JSON is not parseable as a backup (${e.message})", e.message ?: "")
+            )
         }
 
         // Hard checks (read from the raw JsonObject to avoid NPE on null fields)
         val raw = gson.fromJson(json, JsonObject::class.java)
-            ?: throw BackupFormatException("JSON is empty or not a SubsTrack backup")
-        val app = raw.get("app")?.asString ?: throw BackupFormatException("missing required field: app")
+            ?: throw BackupFormatException(
+                localized(context, R.string.backup_format_json_empty, "JSON is empty or not a SubsTrack backup")
+            )
+        val app = raw.get("app")?.asString ?: throw BackupFormatException(
+            localized(context, R.string.backup_format_missing_field_app, "missing required field: app")
+        )
         if (app != APP_ID) {
-            throw BackupFormatException("not a SubsTrack backup (app = \"$app\")")
+            throw BackupFormatException(
+                localized(context, R.string.backup_format_not_substrack, "not a SubsTrack backup (app = \"$app\")", app)
+            )
         }
         val schemaVersion = raw.get("schemaVersion")?.asInt
-            ?: throw BackupFormatException("missing required field: schemaVersion")
+            ?: throw BackupFormatException(
+                localized(context, R.string.backup_format_missing_field_schema, "missing required field: schemaVersion")
+            )
         if (schemaVersion < 1 || schemaVersion > CURRENT_SCHEMA_VERSION) {
             throw BackupFormatException(
-                "unsupported schema version $schemaVersion (max $CURRENT_SCHEMA_VERSION)"
+                localized(context, R.string.backup_format_unsupported_schema,
+                    "unsupported schema version $schemaVersion (max $CURRENT_SCHEMA_VERSION)",
+                    schemaVersion, CURRENT_SCHEMA_VERSION)
             )
         }
 
@@ -83,16 +107,20 @@ object BackupManager {
         if (providedChecksum != null && providedChecksum.isNotBlank()) {
             val expected = sha256Hex(canonicalBodyJson(raw))
             if (!providedChecksum.equals(expected, ignoreCase = true)) {
-                throw BackupFormatException("checksum mismatch (the file may be corrupted)")
+                throw BackupFormatException(
+                    localized(context, R.string.backup_format_checksum_mismatch, "checksum mismatch (the file may be corrupted)")
+                )
             }
         } else {
-            warnings.add("checksum missing — verification skipped")
+            warnings.add(
+                localized(context, R.string.backup_warning_checksum_missing, "checksum missing — verification skipped")
+            )
         }
 
         // Graceful enum handling
         val subscriptions = mutableListOf<SubscriptionBackupDto>()
         for (dto in parsed.subscriptions ?: emptyList()) {
-            val sanitized = sanitizeSubscription(dto, warnings)
+            val sanitized = sanitizeSubscription(dto, warnings, context)
             if (sanitized != null) subscriptions.add(sanitized)
         }
 
@@ -186,17 +214,18 @@ object BackupManager {
                 return@withContext ImportResult(
                     success = false,
                     mode = mode,
-                    error = "Could not read file: ${e.message}"
+                    error = localized(context, R.string.backup_error_could_not_read_file,
+                        "Could not read file: ${e.message}", e.message ?: "")
                 )
             }
 
             val backup = try {
-                loadAndValidate(raw)
+                loadAndValidate(raw, context)
             } catch (e: BackupFormatException) {
                 return@withContext ImportResult(
                     success = false,
                     mode = mode,
-                    error = e.message ?: "backup validation failed"
+                    error = e.message ?: localized(context, R.string.backup_error_validation_failed, "backup validation failed")
                 )
             }
 
@@ -210,13 +239,21 @@ object BackupManager {
             val subsToInsert = mutableListOf<Subscription>()
             for (dto in backup.subscriptions) {
                 if (!seenSubIds.add(dto.id)) {
-                    warnings.add("Subscription \"${dto.name}\" (id ${dto.id}) skipped: duplicate id in backup file")
+                    warnings.add(
+                        localized(context, R.string.backup_warning_subscription_duplicate_id,
+                            "Subscription \"${dto.name}\" (id ${dto.id}) skipped: duplicate id in backup file",
+                            dto.name, dto.id)
+                    )
                     continue
                 }
                 val entity = try {
                     dto.toEntity()
                 } catch (e: Exception) {
-                    warnings.add("Subscription \"${dto.name}\" (id ${dto.id}) skipped: ${e.message}")
+                    warnings.add(
+                        localized(context, R.string.backup_warning_subscription_error,
+                            "Subscription \"${dto.name}\" (id ${dto.id}) skipped: ${e.message}",
+                            dto.name, dto.id, e.message ?: "")
+                    )
                     continue
                 }
                 subsToInsert.add(entity)
@@ -246,7 +283,7 @@ object BackupManager {
                     ImportResult(
                         success = false,
                         mode = mode,
-                        error = friendlyImportError(e),
+                        error = friendlyImportError(e, context),
                         warnings = backup.warnings + warnings
                     )
                 }
@@ -256,13 +293,20 @@ object BackupManager {
             val existingIds = try {
                 subDao.getAllSubscriptions().first().mapTo(mutableSetOf()) { it.id }
             } catch (e: Exception) {
-                warnings.add("Could not read existing subscriptions: ${e.message}")
+                warnings.add(
+                    localized(context, R.string.backup_warning_could_not_read_subscriptions,
+                        "Could not read existing subscriptions: ${e.message}", e.message ?: "")
+                )
                 mutableSetOf()
             }
             val mergeSubs = mutableListOf<Subscription>()
             for (sub in subsToInsert) {
                 if (existingIds.contains(sub.id)) {
-                    warnings.add("Subscription \"${sub.name}\" (id ${sub.id}) already exists, skipped")
+                    warnings.add(
+                        localized(context, R.string.backup_warning_subscription_already_exists,
+                            "Subscription \"${sub.name}\" (id ${sub.id}) already exists, skipped",
+                            sub.name, sub.id)
+                    )
                 } else {
                     mergeSubs.add(sub)
                 }
@@ -276,14 +320,18 @@ object BackupManager {
                 return@withContext ImportResult(
                     success = false,
                     mode = mode,
-                    error = "Could not read existing events: ${e.message}",
+                    error = localized(context, R.string.backup_warning_could_not_read_subscriptions,
+                        "Could not read existing events: ${e.message}", e.message ?: ""),
                     warnings = backup.warnings + warnings
                 )
             }
             val mergeEvents = mutableListOf<SubscriptionEvent>()
             for (event in eventsToInsert) {
                 if (existingEventIds.contains(event.id)) {
-                    warnings.add("Event (id ${event.id}) skipped: already exists")
+                    warnings.add(
+                        localized(context, R.string.backup_warning_event_already_exists,
+                            "Event (id ${event.id}) skipped: already exists", event.id)
+                    )
                 } else {
                     mergeEvents.add(event)
                 }
@@ -308,20 +356,22 @@ object BackupManager {
                 ImportResult(
                     success = false,
                     mode = mode,
-                    error = friendlyImportError(e),
+                    error = friendlyImportError(e, context),
                     warnings = backup.warnings + warnings
                 )
             }
         }
 
     /** Map raw storage errors to a short, user-readable message. */
-    private fun friendlyImportError(e: Exception): String {
-        val raw = e.message ?: "import failed"
+    private fun friendlyImportError(e: Exception, context: Context): String {
+        val raw = e.message ?: localized(context, R.string.backup_error_import_failed, "import failed")
         return when {
             raw.contains("UNIQUE constraint failed") ->
-                "Some imported rows conflict with existing data (id already exists)"
+                localized(context, R.string.backup_error_unique_constraint,
+                    "Some imported rows conflict with existing data (id already exists)")
             raw.contains("FOREIGN KEY constraint failed") ->
-                "Some imported rows reference data that is not present"
+                localized(context, R.string.backup_error_foreign_key,
+                    "Some imported rows reference data that is not present")
             else -> raw
         }
     }
@@ -414,28 +464,44 @@ object BackupManager {
     )
 
     /** Parses a DTO to an entity, or null (with a warning) when enums are unknown. */
-    private fun SubscriptionBackupDto.sanitize(warnings: MutableList<String>): SubscriptionBackupDto? {
+    private fun SubscriptionBackupDto.sanitize(warnings: MutableList<String>, context: Context?): SubscriptionBackupDto? {
         if (!enumNameExists(paymentFrequency, PaymentFrequency.entries)) {
-            warnings.add("Subscription \"$name\" (id $id) skipped: unknown paymentFrequency '$paymentFrequency'")
+            warnings.add(
+                localized(context, R.string.backup_warning_unknown_payment_frequency,
+                    "Subscription \"$name\" (id $id) skipped: unknown paymentFrequency '$paymentFrequency'",
+                    name, id, paymentFrequency)
+            )
             return null
         }
         if (!enumNameExists(contractDurationType, ContractDurationType.entries)) {
-            warnings.add("Subscription \"$name\" (id $id) skipped: unknown contractDurationType '$contractDurationType'")
+            warnings.add(
+                localized(context, R.string.backup_warning_unknown_contract_duration,
+                    "Subscription \"$name\" (id $id) skipped: unknown contractDurationType '$contractDurationType'",
+                    name, id, contractDurationType)
+            )
             return null
         }
         if (!enumNameExists(reminderType, ReminderType.entries)) {
-            warnings.add("Subscription \"$name\" (id $id) skipped: unknown reminderType '$reminderType'")
+            warnings.add(
+                localized(context, R.string.backup_warning_unknown_reminder_type,
+                    "Subscription \"$name\" (id $id) skipped: unknown reminderType '$reminderType'",
+                    name, id, reminderType)
+            )
             return null
         }
         if (status != null && !enumNameExists(status, SubscriptionStatus.entries)) {
-            warnings.add("Subscription \"$name\" (id $id): unknown status '$status' — falling back to legacy isActive/default")
+            warnings.add(
+                localized(context, R.string.backup_warning_unknown_status,
+                    "Subscription \"$name\" (id $id): unknown status '$status' — falling back to legacy isActive/default",
+                    name, id, status)
+            )
             return copy(status = null)
         }
         return this
     }
 
     /** Sanitize with Kotlin-friendlier null-tolerant access. */
-    private fun sanitizeSubscription(dto: SubscriptionBackupDto, warnings: MutableList<String>): SubscriptionBackupDto? {
+    private fun sanitizeSubscription(dto: SubscriptionBackupDto, warnings: MutableList<String>, context: Context?): SubscriptionBackupDto? {
         val safe = dto.copy(
             name = dto.name ?: "",
             icon = dto.icon ?: "",
@@ -444,7 +510,7 @@ object BackupManager {
             contractDurationType = dto.contractDurationType ?: "MONTHS",
             reminderType = dto.reminderType ?: "TWO_WEEKS"
         )
-        return safe.sanitize(warnings)
+        return safe.sanitize(warnings, context)
     }
 
     private inline fun <reified T : Enum<T>> enumNameExists(value: String, entries: List<T>): Boolean =
@@ -481,9 +547,10 @@ object BackupManager {
     }
 
     private fun readAppVersion(context: Context): String = try {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            ?: localized(context, R.string.backup_version_unknown, "unknown")
     } catch (e: Exception) {
-        "unknown"
+        localized(context, R.string.backup_version_unknown, "unknown")
     }
 
     // ── Checksum ───────────────────────────────────────────────────

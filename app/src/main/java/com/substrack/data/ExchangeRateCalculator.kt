@@ -21,7 +21,8 @@ object ExchangeRateCalculator {
         Currency.USD.code to 23.0,
         Currency.GBP.code to 29.0,
         Currency.PLN.code to 5.5,
-        Currency.CHF.code to 24.0
+        Currency.CHF.code to 24.0,
+        Currency.HUF.code to 0.065
     )
 
     /**

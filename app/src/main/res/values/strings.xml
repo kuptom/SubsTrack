@@ -128,16 +128,13 @@ Add your first one by tapping the button below.</string>
 
     <!-- Language -->
     <string name="settings_language">Language</string>
-    <string name="settings_language_system">System default</string>
     <string name="settings_language_system_desc">Use the device language</string>
-    <string name="settings_language_en">English</string>
     <string name="settings_language_en_desc">English</string>
-    <string name="settings_language_cs">Čeština</string>
     <string name="settings_language_cs_desc">Czech</string>
-    <string name="settings_language_de">Deutsch</string>
     <string name="settings_language_de_desc">German</string>
-    <string name="settings_language_pl">Polish</string>
     <string name="settings_language_pl_desc">Use Polish language</string>
+    <string name="settings_language_hu_desc">Use Hungarian language</string>
+    <string name="settings_language_it_desc">Use Italian language</string>
 
     <!-- Currency -->
     <string name="currency_label">Currency</string>
@@ -284,7 +281,7 @@ Add your first one by tapping the button below.</string>
     <string name="service_other">Other</string>
 
     <!-- Money input -->
-    <string name="money_change_currency">Change currency, currently %1$s (%2$s)</string>
+    <string name="money_change_currency">Change currency, currently %1$s</string>
 
     <!-- Notification group and summary -->
     <string name="notification_more_count">+%d more</string>
@@ -474,4 +471,31 @@ This file contains personal data. Keep it safe.</string>
     <string name="backup_loading">Loading…</string>
     <string name="backup_import_warnings_summary">%1$d warnings — some rows were skipped</string>
     <string name="backup_import_skipped_summary">%1$d rows were skipped</string>
+
+    <!-- Backup import warnings and errors -->
+    <string name="backup_warning_checksum_missing">checksum missing — verification skipped</string>
+    <string name="backup_warning_event_unknown_type">Event (id %1$d) skipped: unknown eventType \'%2$s\'</string>
+    <string name="backup_warning_event_duplicate_id">Event (id %1$d) skipped: duplicate id in backup file</string>
+    <string name="backup_warning_subscription_duplicate_id">Subscription \"%1$s\" (id %2$d) skipped: duplicate id in backup file</string>
+    <string name="backup_warning_subscription_error">Subscription \"%1$s\" (id %2$d) skipped: %3$s</string>
+    <string name="backup_warning_could_not_read_subscriptions">Could not read existing subscriptions: %1$s</string>
+    <string name="backup_warning_subscription_already_exists">Subscription \"%1$s\" (id %2$d) already exists, skipped</string>
+    <string name="backup_warning_event_already_exists">Event (id %1$d) skipped: already exists</string>
+    <string name="backup_warning_unknown_payment_frequency">Subscription \"%1$s\" (id %2$d) skipped: unknown paymentFrequency \'%3$s\'</string>
+    <string name="backup_warning_unknown_contract_duration">Subscription \"%1$s\" (id %2$d) skipped: unknown contractDurationType \'%3$s\'</string>
+    <string name="backup_warning_unknown_reminder_type">Subscription \"%1$s\" (id %2$d) skipped: unknown reminderType \'%3$s\'</string>
+    <string name="backup_warning_unknown_status">Subscription \"%1$s\" (id %2$d): unknown status \'%3$s\' — falling back to legacy isActive/default</string>
+    <string name="backup_error_import_failed">import failed</string>
+    <string name="backup_error_unique_constraint">Some imported rows conflict with existing data (id already exists)</string>
+    <string name="backup_error_foreign_key">Some imported rows reference data that is not present</string>
+    <string name="backup_format_json_empty">JSON is empty or not a SubsTrack backup</string>
+    <string name="backup_format_json_unparseable">JSON is not parseable as a backup (%1$s)</string>
+    <string name="backup_format_missing_field_app">missing required field: app</string>
+    <string name="backup_format_not_substrack">not a SubsTrack backup (app = \"%1$s\")</string>
+    <string name="backup_format_missing_field_schema">missing required field: schemaVersion</string>
+    <string name="backup_format_unsupported_schema">unsupported schema version %1$d (max %2$d)</string>
+    <string name="backup_format_checksum_mismatch">checksum mismatch (the file may be corrupted)</string>
+    <string name="backup_version_unknown">unknown</string>
+    <string name="backup_error_could_not_read_file">Could not read file: %1$s</string>
+    <string name="backup_error_validation_failed">backup validation failed</string>
 </resources>

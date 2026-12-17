@@ -15,14 +15,16 @@ import java.util.Locale
  */
 enum class AppLanguage(
     val tag: String?,      // BCP-47 tag, or null for SYSTEM
-    val displayName: String, // name shown in the language picker (always in English)
+    val displayName: String, // name shown in the language picker (always in the language's own script)
     val flag: String       // emoji flag shown in the language picker
 ) {
     SYSTEM(null, "System (default)", "🌐"),
     EN("en", "English", "🇬🇧"),
     CS("cs", "Čeština", "🇨🇿"),
     DE("de", "Deutsch", "🇩🇪"),
-    PL("pl", "Polski", "🇵🇱");
+    PL("pl", "Polski", "🇵🇱"),
+    HU("hu", "Magyar", "🇭🇺"),
+    IT("it", "Italiano", "🇮🇹");
 
     /** The Locale for this language, or null for SYSTEM (device locale). */
     fun locale(): Locale? = when (this) {
@@ -31,6 +33,8 @@ enum class AppLanguage(
         CS -> Locale("cs", "CZ")
         DE -> Locale("de", "DE")
         PL -> Locale("pl", "PL")
+        HU -> Locale("hu", "HU")
+        IT -> Locale("it", "IT")
     }
 
     /** LocaleList for AppCompat Delegate. SYSTEM → device locales. */
@@ -41,12 +45,14 @@ enum class AppLanguage(
             CS -> LocaleListCompat.forLanguageTags("cs")
             DE -> LocaleListCompat.forLanguageTags("de")
             PL -> LocaleListCompat.forLanguageTags("pl")
+            HU -> LocaleListCompat.forLanguageTags("hu")
+            IT -> LocaleListCompat.forLanguageTags("it")
         }
     }
 
     companion object {
         /** Languages available for manual selection in the UI. */
-        val selectable: List<AppLanguage> = listOf(SYSTEM, EN, CS, DE, PL)
+        val selectable: List<AppLanguage> = listOf(SYSTEM, EN, CS, DE, PL, HU, IT)
 
         /** Parse a stored string back into an AppLanguage. Unknown values → SYSTEM. */
         fun fromStoredValue(stored: String?): AppLanguage {
@@ -55,6 +61,8 @@ enum class AppLanguage(
                 "cs" -> CS
                 "de" -> DE
                 "pl" -> PL
+                "hu" -> HU
+                "it" -> IT
                 else -> SYSTEM
             }
         }
@@ -66,6 +74,8 @@ enum class AppLanguage(
             CS -> "cs"
             DE -> "de"
             PL -> "pl"
+            HU -> "hu"
+            IT -> "it"
         }
     }
 }

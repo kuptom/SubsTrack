@@ -27,7 +27,8 @@ class ExchangeRatePreferenceTest {
         Currency.USD.code to 23.0,
         Currency.GBP.code to 29.0,
         Currency.PLN.code to 5.5,
-        Currency.CHF.code to 24.0
+        Currency.CHF.code to 24.0,
+        Currency.HUF.code to 0.065
     )
 
     @Test
@@ -60,7 +61,8 @@ class ExchangeRatePreferenceTest {
             Currency.USD.code to 24.0,
             Currency.GBP.code to 30.0,
             Currency.PLN.code to 6.0,
-            Currency.CHF.code to 25.0
+            Currency.CHF.code to 25.0,
+            Currency.HUF.code to 0.07
         )
         ExchangeRatePreference.saveRatesToCzk(ctx, custom)
         assertEquals(custom, ExchangeRatePreference.getRatesToCzk(ctx))
@@ -113,7 +115,8 @@ class ExchangeRatePreferenceTest {
             Currency.USD.code to 99.0,
             Currency.GBP.code to 99.0,
             Currency.PLN.code to 99.0,
-            Currency.CHF.code to 99.0
+            Currency.CHF.code to 99.0,
+            Currency.HUF.code to 99.0
         )
         ExchangeRatePreference.saveRatesToCzk(ctx, custom)
         assertEquals(custom, ExchangeRatePreference.getRatesToCzk(ctx))
@@ -136,7 +139,8 @@ class ExchangeRatePreferenceTest {
             Currency.USD.code to 23.0,
             Currency.GBP.code to 29.0,
             Currency.PLN.code to 5.5,
-            Currency.CHF.code to 24.0
+            Currency.CHF.code to 24.0,
+            Currency.HUF.code to 0.065
         )
         ExchangeRatePreference.saveRatesToCzk(ctx, custom)
         assertEquals(custom, ExchangeRatePreference.getRatesFlow(ctx).first())

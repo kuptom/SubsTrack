@@ -1,0 +1,493 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SubsTrack</string>
+    <string name="yearly_costs">Costi annui</string>
+    <string name="overview_label">Panoramica</string>
+    <string name="no_active_costs">Nessun servizio attivo</string>
+    <string name="costs_summary">%1$d servizi · %2$d valute · totale %3$s</string>
+    <string name="grand_total_annual">Costo annuale</string>
+    <string name="add_subscription">Aggiungi abbonamento</string>
+    <string name="subscription_name">Nome del servizio</string>
+    <string name="subscription_cost">Prezzo</string>
+    <string name="subscription_period">Periodo</string>
+    <string name="period_monthly">Mensile</string>
+    <string name="period_yearly">Annuale</string>
+    <string name="save">Salva</string>
+    <string name="cancel">Annulla</string>
+    <string name="delete">Eliminare definitivamente</string>
+    <string name="confirm_delete_title">Eliminare definitivamente l\'abbonamento?</string>
+    <string name="confirm_delete_message">Questa azione non può essere annullata. L\'abbonamento verrà rimosso definitivamente da tutti i record.</string>
+    <string name="delete_confirm_button">Eliminare definitivamente</string>
+    <string name="yes">Sì</string>
+    <string name="no">No</string>
+    <string name="no_subscriptions">Non hai ancora abbonamenti.\nAggiungi il primo toccando il pulsante qui sotto.</string>
+    <string name="error_enter_valid_cost">Inserisci un prezzo valido</string>
+    <string name="per_year_suffix">/anno</string>
+    <string name="ok">OK</string>
+    <string name="error_service_name_empty">Il nome del servizio non può essere vuoto</string>
+    <string name="edit">Modifica</string>
+    <string name="edit_subscription_title">Modifica %1$s</string>
+    <string name="subscription_start_date">Data di inizio</string>
+    <!-- Reminder settings -->
+    <string name="reminder_label">Quando dovrebbe essere inviato il promemoria dell\'abbonamento?</string>
+    <string name="reminder_one_week">1 settimana</string>
+    <string name="reminder_two_weeks">2 settimane</string>
+    <string name="reminder_thirty_days">30 giorni</string>
+    <string name="reminder_sixty_days">60 giorni</string>
+    <string name="reminder_custom">Personalizzato</string>
+    <string name="reminder_help">Scegli quanti giorni prima della fine del contratto vuoi ricevere i promemoria.\n\n💡 I servizi mensili richiedono di solito 14 giorni, quelli annuali 30 o più.</string>
+    <string name="reminder_custom_days">Numero di giorni (1–90)</string>
+    <string name="days_before_prolongation">Giorni prima della fine del contratto per i promemoria</string>
+
+    <!-- Notification -->
+    <string name="notification_prolongation_title">Prossima scadenza dell\'abbonamento</string>
+    <string name="notification_prolongation_content">%1$s: addebito tra %2$d giorni (%3$s). Devi cancellarlo?</string>
+    <plurals name="prolongation_upcoming">
+        <item quantity="one">Rinnovo tra %d giorno</item>
+        <item quantity="other">Rinnovo tra %d giorni</item>
+    </plurals>
+    <string name="prolongation_today">Rinnovo oggi!</string>
+    <string name="setup_notification_reminder">Configura il promemoria di rinnovo</string>
+    <string name="notification_channel_name">Promemoria di rinnovo dell\'abbonamento</string>
+    <string name="cancel_action">Annulla</string>
+
+    <!-- Notification Actions -->
+    <string name="notification_action_snooze">Posticipa</string>
+    <string name="notification_action_cancel_reminders">Annulla i promemoria</string>
+    <string name="notification_label_reminder">Promemoria</string>
+    <string name="notification_action_restore">Ripristina</string>
+    <string name="notification_undo_title">Servizio cancellato</string>
+    <string name="notification_confirm_terminate_title">Cancellare %1$s?</string>
+    <string name="notification_confirm_terminate_message">Questo interrompe i promemoria e segna l\'abbonamento come cancellato.</string>
+    <string name="notification_action_confirm_cancel">Conferma cancellazione</string>
+    <string name="notification_action_keep">Mantieni</string>
+
+    <!-- Snooze Picker -->
+    <string name="snooze_picker_title">Posticipa il promemoria</string>
+    <string name="snooze_picker_description">Quando vuoi ricevere il prossimo promemoria?</string>
+
+    <!-- Terminate Confirmation -->
+    <string name="terminate_confirmation_message">Sei sicuro di voler cancellare %s? Il servizio verrà segnato come terminato e non verranno più inviati promemoria. Puoi ripristinarlo in qualsiasi momento.</string>
+    <string name="terminate_confirm_button">Cancella servizio</string>
+
+    <!-- Notification History Tab -->
+    <string name="notification_history_tab">Cronologia promemoria</string>
+    <string name="notification_history_empty">Nessun promemoria.</string>
+    <string name="notification_history_sent_at">Inviato</string>
+    <string name="notification_history_action">Azione</string>
+    <string name="notification_history_none">Letto</string>
+    <string name="notification_history_snooze">Posticipato</string>
+    <string name="notification_history_prolongate">Prolungato</string>
+    <string name="notification_history_terminate">Cancellato</string>
+    <string name="notification_history_dismiss">Ignorato</string>
+
+    <!-- Payment frequency -->
+    <string name="payment_frequency">Frequenza di pagamento</string>
+    <string name="payment_frequency_daily">Quotidiana</string>
+    <string name="payment_frequency_weekly">Settimanale</string>
+    <string name="payment_frequency_monthly">Mensile</string>
+    <string name="payment_frequency_yearly">Annuale</string>
+
+    <!-- Contract duration -->
+    <string name="contract_duration">Durata del contratto</string>
+    <string name="contract_duration_days">Giorni</string>
+    <string name="contract_duration_months">Mesi</string>
+    <string name="contract_duration_years">Anni</string>
+    <string name="contract_duration_specific_date">Data specifica</string>
+    <string name="contract_duration_indefinite">Indefinito</string>
+    <string name="contract_end_date">Data di fine</string>
+    <!-- Contract period selector (new UX) -->
+    <string name="contract_period_start">Inizia</string>
+    <string name="contract_period_end">Finisce</string>
+    <string name="contract_period_indefinite">∞ Indefinito</string>
+    <string name="contract_duration_label">Durata</string>
+    <string name="contract_payments_label">Pagamenti nel contratto</string>
+    <string name="contract_total_label">Totale per il periodo</string>
+    <string name="contract_annual_cost_label">Costo annuale</string>
+    <string name="contract_remaining_days">Rimanenti</string>
+    <string name="contract_prolongation_title">Promemoria di rinnovo</string>
+    <string name="contract_quick_presets">Opzioni rapide</string>
+
+    <!-- Updated labels -->
+    <string name="subscription_payment_amount">Importo del pagamento</string>
+    <string name="select_service">Seleziona un servizio</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">Aspetto</string>
+    <string name="settings_theme_label">Tema dell\'app</string>
+    <string name="settings_theme_system">Sistema</string>
+    <string name="settings_theme_system_desc">Usa le impostazioni del dispositivo</string>
+    <string name="settings_theme_light">Chiaro</string>
+    <string name="settings_theme_light_desc">Usa sempre il tema chiaro</string>
+    <string name="settings_theme_dark">Scuro</string>
+    <string name="settings_theme_dark_desc">Usa sempre il tema scuro</string>
+    <string name="settings_back">Indietro</string>
+
+    <!-- Language -->
+    <string name="settings_language">Lingua</string>
+    <string name="settings_language_system_desc">Usa la lingua del dispositivo</string>
+    <string name="settings_language_en_desc">Inglese</string>
+    <string name="settings_language_cs_desc">Ceco</string>
+    <string name="settings_language_de_desc">Tedesco</string>
+    <string name="settings_language_pl_desc">Usa la lingua polacca</string>
+    <string name="settings_language_hu_desc">Usa la lingua ungherese</string>
+    <string name="settings_language_it_desc">Usa la lingua italiana</string>
+
+    <!-- Currency -->
+    <string name="currency_label">Valuta</string>
+    <string name="select_currency">Seleziona la valuta</string>
+
+    <!-- Exchange rates / base currency -->
+    <string name="settings_exchange_rates">Tassi di cambio</string>
+    <string name="settings_base_currency">Valuta dei totali nella dashboard</string>
+    <string name="settings_base_currency_desc">Usata per convertire i totali quando gli abbonamenti usano valute diverse</string>
+    <string name="settings_rate_format">1 %1$s = %2$s CZK</string>
+    <string name="settings_rate_label">1 %1$s = ? %2$s</string>
+    <string name="settings_rates_relative_note">Tassi relativi a %1$s</string>
+    <string name="settings_reset_rates">Ripristina i tassi predefiniti</string>
+    <string name="settings_rates_auto_save">Le modifiche vengono salvate automaticamente</string>
+    <string name="settings_rates_toggle_description">Espandi o riduci i tassi di cambio</string>
+
+    <!-- Reminder Settings Dialog -->
+    <string name="reminder_settings_title">Impostazioni promemoria</string>
+    <string name="reminder_settings_enable">Attiva i promemoria</string>
+
+    <string name="reminder_settings_lock_screen">Mostra sulla schermata di blocco</string>
+    <string name="reminder_settings_section_reminders">Promemoria</string>
+
+    <string name="reminder_settings_timing">Tempistiche</string>
+    <string name="reminder_settings_when">Quando ricordare</string>
+    <string name="reminder_settings_time">Ora del promemoria</string>
+
+    <!-- Periodic reminders (INDEFINITE contracts) -->
+    <string name="reminder_interval_title">Intervallo del promemoria</string>
+    <string name="reminder_interval_3_months">Ogni 3 mesi</string>
+    <string name="reminder_interval_6_months">Ogni 6 mesi</string>
+    <string name="reminder_interval_12_months">Ogni 12 mesi</string>
+
+    <!-- Reminder History -->
+    <string name="reminder_history_title">Cronologia promemoria</string>
+    <string name="reminder_history_empty">Nessuna cronologia promemoria</string>
+    <string name="reminder_history_empty_desc">Qui verrà mostrata la cronologia dei promemoria inviati.</string>
+    <string name="reminder_history_clear">Cancella cronologia</string>
+    <string name="reminder_history_clear_confirm">Vuoi davvero cancellare la cronologia dei promemoria?</string>
+    <string name="reminder_history_sent_at">Inviato</string>
+    <string name="reminder_history_action">Azione</string>
+    <string name="reminder_history_dismissed">Posticipato</string>
+    <string name="reminder_history_viewed">Visualizzato</string>
+
+    <!-- Notification Channels -->
+    <string name="channel_general">Promemoria abbonamenti</string>
+    <string name="channel_general_desc">Promemoria inviato nel giorno di attivazione configurato</string>
+    <string name="channel_action">Richiede un\'azione</string>
+    <string name="channel_action_desc">Notifiche che richiedono un\'azione immediata</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_reminder_history">Cronologia promemoria</string>
+    <string name="settings_history_desc">Visualizza la cronologia degli eventi degli abbonamenti</string>
+    <string name="settings_test_notification">Notifica di prova</string>
+    <string name="settings_test_notification_desc">Mostra una notifica di prova per verificare il funzionamento</string>
+    <string name="settings_sending_test_notification">Invio notifica di prova...</string>
+    <string name="settings_notification_sent">Notifica inviata ✓</string>
+    <string name="settings_notification_error">Errore: %s</string>
+    <string name="settings_test_notification_title">🧪 PROVA — questo è un promemoria di prova</string>
+    <string name="settings_test_notification_body">Ecco come appariranno le notifiche di promemoria.</string>
+
+    <!-- Reminder status / CTA -->
+    <string name="reminder_sent">PROMEMORIA INVIATO</string>
+    <string name="reminder_active">Promemoria attivo</string>
+    <plurals name="reminder_in_days">
+        <item quantity="one">Promemoria tra %1$d giorno</item>
+        <item quantity="other">Promemoria tra %1$d giorni</item>
+    </plurals>
+    <string name="add_first_subscription">Aggiungi abbonamento</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_segment_year">Anno</string>
+    <string name="dashboard_segment_month">Mese</string>
+    <string name="dashboard_segment_week">Settimana</string>
+    <string name="dashboard_segment_all">Tutto</string>
+    <string name="dashboard_year_title">Anno</string>
+    <string name="dashboard_month_title">Mese</string>
+    <string name="dashboard_week_title">Questa settimana</string>
+    <string name="dashboard_all_title">Tutto il periodo</string>
+    <plurals name="dashboard_active_subs">
+        <item quantity="one">%1$d servizio attivo</item>
+        <item quantity="other">%1$d servizi attivi</item>
+    </plurals>
+    <plurals name="dashboard_month_ending">
+        <item quantity="one">%1$d contratto scade questo mese</item>
+        <item quantity="other">%1$d contratti scadono questo mese</item>
+    </plurals>
+    <plurals name="dashboard_tracked_count">
+        <item quantity="one">%1$d servizio monitorato</item>
+        <item quantity="other">%1$d servizi monitorati</item>
+    </plurals>
+    <string name="dashboard_month_ending_title">In scadenza questo mese</string>
+    <string name="dashboard_no_month_ending">Nessuna scadenza questo mese</string>
+    <string name="dashboard_year_total">Costo annuale</string>
+    <string name="dashboard_month_total">Costo mensile</string>
+    <string name="dashboard_active_count">%1$d attivi</string>
+    <string name="dashboard_top_by_annual">Servizi principali all\'anno</string>
+    <string name="dashboard_top_by_monthly">Servizi principali al mese</string>
+    <string name="dashboard_top_lifetime">Servizi principali per costo totale</string>
+    <string name="dashboard_empty">Nessun abbonamento</string>
+    <string name="dashboard_today">Oggi</string>
+    <plurals name="dashboard_in_days">
+        <item quantity="one">tra %1$d giorno</item>
+        <item quantity="other">tra %1$d giorni</item>
+    </plurals>
+    <string name="dashboard_more">+%1$d altri</string>
+    <string name="dashboard_chart_projected_total">Totale previsto</string>
+    <string name="dashboard_chart_paid_so_far">Pagato finora</string>
+    <string name="dashboard_row_paid_label">(%1$s pagati)</string>
+    <string name="dashboard_top_by_week">Servizi principali alla settimana</string>
+    <string name="dashboard_year_header">%1$s %2$d</string>
+    <string name="dashboard_month_header_pattern">MMMM yyyy</string>
+    <string name="dashboard_collapse">Riduci la dashboard</string>
+    <string name="dashboard_expand">Espandi la dashboard</string>
+    <string name="sort_title">Ordina i servizi</string>
+    <string name="sort_filter_title">Ordina e filtra</string>
+    <string name="filter_title">Filtra</string>
+    <string name="filter_all">Tutti</string>
+    <string name="filter_currency_title">Valuta</string>
+    <string name="filter_empty_title">Nessun abbonamento corrisponde al filtro</string>
+    <string name="filter_reset">Reimposta filtro</string>
+    <string name="sort_section_title">Ordina</string>
+    <string name="status_active">Attivo</string>
+    <string name="sort_expiry_date">Data di fine contratto</string>
+    <string name="sort_name">Nome</string>
+    <string name="sort_price">Prezzo (mensile)</string>
+    <string name="sort_frequency">Frequenza di pagamento</string>
+    <string name="sort_ascending">Crescente</string>
+    <string name="sort_descending">Decrescente</string>
+
+    <!-- Duration / presets / misc -->
+    <string name="ended">Terminato</string>
+    <string name="expires_today">Scade oggi</string>
+    <string name="preset_months">%d mesi</string>
+    <string name="duration_years_months">%1$s e %2$s</string>
+    <string name="search_hint">Cerca servizio...</string>
+    <string name="search_placeholder">Ad es. Netflix, Spotify, 🎵</string>
+    <string name="clear_search">Cancella la ricerca</string>
+    <string name="add_custom_service">Aggiungi servizio personalizzato</string>
+    <string name="custom_service">Servizio personalizzato</string>
+    <string name="custom_service_name_hint">Inserisci il nome del servizio personalizzato</string>
+    <string name="apply_service">Applica servizio</string>
+    <string name="save_service">Salva servizio</string>
+    <string name="service_other">Altro</string>
+
+    <!-- Money input -->
+    <string name="money_change_currency">Cambia valuta, attualmente %1$s</string>
+
+    <!-- Notification group and summary -->
+    <string name="notification_more_count">+%d altri</string>
+
+    <!-- Notification message templates -->
+    <plurals name="notification_message_general">
+        <item quantity="one">%1$s termina tra %2$d giorno (%3$s).\nHai tempo per cancellare o prolungare.</item>
+        <item quantity="other">%1$s termina tra %2$d giorni (%3$s).\nHai tempo per cancellare o prolungare.</item>
+    </plurals>
+    <plurals name="notification_message_14">
+        <item quantity="one">%1$s: %2$d giorno rimanente. Considera la cancellazione o il prolungamento.</item>
+        <item quantity="other">%1$s: %2$d giorni rimanenti. Considera la cancellazione o il prolungamento.</item>
+    </plurals>
+    <plurals name="notification_message_7">
+        <item quantity="one">%1$s termina tra %2$d giorno! Ultima possibilità di cancellare.</item>
+        <item quantity="other">%1$s termina tra %2$d giorni! Ultima possibilità di cancellare.</item>
+    </plurals>
+    <plurals name="notification_message_3">
+        <item quantity="one">Rimane solo %1$d giorno! Considera il prolungamento o la terminazione immediata.</item>
+        <item quantity="other">Rimangono solo %1$d giorni! Considera il prolungamento o la terminazione immediata.</item>
+    </plurals>
+    <string name="notification_message_final">%1$s termina oggi (%2$s)!\nRinnovalo ora o cancellalo per evitare addebiti indesiderati.</string>
+
+    <!-- Action details -->
+    <string name="action_details_snooze_until">Posticipato fino a %1$s</string>
+    <string name="action_details_snooze_7d">Posticipato di 7 giorni</string>
+    <string name="action_details_snooze_30d">Posticipato di 30 giorni</string>
+    <plurals name="action_details_snooze_days">
+        <item quantity="one">Posticipato di %1$d giorno</item>
+        <item quantity="other">Posticipato di %1$d giorni</item>
+    </plurals>
+    <string name="action_details_snooze_cancelled">Posticipo annullato</string>
+    <string name="action_details_snoozed_hours">Posticipato di %d ore</string>
+    <string name="action_details_prolongated">Prolungato di %s</string>
+    <string name="action_details_terminated">Servizio terminato</string>
+    <string name="action_details_restored">Servizio ripristinato</string>
+
+    <!-- Reminder history screen -->
+    <string name="history_title">Cronologia promemoria</string>
+    <string name="history_empty">Nessuna cronologia promemoria</string>
+    <string name="history_unknown_service">Servizio sconosciuto</string>
+
+    <!-- Event history screen (Historie událostí) -->
+    <string name="event_history_title">Cronologia eventi</string>
+    <string name="event_history_empty">Nessun evento</string>
+    <string name="event_filter_all">Tutti</string>
+    <string name="event_filter_reminders">Promemoria</string>
+    <string name="event_filter_subscriptions">Abbonamenti</string>
+    <string name="event_type_created">Creato</string>
+    <string name="event_type_edited">Modificato</string>
+    <string name="event_type_suspended">Sospeso</string>
+    <string name="event_type_resumed">Riattivato</string>
+    <string name="event_type_terminated">Terminato</string>
+    <string name="event_type_restored">Ripristinato</string>
+    <string name="event_type_deleted">Eliminato</string>
+    <string name="event_type_reminder_sent">Promemoria inviato</string>
+    <string name="event_type_reminder_action">Azione del promemoria</string>
+    <string name="event_type_reminder_config">Impostazioni promemoria</string>
+    <string name="history_action_sent">Inviato</string>
+    <string name="history_action_none">Visualizzato</string>
+    <string name="history_action_snooze">Posticipato</string>
+    <string name="history_action_prolongate">Prolungato</string>
+    <string name="history_action_terminate">Terminato</string>
+    <string name="history_action_reactivate">Riattivato</string>
+    <string name="history_action_restore">Ripristinato</string>
+    <string name="history_action_dismiss">Ignorato</string>
+    <!-- Subscription actions sheet -->
+    <string name="actions_prolong_period">Prolunga di 1 periodo</string>
+    <string name="prolong_dialog_title">Prolunga di 1 periodo</string>
+    <string name="prolong_dialog_new_end_date">Nuova data di fine: %1$s</string>
+    <string name="prolong_confirm_button">Prolunga</string>
+    <plurals name="prolong_extra_days">
+        <item quantity="one">%d giorno extra</item>
+        <item quantity="other">%d giorni extra</item>
+    </plurals>
+    <string name="actions_snooze_reminder">Posticipa il promemoria</string>
+    <string name="actions_snooze_tomorrow_noon">Domani a mezzogiorno</string>
+    <string name="actions_snooze_tomorrow">Posticipa a domani</string>
+    <string name="actions_snooze_7_days">Tra 7 giorni</string>
+    <string name="actions_snooze_30_days">Tra 30 giorni</string>
+    <string name="actions_terminate">Cancella servizio (può essere ripristinato)</string>
+    <string name="actions_suspend">Sospendi abbonamento</string>
+    <string name="actions_resume">Riprendi abbonamento</string>
+    <string name="actions_restore">Ripristina abbonamento</string>
+    <string name="status_suspended">Sospeso</string>
+    <string name="status_terminated">Terminato</string>
+    <string name="status_warning">Periodo di rinnovo</string>
+    <string name="status_urgent">Urgente</string>
+    <string name="status_expired">Scaduto</string>
+    <string name="actions_cancel_snooze">Annulla il posticipo</string>
+    <string name="reminder_snoozed_until">Promemoria posticipato fino a %1$s</string>
+    <string name="snackbar_undo">Annulla</string>
+    <string name="snackbar_snoozed_tomorrow">Promemoria posticipato a domani alle 12:00</string>
+    <string name="snackbar_snoozed_tomorrow_time">Promemoria posticipato a domani all\'ora del promemoria</string>
+    <plurals name="snackbar_snoozed_days">
+        <item quantity="one">Promemoria posticipato di %1$d giorno</item>
+        <item quantity="other">Promemoria posticipato di %1$d giorni</item>
+    </plurals>
+    <string name="snackbar_prolonged">Contratto esteso di un periodo di fatturazione</string>
+    <string name="snackbar_prolonged_until">Contratto prolungato fino a %1$s</string>
+    <string name="snackbar_prolong_unavailable">Il prolungamento non è disponibile</string>
+    <string name="snackbar_suspended">Abbonamento sospeso</string>
+    <string name="snackbar_resumed">Abbonamento ripreso</string>
+    <string name="snackbar_restored">Abbonamento ripristinato</string>
+    <string name="snackbar_deleted">Abbonamento eliminato</string>
+
+    <!-- Plurals -->
+    <plurals name="duration_days">
+        <item quantity="one">%d giorno</item>
+        <item quantity="other">%d giorni</item>
+    </plurals>
+    <plurals name="duration_months">
+        <item quantity="one">%d mese</item>
+        <item quantity="other">%d mesi</item>
+    </plurals>
+    <plurals name="duration_years">
+        <item quantity="one">%d anno</item>
+        <item quantity="other">%d anni</item>
+    </plurals>
+    <plurals name="notification_group_title">
+        <item quantity="one">1 promemoria</item>
+        <item quantity="other">%d promemoria</item>
+    </plurals>
+
+    <!-- Service picker / dialogs -->
+    <string name="step_1">Passaggio 1/2 · Servizio</string>
+    <string name="step_2">Passaggio 2/2 · Periodo e promemoria</string>
+    <string name="next_button">Continua</string>
+    <string name="back_button">Indietro</string>
+    <string name="date_selection_title">Seleziona la data</string>
+    <string name="date_picker_title">Scegli una data</string>
+    <string name="service_selected_placeholder">Seleziona un servizio...</string>
+    <string name="open_picker">Apri selettore</string>
+    <string name="service_and_icon">Servizio e icona</string>
+    <string name="service_tab">Servizio</string>
+    <string name="icon_tab">Icona</string>
+    <string name="icon_label">Icona:</string>
+    <string name="change">Cambia</string>
+    <string name="custom_emoji">Emoji personalizzata</string>
+    <string name="custom_emoji_placeholder">Inserisci un\'emoji</string>
+    <string name="apply_icon">Applica</string>
+    <!-- Backup & restore -->
+    <string name="backup_title">Backup e ripristino</string>
+    <string name="backup_description">Crea un backup dei tuoi abbonamenti o ripristina uno precedente.</string>
+    <string name="backup_card_title">Esporta</string>
+    <string name="backup_card_desc">Backup di abbonamenti e impostazioni</string>
+    <string name="backup_import_title">Importa</string>
+    <string name="backup_export_desc">Crea un backup JSON dei tuoi abbonamenti, cronologia e preferenze.</string>
+    <string name="backup_export_button">Backup</string>
+    <string name="backup_export_confirm_title">Fare il backup dei dati?</string>
+    <string name="backup_export_confirm_message">Abbonamenti, cronologia delle notifiche e preferenze verranno salvati in un file JSON.\n\nQuesto file contiene dati personali. Conservalo in modo sicuro.</string>
+    <string name="backup_export_saved">Backup salvato: %1$d abbonamenti</string>
+    <string name="backup_export_failed">Esportazione non riuscita: %1$s</string>
+    <string name="backup_never_exported">Non ancora esportato</string>
+    <string name="backup_never_exported_desc">Crea subito un backup per salvare una copia dei tuoi dati.</string>
+    <string name="backup_export_last">Ultima esportazione</string>
+    <string name="backup_last_export_prefix">Ultima esportazione: %1$s</string>
+    <string name="backup_import_button">Ripristina</string>
+    <string name="backup_import_desc">Ripristina abbonamenti, cronologia e preferenze da un file di backup.</string>
+    <string name="backup_import_preview_title">Ripristinare dal backup?</string>
+    <string name="backup_import_replace_button">Sostituisci tutti i dati</string>
+    <string name="backup_import_merge_button">Unisci i dati</string>
+    <string name="backup_import_confirm_title">Sostituire tutti i dati?</string>
+    <string name="backup_import_confirm_message">Questo eliminerà definitivamente %1$d abbonamenti attuali, poi importerà il backup.</string>
+    <string name="backup_import_delete_warning">Elimina e ripristina</string>
+    <string name="backup_import_success">Ripristinati: %1$d abbonamenti</string>
+    <string name="backup_import_error_title">Ripristino non riuscito</string>
+    <string name="backup_import_error_desc">L\'importazione è fallita atomicamente — nessun dato locale è stato modificato. Controlla gli avvisi qui sotto.</string>
+    <string name="backup_merge_confirm_title">Unire i dati?</string>
+    <string name="backup_merge_confirm_message">Il backup verrà unito ai tuoi dati attuali. Le voci con id corrispondenti verranno ignorate.</string>
+    <string name="backup_cannot_read">Impossibile leggere il file selezionato.</string>
+    <string name="backup_invalid_message">Backup non valido</string>
+    <string name="backup_info_title">Informazioni sui backup</string>
+    <string name="backup_info_1">I backup includono abbonamenti, cronologia delle notifiche e preferenze (tema, lingua, valuta, ordinamento).</string>
+    <string name="backup_info_2">Il file di backup è salvato localmente — questa app non lo carica da nessuna parte.</string>
+    <string name="backup_info_3">Conserva in modo sicuro il file di backup: contiene dati personali.</string>
+    <string name="backup_counts_line">Abbonamenti: %1$d</string>
+    <string name="backup_app_version_line">Versione dell\'app: %1$s</string>
+    <string name="backup_created_at_line">Creato: %1$s</string>
+    <string name="backup_prefs_line">Tema: %1$s · Lingua: %2$s · Valuta: %3$s · Ordinamento: %4$s</string>
+    <string name="backup_ok">OK</string>
+    <string name="backup_loading">Caricamento…</string>
+    <string name="backup_import_warnings_summary">%1$d avvisi — alcune righe sono state ignorate</string>
+    <string name="backup_import_skipped_summary">%1$d righe sono state ignorate</string>
+
+    <!-- Backup import warnings and errors -->
+    <string name="backup_warning_checksum_missing">checksum mancante — verifica saltata</string>
+    <string name="backup_warning_event_unknown_type">Evento (id %1$d) saltato: eventType \'%2$s\' sconosciuto</string>
+    <string name="backup_warning_event_duplicate_id">Evento (id %1$d) saltato: id duplicato nel file di backup</string>
+    <string name="backup_warning_subscription_duplicate_id">Abbonamento \"%1$s\" (id %2$d) saltato: id duplicato nel file di backup</string>
+    <string name="backup_warning_subscription_error">Abbonamento \"%1$s\" (id %2$d) saltato: %3$s</string>
+    <string name="backup_warning_could_not_read_subscriptions">Impossibile leggere gli abbonamenti esistenti: %1$s</string>
+    <string name="backup_warning_subscription_already_exists">Abbonamento \"%1$s\" (id %2$d) già esistente, saltato</string>
+    <string name="backup_warning_event_already_exists">Evento (id %1$d) saltato: già esistente</string>
+    <string name="backup_warning_unknown_payment_frequency">Abbonamento \"%1$s\" (id %2$d) saltato: paymentFrequency \'%3$s\' sconosciuto</string>
+    <string name="backup_warning_unknown_contract_duration">Abbonamento \"%1$s\" (id %2$d) saltato: contractDurationType \'%3$s\' sconosciuto</string>
+    <string name="backup_warning_unknown_reminder_type">Abbonamento \"%1$s\" (id %2$d) saltato: reminderType \'%3$s\' sconosciuto</string>
+    <string name="backup_warning_unknown_status">Abbonamento \"%1$s\" (id %2$d): status \'%3$s\' sconosciuto — fallback su legacy isActive/default</string>
+    <string name="backup_error_import_failed">import fallito</string>
+    <string name="backup_error_unique_constraint">Alcune righe importate sono in conflitto con dati esistenti (id già esistente)</string>
+    <string name="backup_error_foreign_key">Alcune righe importate fanno riferimento a dati non presenti</string>
+    <string name="backup_format_json_empty">JSON vuoto o non è un backup SubsTrack</string>
+    <string name="backup_format_json_unparseable">Impossibile parsare JSON come backup (%1$s)</string>
+    <string name="backup_format_missing_field_app">campo obbligatorio mancante: app</string>
+    <string name="backup_format_not_substrack">non è un backup SubsTrack (app = \"%1$s\")</string>
+    <string name="backup_format_missing_field_schema">campo obbligatorio mancante: schemaVersion</string>
+    <string name="backup_format_unsupported_schema">versione schema non supportata %1$d (max %2$d)</string>
+    <string name="backup_format_checksum_mismatch">checksum non corrispondente (il file potrebbe essere corrotto)</string>
+    <string name="backup_version_unknown">sconosciuta</string>
+    <string name="backup_error_could_not_read_file">Impossibile leggere il file: %1$s</string>
+    <string name="backup_error_validation_failed">Validazione del backup fallita</string>
+</resources>

@@ -85,7 +85,7 @@ fun MoneyInput(
                 )
             },
             trailingIcon = {
-                val changeCurrencyDesc = stringResource(R.string.money_change_currency, currentCurrency.symbol, currentCurrency.code)
+                val changeCurrencyDesc = stringResource(R.string.money_change_currency, currentCurrency.code)
                 // Box anchors the DropdownMenu to the trailing icon button,
                 // so the menu opens near the right side of the field.
                 Box {
@@ -97,7 +97,7 @@ fun MoneyInput(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "${currentCurrency.flag} ${currentCurrency.symbol}",
+                                text = "${currentCurrency.flag} ${currentCurrency.code}",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -137,7 +137,7 @@ fun MoneyInput(
                                             Spacer(modifier = Modifier.width(26.dp))
                                         }
                                         Text(
-                                            text = "${curr.flag} ${curr.symbol}  ${curr.code}",
+                                            text = "${curr.flag} ${curr.code}",
                                             fontSize = 14.sp,
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                         )

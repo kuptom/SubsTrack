@@ -128,16 +128,13 @@ Tippen Sie auf die Schaltfläche unten, um Ihr erstes hinzuzufügen.</string>
 
     <!-- Language -->
     <string name="settings_language">Sprache</string>
-    <string name="settings_language_system">Systemstandard</string>
     <string name="settings_language_system_desc">Die Sprache des Geräts verwenden</string>
-    <string name="settings_language_en">English</string>
     <string name="settings_language_en_desc">Englisch</string>
-    <string name="settings_language_cs">Čeština</string>
     <string name="settings_language_cs_desc">Tschechisch</string>
-    <string name="settings_language_de">Deutsch</string>
     <string name="settings_language_de_desc">Deutsch</string>
-    <string name="settings_language_pl">Polnisch</string>
     <string name="settings_language_pl_desc">Polnische Sprache verwenden</string>
+    <string name="settings_language_hu_desc">Ungarische Sprache verwenden</string>
+    <string name="settings_language_it_desc">Italienische Sprache verwenden</string>
 
     <!-- Currency -->
     <string name="currency_label">Währung</string>
@@ -284,7 +281,7 @@ Tippen Sie auf die Schaltfläche unten, um Ihr erstes hinzuzufügen.</string>
     <string name="service_other">Andere</string>
 
     <!-- Money input -->
-    <string name="money_change_currency">Währung ändern, aktuell %1$s (%2$s)</string>
+    <string name="money_change_currency">Währung ändern, aktuell %1$s</string>
 
     <!-- Notification group and summary -->
     <string name="notification_more_count">+%d weitere</string>
@@ -474,4 +471,31 @@ Diese Datei enthält personenbezogene Daten. Bewahren Sie sie sicher auf.</strin
     <string name="backup_loading">Wird geladen…</string>
     <string name="backup_import_warnings_summary">%1$d Warnungen — einige Zeilen wurden übersprungen</string>
     <string name="backup_import_skipped_summary">%1$d Zeilen wurden übersprungen</string>
+
+    <!-- Backup import warnings and errors -->
+    <string name="backup_warning_checksum_missing">Checksumme fehlt — Verifizierung übersprungen</string>
+    <string name="backup_warning_event_unknown_type">Ereignis (id %1$d) übersprungen: unbekannter eventType \'%2$s\'</string>
+    <string name="backup_warning_event_duplicate_id">Ereignis (id %1$d) übersprungen: doppelte id in Sicherungsdatei</string>
+    <string name="backup_warning_subscription_duplicate_id">Abonnement \"%1$s\" (id %2$d) übersprungen: doppelte id in Sicherungsdatei</string>
+    <string name="backup_warning_subscription_error">Abonnement \"%1$s\" (id %2$d) übersprungen: %3$s</string>
+    <string name="backup_warning_could_not_read_subscriptions">Kann bestehende Abonnements nicht lesen: %1$s</string>
+    <string name="backup_warning_subscription_already_exists">Abonnement \"%1$s\" (id %2$d) existiert bereits, übersprungen</string>
+    <string name="backup_warning_event_already_exists">Ereignis (id %1$d) übersprungen: existiert bereits</string>
+    <string name="backup_warning_unknown_payment_frequency">Abonnement \"%1$s\" (id %2$d) übersprungen: unbekannter paymentFrequency \'%3$s\'</string>
+    <string name="backup_warning_unknown_contract_duration">Abonnement \"%1$s\" (id %2$d) übersprungen: unbekannter contractDurationType \'%3$s\'</string>
+    <string name="backup_warning_unknown_reminder_type">Abonnement \"%1$s\" (id %2$d) übersprungen: unbekannter reminderType \'%3$s\'</string>
+    <string name="backup_warning_unknown_status">Abonnement \"%1$s\" (id %2$d): unbekannter status \'%3$s\' — Fallback auf legacy isActive/default</string>
+    <string name="backup_error_import_failed">Import fehlgeschlagen</string>
+    <string name="backup_error_unique_constraint">Einige importierte Zeilen stehen in Konflikt mit bestehenden Daten (id existiert bereits)</string>
+    <string name="backup_error_foreign_key">Einige importierte Zeilen referenzieren Daten, die nicht vorhanden sind</string>
+    <string name="backup_format_json_empty">JSON ist leer oder keine SubsTrack-Sicherung</string>
+    <string name="backup_format_json_unparseable">JSON kann nicht als Sicherung geparst werden (%1$s)</string>
+    <string name="backup_format_missing_field_app">Pflichtfeld fehlt: app</string>
+    <string name="backup_format_not_substrack">keine SubsTrack-Sicherung (app = \"%1$s\")</string>
+    <string name="backup_format_missing_field_schema">Pflichtfeld fehlt: schemaVersion</string>
+    <string name="backup_format_unsupported_schema">nicht unterstützte Schema-Version %1$d (max %2$d)</string>
+    <string name="backup_format_checksum_mismatch">Checksumme stimmt nicht überein (Datei könnte beschädigt sein)</string>
+    <string name="backup_version_unknown">unbekannt</string>
+    <string name="backup_error_could_not_read_file">Kann Datei nicht lesen: %1$s</string>
+    <string name="backup_error_validation_failed">Sicherungsvalidierung fehlgeschlagen</string>
 </resources>

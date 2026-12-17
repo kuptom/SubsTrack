@@ -114,16 +114,13 @@ Přidejte první klepnutím na tlačítko níže.</string>
 
     <!-- Language -->
     <string name="settings_language">Jazyk</string>
-    <string name="settings_language_system">Výchozí systém</string>
     <string name="settings_language_system_desc">Použít jazyk zařízení</string>
-    <string name="settings_language_en">English</string>
     <string name="settings_language_en_desc">English</string>
-    <string name="settings_language_cs">Čeština</string>
     <string name="settings_language_cs_desc">Český jazyk</string>
-    <string name="settings_language_de">Deutsch</string>
     <string name="settings_language_de_desc">Němčina</string>
-    <string name="settings_language_pl">Polština</string>
     <string name="settings_language_pl_desc">Použít polský jazyk</string>
+    <string name="settings_language_hu_desc">Použít maďarský jazyk</string>
+    <string name="settings_language_it_desc">Použít italský jazyk</string>
 
     <!-- Currency -->
     <string name="currency_label">Měna</string>
@@ -261,7 +258,7 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="service_other">Ostatní</string>
 
     <!-- Money input -->
-    <string name="money_change_currency">Změnit měnu, aktuálně %1$s (%2$s)</string>
+    <string name="money_change_currency">Změnit měnu, aktuálně %1$s</string>
 
     <!-- Notification group and summary -->
     <string name="notification_more_count">+%d další</string>
@@ -500,4 +497,31 @@ Tento soubor obsahuje osobní údaje. Uchovávejte ho bezpečně.</string>
     <!-- Snooze Picker -->
     <string name="snooze_picker_title">Odložit připomínku</string>
     <string name="snooze_picker_description">Kdy chcete přijmout další připomínku?</string>
+
+    <!-- Backup import warnings and errors -->
+    <string name="backup_warning_checksum_missing">checksum chybí — ověření přeskočeno</string>
+    <string name="backup_warning_event_unknown_type">Událost (id %1$d) přeskočena: neznámý eventType \'%2$s\'</string>
+    <string name="backup_warning_event_duplicate_id">Událost (id %1$d) přeskočena: duplicate id v záložním souboru</string>
+    <string name="backup_warning_subscription_duplicate_id">Subscription \"%1$s\" (id %2$d) přeskočena: duplicate id v záložním souboru</string>
+    <string name="backup_warning_subscription_error">Subscription \"%1$s\" (id %2$d) přeskočena: %3$s</string>
+    <string name="backup_warning_could_not_read_subscriptions">Nelze přečíst existující subscriptions: %1$s</string>
+    <string name="backup_warning_subscription_already_exists">Subscription \"%1$s\" (id %2$d) již existuje, přeskočena</string>
+    <string name="backup_warning_event_already_exists">Událost (id %1$d) přeskočena: již existuje</string>
+    <string name="backup_warning_unknown_payment_frequency">Subscription \"%1$s\" (id %2$d) přeskočena: neznámý paymentFrequency \'%3$s\'</string>
+    <string name="backup_warning_unknown_contract_duration">Subscription \"%1$s\" (id %2$d) přeskočena: neznámý contractDurationType \'%3$s\'</string>
+    <string name="backup_warning_unknown_reminder_type">Subscription \"%1$s\" (id %2$d) přeskočena: neznámý reminderType \'%3$s\'</string>
+    <string name="backup_warning_unknown_status">Subscription \"%1$s\" (id %2$d): neznámý status \'%3$s\' — fallback na legacy isActive/default</string>
+    <string name="backup_error_import_failed">import selhal</string>
+    <string name="backup_error_unique_constraint">Některé importované řádky jsou v konfliktu s existujícími daty (id již existuje)</string>
+    <string name="backup_error_foreign_key">Některé importované řádky odkazují na data, která nejsou přítomna</string>
+    <string name="backup_format_json_empty">JSON je prázdný nebo není SubsTrack zálohou</string>
+    <string name="backup_format_json_unparseable">JSON nelze parsovat jako zálohu (%1$s)</string>
+    <string name="backup_format_missing_field_app">chybí povinné pole: app</string>
+    <string name="backup_format_not_substrack">není SubsTrack zálohou (app = \"%1$s\")</string>
+    <string name="backup_format_missing_field_schema">chybí povinné pole: schemaVersion</string>
+    <string name="backup_format_unsupported_schema">nepodporovaná schema verze %1$d (max %2$d)</string>
+    <string name="backup_format_checksum_mismatch">checksum neshoduje se (soubor může být poškozen)</string>
+    <string name="backup_version_unknown">neznámá</string>
+    <string name="backup_error_could_not_read_file">Nelze přečíst soubor: %1$s</string>
+    <string name="backup_error_validation_failed">validace zálohy selhala</string>
 </resources>

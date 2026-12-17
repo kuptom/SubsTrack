@@ -1,0 +1,493 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SubsTrack</string>
+    <string name="yearly_costs">Éves költségek</string>
+    <string name="overview_label">Áttekintés</string>
+    <string name="no_active_costs">Még nincs aktív szolgáltatás</string>
+    <string name="costs_summary">%1$d szolgáltatás · %2$d pénznem · összesen %3$s</string>
+    <string name="grand_total_annual">Éves költség</string>
+    <string name="add_subscription">Előfizetés hozzáadása</string>
+    <string name="subscription_name">Szolgáltatás neve</string>
+    <string name="subscription_cost">Ár</string>
+    <string name="subscription_period">Időszak</string>
+    <string name="period_monthly">Havonta</string>
+    <string name="period_yearly">Évente</string>
+    <string name="save">Mentés</string>
+    <string name="cancel">Mégse</string>
+    <string name="delete">Végleges törlés</string>
+    <string name="confirm_delete_title">Véglegesen töröli az előfizetést?</string>
+    <string name="confirm_delete_message">Ez a művelet nem vonható vissza. Az előfizetés véglegesen törlődik minden nyilvántartásból.</string>
+    <string name="delete_confirm_button">Végleges törlés</string>
+    <string name="yes">Igen</string>
+    <string name="no">Nem</string>
+    <string name="no_subscriptions">Még nincs egyetlen előfizetése sem.\nAdja hozzá az elsőt az alábbi gomb megnyomásával.</string>
+    <string name="error_enter_valid_cost">Adjon meg érvényes árat</string>
+    <string name="per_year_suffix">/év</string>
+    <string name="ok">OK</string>
+    <string name="error_service_name_empty">A szolgáltatás neve nem lehet üres</string>
+    <string name="edit">Szerkesztés</string>
+    <string name="edit_subscription_title">%1$s szerkesztése</string>
+    <string name="subscription_start_date">Kezdő dátum</string>
+    <!-- Reminder settings -->
+    <string name="reminder_label">Mikor emlékeztessen az előfizetésre?</string>
+    <string name="reminder_one_week">1 hét</string>
+    <string name="reminder_two_weeks">2 hét</string>
+    <string name="reminder_thirty_days">30 nap</string>
+    <string name="reminder_sixty_days">60 nap</string>
+    <string name="reminder_custom">Egyedi</string>
+    <string name="reminder_help">Válassza ki, há nappal a szerződés lejárta előtt szeretne emlékeztetőt kapni.\n\n💡 A havi szolgáltatásoknál általában 14 nap, az éveseknél 30+ nap szükséges.</string>
+    <string name="reminder_custom_days">Napok száma (1–90)</string>
+    <string name="days_before_prolongation">Emlékeztetők a szerződés vége előtti napokra</string>
+
+    <!-- Notification -->
+    <string name="notification_prolongation_title">Közeledő előfizetés-lejárat</string>
+    <string name="notification_prolongation_content">%1$s: %2$d nap múlva számlázik (%3$s). Szüksége van lemondani?</string>
+    <plurals name="prolongation_upcoming">
+        <item quantity="one">Megújítás %d nap múlva</item>
+        <item quantity="other">Megújítás %d nap múlva</item>
+    </plurals>
+    <string name="prolongation_today">Ma jár le!</string>
+    <string name="setup_notification_reminder">Lejárati emlékeztető beállítása</string>
+    <string name="notification_channel_name">Előfizetés-megújítás emlékeztető</string>
+    <string name="cancel_action">Mégse</string>
+
+    <!-- Notification Actions -->
+    <string name="notification_action_snooze">Halasztás</string>
+    <string name="notification_action_cancel_reminders">Emlékeztetők törlése</string>
+    <string name="notification_label_reminder">Emlékeztető</string>
+    <string name="notification_action_restore">Visszaállítás</string>
+    <string name="notification_undo_title">Szolgáltatás lemondva</string>
+    <string name="notification_confirm_terminate_title">%1$s lemondása?</string>
+    <string name="notification_confirm_terminate_message">Ez leállítja az emlékeztetőket, és lemondottá jelöli az előfizetést.</string>
+    <string name="notification_action_confirm_cancel">Lemondás megerősítése</string>
+    <string name="notification_action_keep">Megtartás</string>
+
+    <!-- Snooze Picker -->
+    <string name="snooze_picker_title">Emlékeztető halasztása</string>
+    <string name="snooze_picker_description">Mikor szeretné megkapni a következő emlékeztetőt?</string>
+
+    <!-- Terminate Confirmation -->
+    <string name="terminate_confirmation_message">Biztosan lemondja a(z) %s szolgáltatást? A szolgáltatás lemondottnak lesz jelölve, és további emlékeztetők nem lesznek küldve. Bármikor visszaállíthatja.</string>
+    <string name="terminate_confirm_button">Szolgáltatás lemondása</string>
+
+    <!-- Notification History Tab -->
+    <string name="notification_history_tab">Emlékeztető-előzmények</string>
+    <string name="notification_history_empty">Még nincs emlékeztető.</string>
+    <string name="notification_history_sent_at">Küldve</string>
+    <string name="notification_history_action">Művelet</string>
+    <string name="notification_history_none">Olvasva</string>
+    <string name="notification_history_snooze">Halasztva</string>
+    <string name="notification_history_prolongate">Meghosszabbítva</string>
+    <string name="notification_history_terminate">Lemondva</string>
+    <string name="notification_history_dismiss">Elvetve</string>
+
+    <!-- Payment frequency -->
+    <string name="payment_frequency">Fizetési gyakoriság</string>
+    <string name="payment_frequency_daily">Naponta</string>
+    <string name="payment_frequency_weekly">Hetente</string>
+    <string name="payment_frequency_monthly">Havonta</string>
+    <string name="payment_frequency_yearly">Évente</string>
+
+    <!-- Contract duration -->
+    <string name="contract_duration">Szerződés időtartama</string>
+    <string name="contract_duration_days">Nap</string>
+    <string name="contract_duration_months">Hónap</string>
+    <string name="contract_duration_years">Év</string>
+    <string name="contract_duration_specific_date">Konkrét dátum</string>
+    <string name="contract_duration_indefinite">Határozatlan</string>
+    <string name="contract_end_date">Befejező dátum</string>
+    <!-- Contract period selector (new UX) -->
+    <string name="contract_period_start">Kezdete</string>
+    <string name="contract_period_end">Vége</string>
+    <string name="contract_period_indefinite">∞ Határozatlan</string>
+    <string name="contract_duration_label">Időtartam</string>
+    <string name="contract_payments_label">Fizetések a szerződésben</string>
+    <string name="contract_total_label">Összesen az időszakra</string>
+    <string name="contract_annual_cost_label">Éves költség</string>
+    <string name="contract_remaining_days">Hátralévő</string>
+    <string name="contract_prolongation_title">Megújítási emlékeztető</string>
+    <string name="contract_quick_presets">Gyors opciók</string>
+
+    <!-- Updated labels -->
+    <string name="subscription_payment_amount">Fizetési összeg</string>
+    <string name="select_service">Válasszon szolgáltatást</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">Megjelenés</string>
+    <string name="settings_theme_label">Alkalmazás téma</string>
+    <string name="settings_theme_system">Rendszer</string>
+    <string name="settings_theme_system_desc">Eszköz beállításainak használata</string>
+    <string name="settings_theme_light">Világos</string>
+    <string name="settings_theme_light_desc">Mindig világos téma használata</string>
+    <string name="settings_theme_dark">Sötét</string>
+    <string name="settings_theme_dark_desc">Mindig sötét téma használata</string>
+    <string name="settings_back">Vissza</string>
+
+    <!-- Language -->
+    <string name="settings_language">Nyelv</string>
+    <string name="settings_language_system_desc">Eszköz nyelvének használata</string>
+    <string name="settings_language_en_desc">Angol</string>
+    <string name="settings_language_cs_desc">Cseh</string>
+    <string name="settings_language_de_desc">Német</string>
+    <string name="settings_language_pl_desc">Lengyel nyelv használata</string>
+    <string name="settings_language_hu_desc">Magyar nyelv használata</string>
+    <string name="settings_language_it_desc">Olasz nyelv használata</string>
+
+    <!-- Currency -->
+    <string name="currency_label">Pénznem</string>
+    <string name="select_currency">Pénznem kiválasztása</string>
+
+    <!-- Exchange rates / base currency -->
+    <string name="settings_exchange_rates">Árfolyamok</string>
+    <string name="settings_base_currency">Műszerfal-összegek pénzneme</string>
+    <string name="settings_base_currency_desc">Az összegek átváltásához használjuk, ha az előfizetések különböző pénznemekben vannak</string>
+    <string name="settings_rate_format">1 %1$s = %2$s CZK</string>
+    <string name="settings_rate_label">1 %1$s = ? %2$s</string>
+    <string name="settings_rates_relative_note">%1$s arányú árfolyamok</string>
+    <string name="settings_reset_rates">Visszaállítás az alapértelmezett árfolyamokra</string>
+    <string name="settings_rates_auto_save">A változtatások automatikusan mentődnek</string>
+    <string name="settings_rates_toggle_description">Az árfolyamok kibontása vagy összecsukása</string>
+
+    <!-- Reminder Settings Dialog -->
+    <string name="reminder_settings_title">Emlékeztető beállításai</string>
+    <string name="reminder_settings_enable">Emlékeztetők engedélyezése</string>
+
+    <string name="reminder_settings_lock_screen">Megjelenítés a zárképernyőn</string>
+    <string name="reminder_settings_section_reminders">Emlékeztetők</string>
+
+    <string name="reminder_settings_timing">Időzítés</string>
+    <string name="reminder_settings_when">Mikor emlékeztessen</string>
+    <string name="reminder_settings_time">Emlékeztető ideje</string>
+
+    <!-- Periodic reminders (INDEFINITE contracts) -->
+    <string name="reminder_interval_title">Emlékeztető időköze</string>
+    <string name="reminder_interval_3_months">Minden 3 hónapban</string>
+    <string name="reminder_interval_6_months">Minden 6 hónapban</string>
+    <string name="reminder_interval_12_months">Minden 12 hónapban</string>
+
+    <!-- Reminder History -->
+    <string name="reminder_history_title">Emlékeztető-előzmények</string>
+    <string name="reminder_history_empty">Nincs emlékeztető-előzmény</string>
+    <string name="reminder_history_empty_desc">Itt jelenik meg a küldött emlékeztetők előzménye.</string>
+    <string name="reminder_history_clear">Előzmények törlése</string>
+    <string name="reminder_history_clear_confirm">Valóban törölni akarja az emlékeztető-előzményeket?</string>
+    <string name="reminder_history_sent_at">Küldve</string>
+    <string name="reminder_history_action">Művelet</string>
+    <string name="reminder_history_dismissed">Halasztva</string>
+    <string name="reminder_history_viewed">Megtekintve</string>
+
+    <!-- Notification Channels -->
+    <string name="channel_general">Előfizetés-emlékeztetők</string>
+    <string name="channel_general_desc">Emlékeztető küldése a beállított trigger napon</string>
+    <string name="channel_action">Azonnali intézkedést igényel</string>
+    <string name="channel_action_desc">Azonnali intézkedést igénylő értesítések</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_reminder_history">Emlékeztető-előzmények</string>
+    <string name="settings_history_desc">Az előfizetés-események előzményinek megtekintése</string>
+    <string name="settings_test_notification">Próbaelőfizetés</string>
+    <string name="settings_test_notification_desc">Próbaelőfizetés megjelenítése a működés ellenőrzéséhez</string>
+    <string name="settings_sending_test_notification">Próbaelőfizetés küldése...</string>
+    <string name="settings_notification_sent">Értesítés elküldve ✓</string>
+    <string name="settings_notification_error">Hiba: %s</string>
+    <string name="settings_test_notification_title">🧪 PRÓBA — ez egy próba-emlékeztető</string>
+    <string name="settings_test_notification_body">Így fog kinézni az emlékeztető-értesítés.</string>
+
+    <!-- Reminder status / CTA -->
+    <string name="reminder_sent">EMLÉKEZTETŐ KÜLDVE</string>
+    <string name="reminder_active">Emlékeztető aktív</string>
+    <plurals name="reminder_in_days">
+        <item quantity="one">Emlékeztető %1$d nap múlva</item>
+        <item quantity="other">Emlékeztető %1$d nap múlva</item>
+    </plurals>
+    <string name="add_first_subscription">Előfizetés hozzáadása</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_segment_year">Év</string>
+    <string name="dashboard_segment_month">Hónap</string>
+    <string name="dashboard_segment_week">Hét</string>
+    <string name="dashboard_segment_all">Mind</string>
+    <string name="dashboard_year_title">Év</string>
+    <string name="dashboard_month_title">Hónap</string>
+    <string name="dashboard_week_title">Ezen a héten</string>
+    <string name="dashboard_all_title">Minden idő</string>
+    <plurals name="dashboard_active_subs">
+        <item quantity="one">%1$d aktív szolgáltatás</item>
+        <item quantity="other">%1$d aktív szolgáltatás</item>
+    </plurals>
+    <plurals name="dashboard_month_ending">
+        <item quantity="one">%1$d szerződés jár le ebben a hónapban</item>
+        <item quantity="other">%1$d szerződés jár le ebben a hónapban</item>
+    </plurals>
+    <plurals name="dashboard_tracked_count">
+        <item quantity="one">%1$d szolgáltatás követve</item>
+        <item quantity="other">%1$d szolgáltatás követve</item>
+    </plurals>
+    <string name="dashboard_month_ending_title">Ebben a hónapban lejárók</string>
+    <string name="dashboard_no_month_ending">Nincs lejárat ebben a hónapban</string>
+    <string name="dashboard_year_total">Éves költség</string>
+    <string name="dashboard_month_total">Havi költség</string>
+    <string name="dashboard_active_count">%1$d aktív</string>
+    <string name="dashboard_top_by_annual">Top szolgáltatások évente</string>
+    <string name="dashboard_top_by_monthly">Top szolgáltatások havonta</string>
+    <string name="dashboard_top_lifetime">Top szolgáltatások teljes költség szerint</string>
+    <string name="dashboard_empty">Még nincs előfizetés</string>
+    <string name="dashboard_today">Ma</string>
+    <plurals name="dashboard_in_days">
+        <item quantity="one">%1$d nap múlva</item>
+        <item quantity="other">%1$d nap múlva</item>
+    </plurals>
+    <string name="dashboard_more">+%1$d további</string>
+    <string name="dashboard_chart_projected_total">Becsült összérték</string>
+    <string name="dashboard_chart_paid_so_far">Addig fizetve</string>
+    <string name="dashboard_row_paid_label">(%1$s fizetve)</string>
+    <string name="dashboard_top_by_week">Top szolgáltatások hetente</string>
+    <string name="dashboard_year_header">%1$s %2$d</string>
+    <string name="dashboard_month_header_pattern">MMMM yyyy</string>
+    <string name="dashboard_collapse">Műszerfal összecsukása</string>
+    <string name="dashboard_expand">Műszerfal kibontása</string>
+    <string name="sort_title">Szolgáltatások rendezése</string>
+    <string name="sort_filter_title">Rendezés és szűrés</string>
+    <string name="filter_title">Szűrés</string>
+    <string name="filter_all">Mind</string>
+    <string name="filter_currency_title">Pénznem</string>
+    <string name="filter_empty_title">Nincs a szűrésnek megfelelő előfizetés</string>
+    <string name="filter_reset">Szűrés törlése</string>
+    <string name="sort_section_title">Rendezés</string>
+    <string name="status_active">Aktív</string>
+    <string name="sort_expiry_date">Szerződés vége</string>
+    <string name="sort_name">Név</string>
+    <string name="sort_price">Ár (havonta)</string>
+    <string name="sort_frequency">Fizetési gyakoriság</string>
+    <string name="sort_ascending">Növekvő</string>
+    <string name="sort_descending">Csökkenő</string>
+
+    <!-- Duration / presets / misc -->
+    <string name="ended">Lejárt</string>
+    <string name="expires_today">Ma jár le</string>
+    <string name="preset_months">%d hó</string>
+    <string name="duration_years_months">%1$s és %2$s</string>
+    <string name="search_hint">Szolgáltatás keresése...</string>
+    <string name="search_placeholder">Pl. Netflix, Spotify, 🎵</string>
+    <string name="clear_search">Keresés törlése</string>
+    <string name="add_custom_service">Egyedi szolgáltatás hozzáadása</string>
+    <string name="custom_service">Egyedi szolgáltatás</string>
+    <string name="custom_service_name_hint">Adja meg az egyedi szolgáltatás nevét</string>
+    <string name="apply_service">Szolgáltatás alkalmazása</string>
+    <string name="save_service">Szolgáltatás mentése</string>
+    <string name="service_other">Egyéb</string>
+
+    <!-- Money input -->
+    <string name="money_change_currency">Pénznem váltása, jelenleg %1$s</string>
+
+    <!-- Notification group and summary -->
+    <string name="notification_more_count">+%d további</string>
+
+    <!-- Notification message templates -->
+    <plurals name="notification_message_general">
+        <item quantity="one">%1$s %2$d nap múlva jár le (%3$s).\nVan ideje lemondani vagy meghosszabbítani.</item>
+        <item quantity="other">%1$s %2$d nap múlva jár le (%3$s).\nVan ideje lemondani vagy meghosszabbítani.</item>
+    </plurals>
+    <plurals name="notification_message_14">
+        <item quantity="one">%1$s: %2$d nap maradt. Fontolja meg a lemondást vagy meghosszabbítást.</item>
+        <item quantity="other">%1$s: %2$d nap maradt. Fontolja meg a lemondást vagy meghosszabbítást.</item>
+    </plurals>
+    <plurals name="notification_message_7">
+        <item quantity="one">%1$s %2$d nap múlva jár le! Utolsó esély a lemondásra.</item>
+        <item quantity="other">%1$s %2$d nap múlva jár le! Utolsó esély a lemondásra.</item>
+    </plurals>
+    <plurals name="notification_message_3">
+        <item quantity="one">Csak %1$d nap maradt! Fontolja meg az azonnali meghosszabbítást vagy lemondást.</item>
+        <item quantity="other">Csak %1$d nap maradt! Fontolja meg az azonnali meghosszabbítást vagy lemondást.</item>
+    </plurals>
+    <string name="notification_message_final">%1$s ma jár le (%2$s)!\nHosszabbítsa meg most, vagy mondja le a nem kívánt terhelések elkerülésére.</string>
+
+    <!-- Action details -->
+    <string name="action_details_snooze_until">Halasztva ideig: %1$s</string>
+    <string name="action_details_snooze_7d">7 napra halasztva</string>
+    <string name="action_details_snooze_30d">30 napra halasztva</string>
+    <plurals name="action_details_snooze_days">
+        <item quantity="one">%1$d napra halasztva</item>
+        <item quantity="other">%1$d napra halasztva</item>
+    </plurals>
+    <string name="action_details_snooze_cancelled">Halasztás megszakítva</string>
+    <string name="action_details_snoozed_hours">%d órára halasztva</string>
+    <string name="action_details_prolongated">%s -val meghosszabbítva</string>
+    <string name="action_details_terminated">Szolgáltatás lemondva</string>
+    <string name="action_details_restored">Szolgáltatás visszaállítva</string>
+
+    <!-- Reminder history screen -->
+    <string name="history_title">Emlékeztető-előzmények</string>
+    <string name="history_empty">Még nincs emlékeztető-előzmény</string>
+    <string name="history_unknown_service">Ismeretlen szolgáltatás</string>
+
+    <!-- Event history screen -->
+    <string name="event_history_title">Esemény-előzmények</string>
+    <string name="event_history_empty">Még nincs esemény</string>
+    <string name="event_filter_all">Mind</string>
+    <string name="event_filter_reminders">Emlékeztetők</string>
+    <string name="event_filter_subscriptions">Előfizetések</string>
+    <string name="event_type_created">Létrehozva</string>
+    <string name="event_type_edited">Szerkesztve</string>
+    <string name="event_type_suspended">Felfüggesztve</string>
+    <string name="event_type_resumed">Újraaktiválva</string>
+    <string name="event_type_terminated">Lemondva</string>
+    <string name="event_type_restored">Visszaállítva</string>
+    <string name="event_type_deleted">Törölve</string>
+    <string name="event_type_reminder_sent">Emlékeztető elküldve</string>
+    <string name="event_type_reminder_action">Emlékeztető-művelet</string>
+    <string name="event_type_reminder_config">Emlékeztető beállításai</string>
+    <string name="history_action_sent">Küldve</string>
+    <string name="history_action_none">Megtekintve</string>
+    <string name="history_action_snooze">Halasztva</string>
+    <string name="history_action_prolongate">Meghosszabbítva</string>
+    <string name="history_action_terminate">Lemondva</string>
+    <string name="history_action_reactivate">Újraaktiválva</string>
+    <string name="history_action_restore">Visszaállítva</string>
+    <string name="history_action_dismiss">Elvetve</string>
+    <!-- Subscription actions sheet -->
+    <string name="actions_prolong_period">1 időszakkal meghosszabbítva</string>
+    <string name="prolong_dialog_title">1 időszakkal meghosszabbítás</string>
+    <string name="prolong_dialog_new_end_date">Új végső dátum: %1$s</string>
+    <string name="prolong_confirm_button">Meghosszabbítás</string>
+    <plurals name="prolong_extra_days">
+        <item quantity="one">%d nappal meghosszabbítva</item>
+        <item quantity="other">%d nappal meghosszabbítva</item>
+    </plurals>
+    <string name="actions_snooze_reminder">Emlékeztető halasztása</string>
+    <string name="actions_snooze_tomorrow_noon">Holnap délután</string>
+    <string name="actions_snooze_tomorrow">Halasztás holnapig</string>
+    <string name="actions_snooze_7_days">7 nap múlva</string>
+    <string name="actions_snooze_30_days">30 nap múlva</string>
+    <string name="actions_terminate">Szolgáltatás lemondása (visszaállítható)</string>
+    <string name="actions_suspend">Előfizetés felfüggesztése</string>
+    <string name="actions_resume">Előfizetés folytatása</string>
+    <string name="actions_restore">Előfizetés visszaállítása</string>
+    <string name="status_suspended">Felfüggesztve</string>
+    <string name="status_terminated">Lemondva</string>
+    <string name="status_warning">Megújítási időszak</string>
+    <string name="status_urgent">Sürgős</string>
+    <string name="status_expired">Lejárt</string>
+    <string name="actions_cancel_snooze">Halasztás megszakítása</string>
+    <string name="reminder_snoozed_until">Emlékeztető halasztva ideig: %1$s</string>
+    <string name="snackbar_undo">Visszavonás</string>
+    <string name="snackbar_snoozed_tomorrow">Emlékeztető holnap 12:00-ig halasztva</string>
+    <string name="snackbar_snoozed_tomorrow_time">Emlékeztető holnap az emlékeztető idejéig halasztva</string>
+    <plurals name="snackbar_snoozed_days">
+        <item quantity="one">Emlékeztető %1$d napra halasztva</item>
+        <item quantity="other">Emlékeztető %1$d napra halasztva</item>
+    </plurals>
+    <string name="snackbar_prolonged">Szerződés egy számlázási időszakkal meghosszabbítva</string>
+    <string name="snackbar_prolonged_until">Szerződés meghosszabbítva ideig: %1$s</string>
+    <string name="snackbar_prolong_unavailable">A meghosszabbítás nem érhető el</string>
+    <string name="snackbar_suspended">Előfizetés felfüggesztve</string>
+    <string name="snackbar_resumed">Előfizetés folytatva</string>
+    <string name="snackbar_restored">Előfizetés visszaállítva</string>
+    <string name="snackbar_deleted">Előfizetés törölve</string>
+
+    <!-- Plurals -->
+    <plurals name="duration_days">
+        <item quantity="one">%d nap</item>
+        <item quantity="other">%d nap</item>
+    </plurals>
+    <plurals name="duration_months">
+        <item quantity="one">%d hónap</item>
+        <item quantity="other">%d hónap</item>
+    </plurals>
+    <plurals name="duration_years">
+        <item quantity="one">%d év</item>
+        <item quantity="other">%d év</item>
+    </plurals>
+    <plurals name="notification_group_title">
+        <item quantity="one">1 emlékeztető</item>
+        <item quantity="other">%d emlékeztető</item>
+    </plurals>
+
+    <!-- Service picker / dialogs -->
+    <string name="step_1">1. lépés / 2 · Szolgáltatás</string>
+    <string name="step_2">2. lépés / 2 · Időszak és emlékeztetők</string>
+    <string name="next_button">Tovább</string>
+    <string name="back_button">Vissza</string>
+    <string name="date_selection_title">Dátum kiválasztása</string>
+    <string name="date_picker_title">Válasszon dátumot</string>
+    <string name="service_selected_placeholder">Válasszon szolgáltatást...</string>
+    <string name="open_picker">Választó megnyitása</string>
+    <string name="service_and_icon">Szolgáltatás és ikon</string>
+    <string name="service_tab">Szolgáltatás</string>
+    <string name="icon_tab">Ikon</string>
+    <string name="icon_label">Ikon:</string>
+    <string name="change">Változtatás</string>
+    <string name="custom_emoji">Egyedi emoji</string>
+    <string name="custom_emoji_placeholder">Adjon meg emotikont</string>
+    <string name="apply_icon">Alkalmazás</string>
+    <!-- Backup & restore -->
+    <string name="backup_title">Biztonsági mentés és visszaállítás</string>
+    <string name="backup_description">Készítsen biztonsági mentést az előfizetéseiről, vagy állítsjon vissza egy korábbit.</string>
+    <string name="backup_card_title">Exportálás</string>
+    <string name="backup_card_desc">Előfizetések és beállítások biztonsági mentése</string>
+    <string name="backup_import_title">Importálás</string>
+    <string name="backup_export_desc">Előfizetések, előzmények és beállítások JSON biztonsági mentésének létrehozása.</string>
+    <string name="backup_export_button">Biztonsági mentés</string>
+    <string name="backup_export_confirm_title">Biztonsági mentést készít?</string>
+    <string name="backup_export_confirm_message">Az előfizetések, az emlékeztető-előzmények és a beállítások JSON fájlba lesznek mentve.\n\nEz a fájl személyes adatokat tartalmaz.\n\nŐrizze meg biztonságosan.</string>
+    <string name="backup_export_saved">Biztonsági mentés mentve: %1$d előfizetés</string>
+    <string name="backup_export_failed">Exportálás sikertelen: %1$s</string>
+    <string name="backup_never_exported">Még nem exportált</string>
+    <string name="backup_never_exported_desc">Készítsen most biztonsági mentést az adatai másolatának mentéséhez.</string>
+    <string name="backup_export_last">Legutóbbi exportálás</string>
+    <string name="backup_last_export_prefix">Legutóbbi exportálás: %1$s</string>
+    <string name="backup_import_button">Visszaállítás</string>
+    <string name="backup_import_desc">Előfizetések, előzmények és beállítások visszaállítása biztonsági mentésből.</string>
+    <string name="backup_import_preview_title">Visszaállítás biztonsági mentésből?</string>
+    <string name="backup_import_replace_button">Összes adat cseréje</string>
+    <string name="backup_import_merge_button">Adatok összevonása</string>
+    <string name="backup_import_confirm_title">Összes adatot cserél?</string>
+    <string name="backup_import_confirm_message">Ez véglegesen törli a jelenlegi %1$d előfizetést, majd importálja a biztonsági mentést.</string>
+    <string name="backup_import_delete_warning">Törlés és visszaállítás</string>
+    <string name="backup_import_success">Visszaállítva: %1$d előfizetés</string>
+    <string name="backup_import_error_title">Visszaállítás sikertelen</string>
+    <string name="backup_import_error_desc">Az importálás atomikusan sikertelen volt — a helyi adatok nem változtak. Ellenőrizze az alábbi figyelmeztetéseket.</string>
+    <string name="backup_merge_confirm_title">Adatok összevonása?</string>
+    <string name="backup_merge_confirm_message">A biztonsági mentés össze lesz vonva a jelenlegi adatokkal. Az azonosítóval megegyező bejegyzések ki lesznek hagyva.</string>
+    <string name="backup_cannot_read">A kiválasztott fájl nem olvasható.</string>
+    <string name="backup_invalid_message">Érvénytelen biztonsági mentés</string>
+    <string name="backup_info_title">A biztonsági mentésekről</string>
+    <string name="backup_info_1">A biztonsági mentések tartalmazzák az előfizetéseket, az emlékeztető-előzményeket és a beállításokat (téma, nyelv, pénznem, rendezés).</string>
+    <string name="backup_info_2">A biztonsági mentési fájl helyben tárolódik — ez az alkalmazás nem tölti fel sehol.</string>
+    <string name="backup_info_3">Őrizze meg biztonságosan a biztonsági mentési fájlt: személyes adatokat tartalmaz.</string>
+    <string name="backup_counts_line">Előfizetések: %1$d</string>
+    <string name="backup_app_version_line">Alkalmazás verzió: %1$s</string>
+    <string name="backup_created_at_line">Készült: %1$s</string>
+    <string name="backup_prefs_line">Téma: %1$s · Nyelv: %2$s · Pénznem: %3$s · Rendezés: %4$s</string>
+    <string name="backup_ok">OK</string>
+    <string name="backup_loading">Betöltés…</string>
+    <string name="backup_import_warnings_summary">%1$d figyelmeztetés — néhány sor ki lett hagyva</string>
+    <string name="backup_import_skipped_summary">%1$d sor ki lett hagyva</string>
+
+    <!-- Backup import warnings and errors -->
+    <string name="backup_warning_checksum_missing">checksum hiányzik — ellenőrzés kihagyva</string>
+    <string name="backup_warning_event_unknown_type">Esemény (id %1$d) kihagyva: ismeretlen eventType \'%2$s\'</string>
+    <string name="backup_warning_event_duplicate_id">Esemény (id %1$d) kihagyva: duplikált id a mentési fájlban</string>
+    <string name="backup_warning_subscription_duplicate_id">Előfizetés \"%1$s\" (id %2$d) kihagyva: duplikált id a mentési fájlban</string>
+    <string name="backup_warning_subscription_error">Előfizetés \"%1$s\" (id %2$d) kihagyva: %3$s</string>
+    <string name="backup_warning_could_not_read_subscriptions">Nem olvashatók a meglévő előfizetések: %1$s</string>
+    <string name="backup_warning_subscription_already_exists">Előfizetés \"%1$s\" (id %2$d) már létezik, kihagyva</string>
+    <string name="backup_warning_event_already_exists">Esemény (id %1$d) kihagyva: már létezik</string>
+    <string name="backup_warning_unknown_payment_frequency">Előfizetés \"%1$s\" (id %2$d) kihagyva: ismeretlen paymentFrequency \'%3$s\'</string>
+    <string name="backup_warning_unknown_contract_duration">Előfizetés \"%1$s\" (id %2$d) kihagyva: ismeretlen contractDurationType \'%3$s\'</string>
+    <string name="backup_warning_unknown_reminder_type">Előfizetés \"%1$s\" (id %2$d) kihagyva: ismeretlen reminderType \'%3$s\'</string>
+    <string name="backup_warning_unknown_status">Előfizetés \"%1$s\" (id %2$d): ismeretlen status \'%3$s\' — visszalépés legacy isActive/default értékre</string>
+    <string name="backup_error_import_failed">import sikertelen</string>
+    <string name="backup_error_unique_constraint">Néhány importált sor ütközik a meglévő adatokkal (id már létezik)</string>
+    <string name="backup_error_foreign_key">Néhány importált sor olyan adatokra hivatkozik, amelyek nem állnak rendelkezésre</string>
+    <string name="backup_format_json_empty">A JSON üres vagy nem SubsTrack mentés</string>
+    <string name="backup_format_json_unparseable">A JSON nem parsolható mentés olarak (%1$s)</string>
+    <string name="backup_format_missing_field_app">hiányzó kötelező mező: app</string>
+    <string name="backup_format_not_substrack">nem SubsTrack mentés (app = \"%1$s\")</string>
+    <string name="backup_format_missing_field_schema">hiányzó kötelező mező: schemaVersion</string>
+    <string name="backup_format_unsupported_schema">nem támogatott séma verzió %1$d (max %2$d)</string>
+    <string name="backup_format_checksum_mismatch">checksum nem egyezik (a fájl sérült lehet)</string>
+    <string name="backup_version_unknown">ismeretlen</string>
+    <string name="backup_error_could_not_read_file">Nem olvasható a fájl: %1$s</string>
+    <string name="backup_error_validation_failed">A mentés validációja sikertelen</string>
+</resources>

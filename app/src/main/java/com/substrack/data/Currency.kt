@@ -4,12 +4,13 @@ package com.substrack.data
  * Supported currencies for subscription amounts.
  */
 enum class Currency(val symbol: String, val code: String, val flag: String) {
-    CZK("Kč", "CZK", "🇨🇿"),
-    EUR("€", "EUR", "🇪🇺"),
-    USD("$", "USD", "🇺🇸"),
-    GBP("£", "GBP", "🇬🇧"),
-    PLN("zł", "PLN", "🇵🇱"),
-    CHF("CHF", "CHF", "🇨🇭");
+    CZK("CZK", "CZK", "🇨🇿"),
+    EUR("EUR", "EUR", "🇪🇺"),
+    USD("USD", "USD", "🇺🇸"),
+    GBP("GBP", "GBP", "🇬🇧"),
+    PLN("PLN", "PLN", "🇵🇱"),
+    CHF("CHF", "CHF", "🇨🇭"),
+    HUF("HUF", "HUF", "🇭🇺");
 
     /**
      * Format a monetary amount with this currency's symbol (locale-aware number format).
@@ -34,6 +35,7 @@ enum class Currency(val symbol: String, val code: String, val flag: String) {
                 GBP -> amount * 29.0
                 PLN -> amount * 5.5
                 CHF -> amount * 24.0
+                HUF -> amount * 0.065
             }
         }
     }

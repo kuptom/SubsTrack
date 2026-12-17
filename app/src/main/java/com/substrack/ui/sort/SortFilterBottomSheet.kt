@@ -127,11 +127,7 @@ internal fun SortFilterBottomSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 24.dp, top = 12.dp, end = 24.dp, bottom = 4.dp)
             )
-            // Prefer symbols, but fall back to the code when two currencies
-            // share the same symbol so the chips stay distinguishable.
-            val symbolCounts = distinctCurrencies.groupingBy { code ->
-                Currency.fromCode(code).symbol
-            }.eachCount()
+            // Use ISO codes for consistency with the rest of the app.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -141,7 +137,7 @@ internal fun SortFilterBottomSheet(
             ) {
                 distinctCurrencies.forEach { code ->
                     val currency = Currency.fromCode(code)
-                    val label = if (symbolCounts[currency.symbol] == 1) currency.symbol else code
+                    val label = currency.code
                     FilterChip(
                         selected = code in filterOption.currencies,
                         onClick = { onToggleCurrency(code) },

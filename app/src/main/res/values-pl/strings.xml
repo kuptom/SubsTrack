@@ -130,16 +130,13 @@ Dodaj pierwszą, dotykając przycisku poniżej.</string>
 
     <!-- Language -->
     <string name="settings_language">Język</string>
-    <string name="settings_language_system">Domyślny systemowy</string>
     <string name="settings_language_system_desc">Użyj języka urządzenia</string>
-    <string name="settings_language_en">English</string>
     <string name="settings_language_en_desc">Angielski</string>
-    <string name="settings_language_cs">Čeština</string>
     <string name="settings_language_cs_desc">Czeski</string>
-    <string name="settings_language_de">Deutsch</string>
     <string name="settings_language_de_desc">Niemiecki</string>
-    <string name="settings_language_pl">Polski</string>
     <string name="settings_language_pl_desc">Użyj polskiego języka</string>
+    <string name="settings_language_hu_desc">Użyj węgierskiego języka</string>
+    <string name="settings_language_it_desc">Użyj włoskiego języka</string>
 
     <!-- Currency -->
     <string name="currency_label">Waluta</string>
@@ -296,7 +293,7 @@ Dodaj pierwszą, dotykając przycisku poniżej.</string>
     <string name="service_other">Inne</string>
 
     <!-- Money input -->
-    <string name="money_change_currency">Zmień walutę, obecnie %1$s (%2$s)</string>
+    <string name="money_change_currency">Zmień walutę, obecnie %1$s</string>
 
     <!-- Notification group and summary -->
     <string name="notification_more_count">+%d więcej</string>
@@ -510,4 +507,31 @@ Ten plik zawiera dane osobowe. Przechowuj go bezpiecznie.</string>
     <string name="backup_loading">Wczytywanie…</string>
     <string name="backup_import_warnings_summary">%1$d ostrzeżeń — niektóre wiersze zostały pominięte</string>
     <string name="backup_import_skipped_summary">%1$d wierszy zostało pominiętych</string>
+
+    <!-- Backup import warnings and errors -->
+    <string name="backup_warning_checksum_missing">checksum brak — weryfikacja pominięta</string>
+    <string name="backup_warning_event_unknown_type">Zdarzenie (id %1$d) pominięte: nieznany eventType \'%2$s\'</string>
+    <string name="backup_warning_event_duplicate_id">Zdarzenie (id %1$d) pominięte: zduplikowane id w pliku kopii zapasowej</string>
+    <string name="backup_warning_subscription_duplicate_id">Subskrypcja \"%1$s\" (id %2$d) pominięta: zduplikowane id w pliku kopii zapasowej</string>
+    <string name="backup_warning_subscription_error">Subskrypcja \"%1$s\" (id %2$d) pominięta: %3$s</string>
+    <string name="backup_warning_could_not_read_subscriptions">Nie można odczytać istniejących subskrypcji: %1$s</string>
+    <string name="backup_warning_subscription_already_exists">Subskrypcja \"%1$s\" (id %2$d) już istnieje, pominięta</string>
+    <string name="backup_warning_event_already_exists">Zdarzenie (id %1$d) pominięte: już istnieje</string>
+    <string name="backup_warning_unknown_payment_frequency">Subskrypcja \"%1$s\" (id %2$d) pominięta: nieznany paymentFrequency \'%3$s\'</string>
+    <string name="backup_warning_unknown_contract_duration">Subskrypcja \"%1$s\" (id %2$d) pominięta: nieznany contractDurationType \'%3$s\'</string>
+    <string name="backup_warning_unknown_reminder_type">Subskrypcja \"%1$s\" (id %2$d) pominięta: nieznany reminderType \'%3$s\'</string>
+    <string name="backup_warning_unknown_status">Subskrypcja \"%1$s\" (id %2$d): nieznany status \'%3$s\' — fallback na legacy isActive/default</string>
+    <string name="backup_error_import_failed">import nie powiódł się</string>
+    <string name="backup_error_unique_constraint">Niektóre importowane wiersze kolidują z istniejącymi danymi (id już istnieje)</string>
+    <string name="backup_error_foreign_key">Niektóre importowane wiersze odwołują się do danych, które nie są obecne</string>
+    <string name="backup_format_json_empty">JSON jest pusty lub nie jest kopią SubsTrack</string>
+    <string name="backup_format_json_unparseable">Nie można sparsować JSON jako kopii zapasowej (%1$s)</string>
+    <string name="backup_format_missing_field_app">brak wymaganego pola: app</string>
+    <string name="backup_format_not_substrack">nie jest kopią SubsTrack (app = \"%1$s\")</string>
+    <string name="backup_format_missing_field_schema">brak wymaganego pola: schemaVersion</string>
+    <string name="backup_format_unsupported_schema">nieobsługiwana wersja schematu %1$d (max %2$d)</string>
+    <string name="backup_format_checksum_mismatch">checksum nie pasuje (plik może być uszkodzony)</string>
+    <string name="backup_version_unknown">nieznana</string>
+    <string name="backup_error_could_not_read_file">Nie można odczytać pliku: %1$s</string>
+    <string name="backup_error_validation_failed">walidacja kopii zapasowej nie powiodła się</string>
 </resources>

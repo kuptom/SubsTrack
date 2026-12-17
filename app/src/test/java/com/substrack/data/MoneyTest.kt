@@ -152,11 +152,11 @@ class MoneyTest {
         val formatted = money.format()
 
         // Decimal part: cs always uses comma + exactly 2 digits.
-        assertTrue("cs format must end with ',00 Kč' but was '$formatted'", formatted.endsWith(",00 Kč"))
+        assertTrue("cs format must end with ',00 CZK' but was '$formatted'", formatted.endsWith(",00 CZK"))
 
         // Grouping: cs uses a non-breaking space (U+00A0 on this JDK) or narrow
         // no-break space (U+202F on newer CLDR data) as thousands separator.
-        val numericPart = formatted.removeSuffix(" Kč") // "29<sep>952,00"
+        val numericPart = formatted.removeSuffix(" CZK") // "29<sep>952,00"
         val separator = numericPart[2] // char between "29" and "952"
         assertTrue(
             "cs grouping separator must be U+00A0 or U+202F but was U+${
@@ -164,27 +164,27 @@ class MoneyTest {
             } in '$formatted'",
             separator in acceptableCsGroupSeparators
         )
-        assertEquals("29${separator}952,00 Kč", formatted)
+        assertEquals("29${separator}952,00 CZK", formatted)
     }
 
     @Test
     fun `format in en locale groups thousands with comma and dot decimal`() {
         setLocale("en-US")
         // US formatting is stable across JDK versions: plain comma grouping, dot decimal.
-        assertEquals("29,952.00 Kč", Money(29952.0, Currency.CZK).format())
-        assertEquals("29,952.00 $", Money(29952.0, Currency.USD).format())
+        assertEquals("29,952.00 CZK", Money(29952.0, Currency.CZK).format())
+        assertEquals("29,952.00 USD", Money(29952.0, Currency.USD).format())
     }
 
     @Test
     fun `format always uses exactly two decimals for small values`() {
         setLocale("cs-CZ")
-        assertTrue(Money(99.5).format().endsWith(",50 Kč"))
+        assertTrue(Money(99.5).format().endsWith(",50 CZK"))
         assertTrue(Money(0.0).format().startsWith("0,00"))
 
         setLocale("en-US")
-        assertTrue(Money(99.5).format().endsWith(".50 Kč"))
+        assertTrue(Money(99.5).format().endsWith(".50 CZK"))
         assertTrue(Money(0.0).format().startsWith("0.00"))
-        assertTrue(Money(1234.5, Currency.EUR).format().endsWith(".50 €"))
+        assertTrue(Money(1234.5, Currency.EUR).format().endsWith(".50 EUR"))
     }
 
     @Test
@@ -199,7 +199,7 @@ class MoneyTest {
                 viaCurrency
             )
             assertTrue("cs format must group thousands for ${currency.code}", viaMoney.contains('9'))
-            assertTrue("cs format must end with ',00 ${currency.symbol}' for ${currency.code}", viaMoney.endsWith(",00 ${currency.symbol}"))
+            assertTrue("cs format must end with ',00 ${currency.code}' for ${currency.code}", viaMoney.endsWith(",00 ${currency.code}"))
         }
     }
 
@@ -222,7 +222,7 @@ class MoneyTest {
         val czk = Money(10.0, Currency.CZK).format()
         val eur = Money(10.0, Currency.EUR).format()
         assertNotEquals(czk, eur)
-        assertTrue(czk.endsWith("Kč"))
-        assertTrue(eur.endsWith("€"))
+        assertTrue(czk.endsWith("CZK"))
+        assertTrue(eur.endsWith("EUR"))
     }
 }
