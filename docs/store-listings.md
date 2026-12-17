@@ -1,0 +1,73 @@
+# SubsTrack — Store Listings
+
+---
+
+## F-Droid Description
+
+**SubsTrack** is a privacy-first Android app for tracking subscriptions, managing costs, and getting timely reminders before contracts renew or expire.
+
+### Why SubsTrack?
+
+Subscription services are everywhere — streaming, music, cloud storage, software licenses. SubsTrack helps you keep track of them all, know exactly what you're paying, and never miss a cancellation deadline again.
+
+### Key Features
+
+- **📊 Dashboard** — Swipe through yearly, monthly, and weekly cost summaries grouped by currency. See your spending at a glance.
+- **💰 Multi-currency** — Track subscriptions in CZK, EUR, USD, GBP, PLN, or CHF with per-currency totals and exchange rate conversion.
+- **🔔 Smart reminders** — Multi-phase notifications (30 days → critical → final) with snooze and cancel actions right from the notification panel.
+- **📋 Flexible contracts** — Supports fixed-duration contracts (days, months, years, specific date) and indefinite subscriptions.
+- **🎯 24+ predefined services** — Quick-add popular services (Netflix, Spotify, YouTube, etc.) with built-in icons. Custom emoji icons supported too.
+- **🔒 Privacy first** — All data stored locally on your device. No cloud, no account, no tracking, no analytics, no network calls.
+- **🌙 Light & dark theme** — Automatic or manual theme switching.
+- **🌍 Localization** — English and Czech UI; more languages coming.
+- **💾 Backup & restore** — JSON export/import with SHA-256 checksum for data safety.
+- **📦 Wide compatibility** — Works on Android 5.0 (API 21) and above.
+
+### Built with open technology
+
+Kotlin · Jetpack Compose · Room · WorkManager · Material 3
+
+SubsTrack is free and open-source software licensed under the MIT license.
+
+---
+
+## Google Play Store Description
+
+**Short description (80 chars):**
+Track subscriptions, costs & get smart reminders. Private, offline, no account needed.
+
+---
+
+**Full description:**
+
+### Never miss a subscription renewal again!
+
+SubsTrack is your personal subscription manager. Track all your services, see what you're really spending, and get smart reminders before contracts renew — so you can cancel in time and save money.
+
+**✨ What makes SubsTrack different?**
+
+🔒 **100% Private** — All data stays on your device. No cloud, no account, no tracking, no ads. Your subscription data is yours alone.
+
+📊 **Beautiful Dashboard** — Swipe through yearly, monthly, and weekly cost overviews grouped by currency. See your spending at a glance and understand where your money goes.
+
+💰 **Multi-Currency Support** — Track in CZK, EUR, USD, GBP, PLN, or CHF. Per-currency totals with exchange rate conversion built in.
+
+🔔 **Smart Multi-Phase Reminders** — Get notified well in advance: 30 days before, then critical, then final. Snooze or cancel directly from the notification — no need to open the app.
+
+⚡ **Quick Add** — 24+ popular services (Netflix, Spotify, YouTube, Disney+, and more) with built-in icons. One tap to add, fully customizable.
+
+📋 **Flexible Contract Tracking** — Fixed-duration contracts (days, months, years, specific date) or indefinite subscriptions. Track payment frequency: daily, weekly, monthly, or yearly.
+
+🎨 **Modern Material 3 Design** — Clean, intuitive interface with light and dark themes. Built with Jetpack Compose for a smooth, native experience.
+
+🌍 **Multi-Language** — English and Czech, with more languages on the way.
+
+💾 **Backup & Restore** — Export your data as JSON with checksum verification. Import in replace or merge mode. Your data, your control.
+
+**📱 Works everywhere** — Compatible with Android 5.0 and above.
+
+**🚫 No internet permission needed** — SubsTrack works completely offline. No data ever leaves your device.
+
+---
+
+**Keywords:** subscription tracker, subscription manager, bill tracker, cost tracker, renewal reminder, contract reminder, budget, money manager, subscription app, offline, privacy, no ads

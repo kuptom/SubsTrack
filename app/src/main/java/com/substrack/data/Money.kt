@@ -1,6 +1,5 @@
 package com.substrack.data
 
-import androidx.room.TypeConverter
 import com.google.gson.Gson
 
 /**
@@ -54,13 +53,4 @@ data class Money(
             return "{\"amount\":${money.amount},\"currency\":\"${money.currency.code}\"}"
         }
     }
-}
-
-/** Room type converter for persisting Money as JSON in a TEXT column. */
-class MoneyTypeConverter {
-    @TypeConverter
-    fun fromMoney(money: Money): String = Money.toJson(money)
-
-    @TypeConverter
-    fun toMoney(json: String): Money = Money.fromJson(json)
 }
