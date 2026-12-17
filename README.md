@@ -9,17 +9,17 @@
 
 ## Screenshots
 
-| Dashboard (EUR) | Subscription List |
-|-----------------|-------------------|
-| ![Dashboard](docs/screenshots/en_dashboard.png) | ![Subscription List](docs/screenshots/en_list.png) |
+<div align="center">
 
-| Subscription Actions | Settings |
-|----------------------|----------|
-| ![Actions](docs/screenshots/en_actions.png) | ![Settings](docs/screenshots/en_settings.png) |
+| Dashboard | Subscription list | Service picker |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/en_dashboard.png" width="280" alt="Dashboard with yearly totals and top services" /> | <img src="docs/screenshots/en_list.png" width="280" alt="All-time subscription list with lifetime costs" /> | <img src="docs/screenshots/en_services.png" width="280" alt="Predefined service and icon picker" /> |
 
-| Exchange Rates & Backup | |
-|-------------------------|--|
-| ![Exchange Rates](docs/screenshots/en_settings2.png) | |
+| Add subscription | Appearance & language |
+| :---: | :---: |
+| <img src="docs/screenshots/en_add.png" width="280" alt="Add subscription form with frequency and price" /> | <img src="docs/screenshots/en_settings.png" width="280" alt="Theme, language and currency settings" /> |
+
+</div>
 
 ## Features
 
