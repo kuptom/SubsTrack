@@ -11,12 +11,18 @@ android {
     namespace = "com.substrack"
     compileSdk = 36
 
+    // App versioning — computed from gradle.properties (single source of truth).
+    val vMajor = (findProperty("app.versionMajor")?.toString()?.trim()?.toInt() ?: 1)
+    val vMinor = (findProperty("app.versionMinor")?.toString()?.trim()?.toInt() ?: 0)
+    val vPatch = (findProperty("app.versionPatch")?.toString()?.trim()?.toInt() ?: 0)
+    val vBuild = (findProperty("app.versionBuild")?.toString()?.trim()?.toInt() ?: 0)
+
     defaultConfig {
         applicationId = "com.substrack"
         minSdk = 21
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = vMajor * 1_000_000 + vMinor * 10_000 + vPatch * 100 + vBuild
+        versionName = "$vMajor.$vMinor.$vPatch"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -52,6 +58,7 @@ android {
             keyPassword = safeKeyPassword
             enableV1Signing = true
             enableV2Signing = true
+            enableV3Signing = true
         }
     }
 
