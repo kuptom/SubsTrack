@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only manifest: merges ONLY into debug builds. Declares the demo-data
+     seeding provider used for presentation screenshots. Never present in
+     release APKs. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider
+            android:name="com.substrack.debug.DemoSeedProvider"
+            android:authorities="com.substrack.debug.demo_data_seed"
+            android:exported="false" />
+    </application>
+</manifest>

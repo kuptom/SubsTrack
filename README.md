@@ -6,20 +6,17 @@
 ![Android](https://img.shields.io/badge/Android-5.0%2B-3DDC84?logo=android&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Platform](https://img.shields.io/badge/Platform-Android%20API%2021%20to%2036-brightgreen)
+[<img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="24">](https://f-droid.org/packages/com.substrack/)
 
 ## Screenshots
 
 <div align="center">
 
-| Dashboard | Subscription list | Service picker |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/dashboard.png" width="300" alt="Dashboard with yearly totals and top services" /> | <img src="docs/screenshots/list.png" width="300" alt="All-time subscription list with lifetime costs" /> | <img src="docs/screenshots/services.png" width="300" alt="Predefined service and icon picker" /> |
-| *Yearly totals & top services* | *Lifetime costs per subscription* | *24 predefined services* |
+<img src="docs/screenshots/demo.gif" width="290" alt="SubsTrack app tour (dark theme): dashboard with yearly totals, subscription list, service picker, add-subscription form, subscription actions, and appearance & language settings" />
+&nbsp;&nbsp;&nbsp;
+<img src="docs/screenshots/demo-light.gif" width="290" alt="SubsTrack app tour (light theme): dashboard with yearly totals, subscription list, service picker, add-subscription form, subscription actions, and appearance & language settings" />
 
-| Add subscription | Subscription actions | Appearance & language |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/add.png" width="300" alt="Add subscription form with frequency and price" /> | <img src="docs/screenshots/actions.png" width="300" alt="Subscription actions: edit, remind, suspend, cancel" /> | <img src="docs/screenshots/settings.png" width="300" alt="Theme, language and currency settings" /> |
-| *Quick-add form with price & frequency* | *Edit, remind, suspend or cancel* | *Theme, language, dashboard currency* |
+*Dark & light theme · Dashboard with yearly totals · Subscription list · Service picker · Quick-add form · Subscription actions · Appearance & language settings*
 
 </div>
 
@@ -140,6 +137,8 @@ Tests are located in `app/src/test/java/com/substrack/`:
 | [API & Data Model](docs/API.md) | Data model, ViewModel API, database schema |
 | [Development Guide](docs/DEVELOPMENT.md) | Development setup, build instructions, testing guide |
 | [Store Listings](docs/store-listings.md) | Store listing metadata (Google Play / F-Droid) |
+| [Privacy Policy](docs/PRIVACY.md) | What data the app collects (spoiler: none) |
+| [Contributing](CONTRIBUTING.md) | How to contribute to the project |
 
 ## Contributing
 
