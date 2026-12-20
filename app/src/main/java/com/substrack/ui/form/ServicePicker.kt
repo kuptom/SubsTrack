@@ -47,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -127,9 +126,10 @@ fun EnhancedServiceSelector(
                 if (resolvedIconResId != 0) {
                     Image(
                         painter = painterResource(resolvedIconResId),
+                        // No tint: brand logos (Hulu, Netflix, …) must keep their
+                        // original colors; tinting them renders a solid square.
                         contentDescription = null,
-                        modifier = Modifier.size(32.dp),
-                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary)
+                        modifier = Modifier.size(32.dp)
                     )
                 } else {
                     Text(

@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Adobe Creative Cloud: stylized Adobe "A" in Adobe red -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#fa0f00"
-        android:pathData="m0 0H512V512H0"/>
+        android:fillColor="#FA0B0B"
+        android:pathData="M12,3 L20.5,21 H17.2 L12,9.2 L6.8,21 H3.5 Z"/>
     <path
-        android:fillColor="#fa0f00"
-        android:pathData="M296 120h114v272zm-80 0H102v272zm39 99-48 118h52l23 55h46"/>
+        android:fillColor="#FA0B0B"
+        android:pathData="M9.3,15.5 h5.4 v2.4 H9.3 Z"/>
 </vector>

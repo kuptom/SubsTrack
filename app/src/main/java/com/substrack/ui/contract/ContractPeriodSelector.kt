@@ -3,6 +3,8 @@ package com.substrack.ui.contract
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,7 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -44,29 +46,19 @@ import com.substrack.ui.form.SimpleDatePickerDialog
 import com.substrack.data.ContractDurationType
 import com.substrack.data.Currency
 import com.substrack.data.PaymentFrequency
-import com.substrack.data.ReminderType
+import com.substrack.data.ReminderIntervalUnit
 import com.substrack.data.Subscription
+import com.substrack.ui.reminder.ReminderFiniteLeadTimeSlider
+import com.substrack.ui.reminder.ReminderFormState
+import com.substrack.ui.reminder.ReminderIntervalCustomInput
+import com.substrack.ui.reminder.ReminderLivePreviewRow
+import com.substrack.ui.reminder.ReminderTimeRow
+import com.substrack.ui.reminder.ReminderWhyBox
 import com.substrack.data.calculatePaymentsInContract
-import com.substrack.data.getAnnualizedCost
 import com.substrack.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-/**
- * Returns the appropriate label text for contract duration value input field
- * based on the selected contract duration type.
- */
-@Composable
-fun getContractDurationValueLabel(contractDurationType: ContractDurationType): String {
-    return when (contractDurationType) {
-        ContractDurationType.DAYS -> stringResource(R.string.contract_duration_days)
-        ContractDurationType.MONTHS -> stringResource(R.string.contract_duration_months)
-        ContractDurationType.YEARS -> stringResource(R.string.contract_duration_years)
-        ContractDurationType.SPECIFIC_DATE -> stringResource(R.string.contract_end_date)
-        ContractDurationType.INDEFINITE -> stringResource(R.string.contract_duration_indefinite)
-    }
-}
 
 // ──── Contract Period Helpers (new UX) ────────────────────────────────────────
 
@@ -134,25 +126,23 @@ fun generateQuickPresets(context: Context, startDate: Long, currentEndDate: Long
     fun monthsText(count: Int): String = resources.getString(R.string.preset_months, count)
     fun yearsText(count: Int): String = resources.getQuantityString(R.plurals.duration_years, count, count)
 
-    return if (currentEndDate != null && currentEndDate < Long.MAX_VALUE) {
-        val currentDays = DateUtils.daysBetween(startDate, currentEndDate)
-        listOf(
-            monthsText(3) to createEndDateByMonths(startDate, 3),
-            monthsText(6) to createEndDateByMonths(startDate, 6),
-            yearsText(1) to createEndDateByYears(startDate, 1),
-            if (currentDays > 365 * 2) yearsText(5) to createEndDateByYears(startDate, 5)
-            else yearsText(2) to createEndDateByYears(startDate, 2),
-            "∞" to null
-        )
-    } else {
-        listOf(
-            monthsText(3) to createEndDateByMonths(startDate, 3),
-            monthsText(6) to createEndDateByMonths(startDate, 6),
-            yearsText(1) to createEndDateByYears(startDate, 1),
-            yearsText(2) to createEndDateByYears(startDate, 2),
-            "∞" to null
-        )
-    }
+    // v3 scenario A+B: 1 week | 1 month | 3 months | 6 months | 1 year | 2 years | ∞
+    // ("Vlastní…" duration = the KONČÍ card's date picker, no extra preset needed.)
+    return listOf(
+        resources.getString(R.string.preset_week) to createEndDateByDays(startDate, 7),
+        resources.getString(R.string.preset_month) to createEndDateByMonths(startDate, 1),
+        monthsText(3) to createEndDateByMonths(startDate, 3),
+        monthsText(6) to createEndDateByMonths(startDate, 6),
+        yearsText(1) to createEndDateByYears(startDate, 1),
+        yearsText(2) to createEndDateByYears(startDate, 2),
+        "∞" to null
+    )
+}
+
+private fun createEndDateByDays(startDate: Long, days: Int): Long {
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = startDate }
+    cal.add(java.util.Calendar.DAY_OF_MONTH, days)
+    return cal.timeInMillis
 }
 
 private fun createEndDateByMonths(startDate: Long, months: Int): Long {
@@ -228,22 +218,19 @@ internal fun SelectionSegmentedRow(
 }
 
 /**
- * Main composable for selecting contract period with live summary.
- * Replaces the old ContractDurationType selector + start date + end date fields.
+ * "TRVÁNÍ KONTRAKTU" section: start/end date cards, quick preset chips and
+ * the live summary card (duration, payments, total, annual cost, remaining
+ * days). The date-picker dialogs live here as well.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ContractPeriodSelector(
+fun ContractPeriodSection(
     startDate: Long,
     endDate: Long?,
     isStartDateEditable: Boolean,
     onStartDateChanged: (Long) -> Unit,
     onEndDateChanged: (Long?) -> Unit,
     onIndefiniteToggled: () -> Unit,
-    reminderType: ReminderType,
-    customReminderDays: Int?,
-    onReminderTypeChanged: (ReminderType, Int?) -> Unit,
-    reminderIntervalMonths: Int?,
-    onReminderIntervalChanged: (Int?) -> Unit,
     paymentFrequency: PaymentFrequency,
     paymentAmount: Double,
     currency: Currency = Currency.CZK
@@ -253,15 +240,40 @@ fun ContractPeriodSelector(
     val context = LocalContext.current
     val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // ── Period row: Start date + End date ──────────────────────────────
-        Text(
-            text = stringResource(R.string.contract_duration),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
-        )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp)
+    ) {
+        // ── "Kontrakt" card ─────────────────────────────────────────────────
+        // Same visual style as the "Platba" card in SubscriptionForm and the
+        // reminder card below: subtle surfaceVariant tint, small shape.
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+            ),
+            shape = MaterialTheme.shapes.small
+        ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            // Card title + helper (replaces the old standalone section label).
+            Text(
+                text = stringResource(R.string.form_contract_card_title),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(R.string.form_contract_card_helper),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
 
+        // NOTE: the old standalone "Délka kontraktu" section label was removed
+        // — the card title + helper above replace it.
+
+        // ── Period row: Start date + End date ──────────────────────────────
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -339,10 +351,10 @@ fun ContractPeriodSelector(
 
         // ── Quick preset buttons ───────────────────────────────────────────
         Text(
-            text = stringResource(R.string.contract_quick_presets),
+            text = stringResource(R.string.contract_ends_in),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp)
+            modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)
         )
 
         val presets = remember(startDate, endDate) {
@@ -353,16 +365,23 @@ fun ContractPeriodSelector(
             else endDate == null || endDate == Long.MAX_VALUE
         }.takeIf { it >= 0 }
 
-        SelectionSegmentedRow(
-            segments = presets.map { (label, _) ->
-                SelectionSegment(label = label)
-            },
-            selectedIndex = selectedPresetIndex,
-            onSelect = { index ->
-                val presetDate = presets[index].second
-                presetDate?.let { onEndDateChanged(it) } ?: onIndefiniteToggled()
+        // FlowRow of FilterChips (same style as the reminder chips below):
+        // single-choice semantics, but labels wrap instead of truncating.
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            presets.forEachIndexed { index, (label, presetDate) ->
+                FilterChip(
+                    selected = index == selectedPresetIndex,
+                    onClick = {
+                        presetDate?.let { onEndDateChanged(it) } ?: onIndefiniteToggled()
+                    },
+                    label = { Text(label) }
+                )
             }
-        )
+        }
 
         // ── Live summary panel ────────────────────────────────────────────
         Spacer(modifier = Modifier.height(12.dp))
@@ -418,10 +437,14 @@ fun ContractPeriodSelector(
                     )
                     Text(
                         text = if (endDate != null && endDate != Long.MAX_VALUE) {
+                            // Derive payments from the actual selected end date:
+                            // SPECIFIC_DATE uses daysBetween/30 (min 1), so the
+                            // value reflects the real contract period instead of
+                            // being coerced to a 1-month MONTHS contract.
                             val sub = Subscription(
                                 id = 0, name = "", paymentAmount = paymentAmount,
                                 paymentFrequency = paymentFrequency, startDate = startDate,
-                                contractDurationType = ContractDurationType.MONTHS,
+                                contractDurationType = ContractDurationType.SPECIFIC_DATE,
                                 contractDurationValue = 0, contractEndDate = endDate, icon = ""
                             )
                             sub.calculatePaymentsInContract().toString()
@@ -448,13 +471,19 @@ fun ContractPeriodSelector(
                     )
                     Text(
                         text = if (endDate != null && endDate != Long.MAX_VALUE) {
+                            // Same SPECIFIC_DATE derivation as the payments row
+                            // above, so both rows agree on the contract period.
                             val sub = Subscription(
                                 id = 0, name = "", paymentAmount = paymentAmount,
                                 paymentFrequency = paymentFrequency, startDate = startDate,
-                                contractDurationType = ContractDurationType.MONTHS,
+                                contractDurationType = ContractDurationType.SPECIFIC_DATE,
                                 contractDurationValue = 0, contractEndDate = endDate, icon = ""
                             )
-                            previewCurrency.format(sub.getAnnualizedCost())
+                            // Total for the contract period: payment amount × number
+                            // of payments within the contract (same count as the row
+                            // above), NOT the annualized cost.
+                            val payments = sub.calculatePaymentsInContract()
+                            previewCurrency.format(paymentAmount * payments)
                         } else {
                             "∞"
                         },
@@ -516,145 +545,15 @@ fun ContractPeriodSelector(
                 }
             }
         }
-
-        // ── Reminder settings ─────────────────────────────────────────────
-        Spacer(modifier = Modifier.height(8.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-            ),
-            shape = MaterialTheme.shapes.small
-        ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text(
-                    text = stringResource(R.string.reminder_label),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-
-                val isIndefiniteContract = endDate == null || endDate == Long.MAX_VALUE
-                if (isIndefiniteContract) {
-                    // INDEFINITE contracts: periodic reminder interval chips — the
-                    // same options as ReminderSettingsDialog. The reminder fires
-                    // reminderDaysBefore days before each anniversary of startDate.
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        listOf(3, 6, 12).forEach { months ->
-                            FilterChip(
-                                selected = reminderIntervalMonths == months,
-                                onClick = { onReminderIntervalChanged(months) },
-                                label = {
-                                    Text(
-                                        when (months) {
-                                            3 -> stringResource(R.string.reminder_interval_3_months)
-                                            6 -> stringResource(R.string.reminder_interval_6_months)
-                                            else -> stringResource(R.string.reminder_interval_12_months)
-                                        }
-                                    )
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                } else {
-                // Reminder type options (row-based, same pattern as Quick Presets).
-                // Presets are derived from the shared ReminderType.presets list so this
-                // wizard and the reminder settings dialog can never drift.
-                val presetChips: @Composable (ReminderType) -> Unit = { preset ->
-                    FilterChip(
-                        selected = reminderType == preset && customReminderDays == null,
-                        onClick = { onReminderTypeChanged(preset, null) },
-                        label = {
-                            Text(
-                                when (preset) {
-                                    ReminderType.ONE_WEEK -> stringResource(R.string.reminder_one_week)
-                                    ReminderType.TWO_WEEKS -> stringResource(R.string.reminder_two_weeks)
-                                    ReminderType.THIRTY_DAYS -> stringResource(R.string.reminder_thirty_days)
-                                    ReminderType.SIXTY_DAYS -> stringResource(R.string.reminder_sixty_days)
-                                    ReminderType.CUSTOM -> stringResource(R.string.reminder_custom)
-                                }
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ReminderType.presets.take(3).forEach { presetChips(it) }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ReminderType.presets.drop(3).forEach { presetChips(it) }
-                    FilterChip(
-                        selected = reminderType == ReminderType.CUSTOM,
-                        onClick = {
-                            val days = customReminderDays ?: 14
-                            onReminderTypeChanged(ReminderType.CUSTOM, days)
-                        },
-                        label = { Text(stringResource(R.string.reminder_custom)) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Custom days slider (only shown when CUSTOM is selected)
-                if (reminderType == ReminderType.CUSTOM) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = context.resources.getQuantityString(R.plurals.duration_days, customReminderDays ?: 14, customReminderDays ?: 14),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = stringResource(R.string.reminder_custom_days),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Slider(
-                        value = (customReminderDays ?: 14).toFloat(),
-                        onValueChange = {
-                            val days = it.toInt().coerceIn(1, 90)
-                            onReminderTypeChanged(ReminderType.CUSTOM, days)
-                        },
-                        valueRange = 1f..90f,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                // Help text (only for non-custom to avoid cluttering)
-                if (reminderType != ReminderType.CUSTOM) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.reminder_help),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                } // end of else — finite contracts keep the days-before presets
-            }
-        }
+        } // end "Kontrakt" card inner Column
+        } // end "Kontrakt" card
     }
 
     // Start date picker
     if (showStartDatePicker && isStartDateEditable) {
         SimpleDatePickerDialog(
             initialDate = startDate,
+            title = stringResource(R.string.contract_period_start),
             onDismiss = { showStartDatePicker = false },
             onConfirm = { selectedDate ->
                 startDate.let { currentStart ->
@@ -672,7 +571,13 @@ fun ContractPeriodSelector(
     // End date picker
     if (showEndDatePicker) {
         SimpleDatePickerDialog(
-            initialDate = endDate ?: startDate,
+            // Normalize Long.MAX_VALUE (indefinite sentinel) to the start date
+            // so the picker never receives an overflow timestamp.
+            initialDate = endDate?.takeIf { it != Long.MAX_VALUE } ?: startDate,
+            title = stringResource(R.string.contract_period_end),
+            // Reject dates before the contract starts; the dialog validates this
+            // and shows an inline error instead of doing nothing.
+            allowedRange = startDate..Long.MAX_VALUE,
             onDismiss = { showEndDatePicker = false },
             onConfirm = { selectedDate ->
                 // Don't allow end date before start date
@@ -682,6 +587,201 @@ fun ContractPeriodSelector(
                 showEndDatePicker = false
             }
         )
+    }
+}
+
+/**
+ * Reminder settings card (v3 scenarios A+B): enable/disable toggle →
+ * title → why-box →
+ * "KDY PŘIPOMENOUT" — for FINITE contracts a single lead-time slider
+ * ([ReminderFiniteLeadTimeSlider], shared with ReminderSettingsDialog); for
+ * INDEFINITE contracts the interval preset chips + custom unit input —
+ * then "ČAS UPOZORNĚNÍ" row → live preview. The [startDate]/[endDate] pair
+ * decides which variant applies (indefinite vs finite).
+ *
+ * The top toggle mirrors ReminderSettingsDialog exactly (same row, same
+ * string): when OFF, the whole card content below it is hidden. The caller
+ * persists [remindersEnabled] as Subscription.remindersEnabled — the
+ * scheduler/worker gates read it, so turning it off cancels reminders and
+ * turning it on re-arms them.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReminderSettingsCard(
+    startDate: Long,
+    endDate: Long?,
+    /**
+     * Unified reminder form state (lead days, periodic interval value/unit,
+     * time hour) shared with ReminderSettingsDialog via
+     * [com.substrack.ui.reminder.ReminderFormState] so both UIs cannot drift.
+     */
+    reminderState: ReminderFormState,
+    onReminderStateChange: (ReminderFormState) -> Unit,
+    /** Reminder enable/disable state — persisted as [Subscription.remindersEnabled]. */
+    remindersEnabled: Boolean,
+    onRemindersEnabledChange: (Boolean) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+        ),
+        shape = MaterialTheme.shapes.small
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            val isIndefiniteContract = endDate == null || endDate == Long.MAX_VALUE
+
+            // Enable/disable reminders toggle — identical row/wording to the
+            // one in ReminderSettingsDialog (shared reminder_settings_enable
+            // string); when OFF, the rest of the card is hidden, mirroring
+            // the dialog. Persistence + rescheduling are owned by the caller.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(stringResource(R.string.reminder_settings_enable))
+                Switch(
+                    checked = remindersEnabled,
+                    onCheckedChange = onRemindersEnabledChange
+                )
+            }
+
+            if (remindersEnabled) {
+                // (a) Card title
+                Text(
+                    text = stringResource(
+                        if (isIndefiniteContract) R.string.reminder_card_title_indefinite
+                        else R.string.reminder_card_title_finite
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // (b) Why-box (blue strip)
+                ReminderWhyBox(
+                    text = stringResource(
+                        if (isIndefiniteContract) R.string.reminder_why_indefinite
+                        else R.string.reminder_why_finite
+                    )
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // (c) "KDY PŘIPOMENOUT" — presets + custom input (no slider)
+                Text(
+                    text = stringResource(R.string.reminder_when_header),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+
+                if (isIndefiniteContract) {
+                    // Periodic interval presets (magnitude + unit) — the reminder
+                    // fires every N units from the startDate anchor.
+                    var customMode by remember { mutableStateOf(false) }
+
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val intervalPresets = listOf(
+                            Triple(7, ReminderIntervalUnit.DAYS, R.string.reminder_chip_7_days),
+                            Triple(30, ReminderIntervalUnit.DAYS, R.string.reminder_thirty_days),
+                            Triple(3, ReminderIntervalUnit.MONTHS, R.string.reminder_chip_3_months),
+                            Triple(6, ReminderIntervalUnit.MONTHS, R.string.reminder_chip_6_months),
+                            Triple(1, ReminderIntervalUnit.YEARS, R.string.reminder_chip_1_year)
+                        )
+                        intervalPresets.forEach { (value, unit, labelRes) ->
+                            FilterChip(
+                                selected = !customMode &&
+                                    reminderState.intervalValue == value &&
+                                    reminderState.intervalUnit == unit,
+                                onClick = {
+                                    customMode = false
+                                    onReminderStateChange(
+                                        reminderState.copy(
+                                            intervalValue = value,
+                                            intervalUnit = unit
+                                        )
+                                    )
+                                },
+                                label = { Text(stringResource(labelRes)) }
+                            )
+                        }
+                        FilterChip(
+                            selected = customMode,
+                            onClick = { customMode = true },
+                            label = { Text(stringResource(R.string.reminder_custom_ellipsis)) }
+                        )
+                    }
+
+                    if (customMode) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        // Numeric magnitude + segmented unit selector with
+                        // per-unit range validation (DAYS 1–365, WEEKS 1–52,
+                        // MONTHS 1–60, YEARS 1–10).
+                        val unit = reminderState.intervalUnit
+                        val range = ReminderFormState.intervalRange(unit)
+                        ReminderIntervalCustomInput(
+                            value = (reminderState.intervalValue ?: range.first)
+                                .coerceIn(range.first, range.last),
+                            unit = unit,
+                            onValueChange = { newValue ->
+                                onReminderStateChange(reminderState.copy(intervalValue = newValue))
+                            },
+                            onUnitChange = { newUnit ->
+                                val newRange = ReminderFormState.intervalRange(newUnit)
+                                val currentValue = reminderState.intervalValue
+                                onReminderStateChange(
+                                    reminderState.copy(
+                                        intervalUnit = newUnit,
+                                        intervalValue = (currentValue ?: newRange.first)
+                                            .coerceIn(newRange.first, newRange.last)
+                                    )
+                                )
+                            }
+                        )
+                    }
+                } else if (endDate != null) {
+                    // Finite contracts: single lead-time slider (shared with
+                    // ReminderSettingsDialog so the two UIs cannot drift). The
+                    // right end is the contract end date, the left end is the
+                    // observation day (future start, else today).
+                    ReminderFiniteLeadTimeSlider(
+                        startDate = startDate,
+                        endDate = endDate,
+                        daysBefore = reminderState.daysBefore,
+                        onDaysBeforeChange = { days ->
+                            onReminderStateChange(reminderState.copy(daysBefore = days))
+                        }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // (d) "ČAS UPOZORNĚNÍ" row (hour picker).
+                ReminderTimeRow(
+                    timeHour = reminderState.timeHour,
+                    onTimeChange = { hour ->
+                        onReminderStateChange(reminderState.copy(timeHour = hour))
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // (e) Live preview — computed via the scheduler's day-resolution
+                // helpers, never static text.
+                ReminderLivePreviewRow(
+                    startDate = startDate,
+                    endDate = endDate,
+                    isIndefinite = isIndefiniteContract,
+                    state = reminderState
+                )
+            }
+        }
     }
 }
 

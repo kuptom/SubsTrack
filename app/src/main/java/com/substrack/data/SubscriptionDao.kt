@@ -58,13 +58,15 @@ interface SubscriptionDao {
              contract_duration_type, contract_duration_value, contract_end_date,
              icon, currency, dismissed_until, last_notified_date,
              reminders_enabled, reminder_type, custom_reminder_days,
-             reminder_days_before, reminder_time_hour, reminder_interval_months)
+             reminder_days_before, reminder_time_hour, reminder_interval_months,
+             reminder_interval_value, reminder_interval_unit)
         VALUES
             (:id, :name, :paymentAmount, :status, :startDate, :paymentFrequency,
              :contractDurationType, :contractDurationValue, :contractEndDate,
              :icon, :currency, :dismissedUntil, :lastNotifiedDate,
              :remindersEnabled, :reminderType, :customReminderDays,
-             :reminderDaysBefore, :reminderTimeHour, :reminderIntervalMonths)
+             :reminderDaysBefore, :reminderTimeHour, :reminderIntervalMonths,
+             :reminderIntervalValue, :reminderIntervalUnit)
         """
     )
     suspend fun insertSubscriptionRow(
@@ -86,7 +88,9 @@ interface SubscriptionDao {
         customReminderDays: Int?,
         reminderDaysBefore: Int,
         reminderTimeHour: Int,
-        reminderIntervalMonths: Int?
+        reminderIntervalMonths: Int?,
+        reminderIntervalValue: Int?,
+        reminderIntervalUnit: String
     ): Long
 
     /**
@@ -119,7 +123,10 @@ interface SubscriptionDao {
                 customReminderDays = sub.customReminderDays,
                 reminderDaysBefore = sub.reminderDaysBefore,
                 reminderTimeHour = sub.reminderTimeHour,
-                reminderIntervalMonths = sub.reminderIntervalMonths
+                // Deprecated alias — kept in sync for UI/backward compatibility.
+                reminderIntervalMonths = sub.reminderIntervalMonths,
+                reminderIntervalValue = sub.reminderIntervalValue,
+                reminderIntervalUnit = sub.reminderIntervalUnit.name
             )
             subCount++
         }
@@ -156,7 +163,10 @@ interface SubscriptionDao {
                 customReminderDays = sub.customReminderDays,
                 reminderDaysBefore = sub.reminderDaysBefore,
                 reminderTimeHour = sub.reminderTimeHour,
-                reminderIntervalMonths = sub.reminderIntervalMonths
+                // Deprecated alias — kept in sync for UI/backward compatibility.
+                reminderIntervalMonths = sub.reminderIntervalMonths,
+                reminderIntervalValue = sub.reminderIntervalValue,
+                reminderIntervalUnit = sub.reminderIntervalUnit.name
             )
             subCount++
         }

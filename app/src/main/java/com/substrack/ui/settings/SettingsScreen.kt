@@ -7,8 +7,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +32,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.IosShare
+import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -74,7 +81,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import kotlinx.coroutines.launch
 import com.substrack.R
 import com.substrack.util.RateConversion
@@ -106,6 +119,9 @@ fun SettingsScreen(
 
     // System Back closes this screen instead of exiting the app.
     BackHandler(enabled = true) { onBack() }
+
+    // Donation bottom sheet visibility (opened from the donation card / About row).
+    var showDonation by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -419,63 +435,14 @@ fun SettingsScreen(
             }
         }
 
-        // Test notification button
-        val sendingTestText = stringResource(R.string.settings_sending_test_notification)
-        val sentTestText = stringResource(R.string.settings_notification_sent)
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    scope.launch {
-                        try {
-                            android.widget.Toast.makeText(context, sendingTestText, android.widget.Toast.LENGTH_SHORT).show()
-                            android.util.Log.d("SettingsScreen", "Sending test notification...")
-                            com.substrack.util.NotificationHelper.sendTestNotification(context)
-                            android.util.Log.d("SettingsScreen", "Test notification sent successfully")
-                            android.widget.Toast.makeText(context, sentTestText, android.widget.Toast.LENGTH_SHORT).show()
-                        } catch (e: Exception) {
-                            android.util.Log.e("SettingsScreen", "Failed to send test notification", e)
-                            android.widget.Toast.makeText(context, context.getString(R.string.settings_notification_error, e.message), android.widget.Toast.LENGTH_LONG).show()
-                        }
-                    }
-                },
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Notifications,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Column {
-                        Text(
-                            text = stringResource(R.string.settings_test_notification),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_test_notification_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
+        // Donation card
+        DonationCard(onClick = { showDonation = true })
+
+        // About card (last card in the scrolling column)
+        AboutCard(context, onDonationClick = { showDonation = true })
+
+        if (showDonation) {
+            DonationBottomSheet(onDismiss = { showDonation = false })
         }
 
         // Back button
@@ -719,6 +686,204 @@ private fun ExchangeRatesCard(context: Context) {
             }
         }
     }
+}
+
+/**
+ * About card at the bottom of the Settings screen: app name, version,
+ * external links (GitHub, privacy policy, license), share action and
+ * copyright. Long-press on the version row copies it to the clipboard.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AboutCard(
+    context: Context,
+    onDonationClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.settings_about_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
+            Text(
+                text = stringResource(
+                    R.string.settings_about_version,
+                    com.substrack.BuildConfig.VERSION_NAME,
+                    com.substrack.BuildConfig.VERSION_CODE
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(bottom = 8.dp)
+                    .combinedClickable(onClick = {}, onLongClick = { copyVersion(context) })
+            )
+
+            AboutLinkRow(
+                icon = Icons.Default.Favorite,
+                title = stringResource(R.string.settings_donation_title),
+                description = stringResource(R.string.settings_donation_desc),
+                onClick = onDonationClick
+            )
+            AboutLinkRow(
+                icon = Icons.Default.Code,
+                title = stringResource(R.string.settings_about_github),
+                description = stringResource(R.string.settings_about_github_desc),
+                onClick = {
+                    openUrl(context, "https://github.com/kuptom/SubsTrack")
+                }
+            )
+            AboutLinkRow(
+                icon = Icons.Default.Policy,
+                title = stringResource(R.string.settings_about_privacy),
+                description = stringResource(R.string.settings_about_privacy_desc),
+                onClick = {
+                    openUrl(
+                        context,
+                        "https://github.com/kuptom/SubsTrack/blob/main/docs/PRIVACY.md"
+                    )
+                }
+            )
+            AboutLinkRow(
+                icon = Icons.Default.Description,
+                title = stringResource(R.string.settings_about_license),
+                description = stringResource(R.string.settings_about_license_desc),
+                onClick = {
+                    openUrl(
+                        context,
+                        "https://github.com/kuptom/SubsTrack/blob/main/LICENSE"
+                    )
+                }
+            )
+            AboutLinkRow(
+                icon = Icons.Default.IosShare,
+                title = stringResource(R.string.settings_about_share),
+                description = stringResource(R.string.settings_about_share_desc),
+                onClick = {
+                    shareApp(context)
+                }
+            )
+
+            Text(
+                text = stringResource(R.string.settings_about_copyright),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+    }
+}
+
+/**
+ * A single tappable row inside [AboutCard]: icon + title (+ optional
+ * description), opening [url] in the browser. Follows the Backup card row
+ * pattern (ripple indication, primary-tinted icon, bodyLarge/bodySmall text).
+ */
+@Composable
+private fun AboutLinkRow(
+    icon: ImageVector,
+    title: String,
+    description: String?,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple()
+            ) { onClick() },
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(24.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (description != null) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/** Open [url] in an external browser, showing a toast if no app can handle it. */
+private fun openUrl(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (e: ActivityNotFoundException) {
+        showNoAppToast(context)
+    } catch (e: SecurityException) {
+        showNoAppToast(context)
+    }
+}
+
+/** Share the app link via a chooser; toast if no app can handle the intent. */
+private fun shareApp(context: Context) {
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(
+            Intent.EXTRA_TEXT,
+            "SubsTrack — https://f-droid.org/packages/com.substrack/"
+        )
+    }
+    try {
+        context.startActivity(Intent.createChooser(sendIntent, null))
+    } catch (e: ActivityNotFoundException) {
+        showNoAppToast(context)
+    } catch (e: SecurityException) {
+        showNoAppToast(context)
+    }
+}
+
+/** Copy the formatted version string ("name (code)") to the system clipboard. */
+private fun copyVersion(context: Context) {
+    val text = context.getString(
+        R.string.settings_about_version,
+        com.substrack.BuildConfig.VERSION_NAME,
+        com.substrack.BuildConfig.VERSION_CODE
+    )
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText("version", text))
+    Toast.makeText(
+        context,
+        context.getString(R.string.settings_about_version_copied),
+        Toast.LENGTH_SHORT
+    ).show()
+}
+
+private fun showNoAppToast(context: Context) {
+    Toast.makeText(
+        context,
+        context.getString(R.string.settings_about_no_app),
+        Toast.LENGTH_SHORT
+    ).show()
 }
 
 @Composable

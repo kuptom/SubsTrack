@@ -7,24 +7,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.substrack.data.Subscription
+import com.substrack.ui.form.MonthGridCalendar
 import com.substrack.data.getContractExpirationDate
 import com.substrack.data.prolongedByContractPeriod
 import com.substrack.scheduler.ReminderScheduler
@@ -38,14 +37,13 @@ import kotlinx.coroutines.launch
  * "Prolong by 1 period" dialog — shows the end date the automatic prolongation
  * would produce ([Subscription.prolongedByContractPeriod] on the current
  * entity — one full contract period, not one month), lets the user adjust it
- * with a DatePicker, and persists the chosen date via
+ * with a [MonthGridCalendar], and persists the chosen date via
  * [SubscriptionViewModel.prolongateUntil]. The estimate line ("= X days extra")
  * tracks the currently selected date live.
  *
  * Runs the mutation + undo snackbar on the caller-supplied [scope] so they
  * survive the sheet being dismissed (same contract as the rest of this sheet).
  */
-@androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
 internal fun ProlongPeriodDialog(
     subscription: Subscription,
@@ -60,27 +58,12 @@ internal fun ProlongPeriodDialog(
     val suggestedEnd = remember(subscription) {
         subscription.prolongedByContractPeriod().getContractExpirationDate()
     }
-    // DatePicker expects UTC-midnight millis; convert the local timestamp.
-    // The selected date is persisted across rotation via rememberSaveable;
-    // DatePickerState itself is recreated with the restored value as its
-    // initial selection (this Compose version has no DatePickerState Saver).
-    val suggestedEndUtc = DateUtils.toUtcMillis(suggestedEnd)
-    val selectedDateUtc = rememberSaveable(subscription.id) {
-        mutableStateOf(suggestedEndUtc)
+    // Selected end date as LOCAL start-of-day millis — the month-grid calendar
+    // works in local time end to end, so the UTC-midnight conversion the old M3
+    // DatePicker needed is gone. Persisted across rotation via rememberSaveable.
+    var selectedEnd by rememberSaveable(subscription.id) {
+        mutableStateOf(suggestedEnd)
     }
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = selectedDateUtc.value
-    )
-    // Track the user's selection so it survives rotation/config changes.
-    val currentSelection = datePickerState.selectedDateMillis ?: selectedDateUtc.value
-    LaunchedEffect(currentSelection) {
-        selectedDateUtc.value = currentSelection
-    }
-    // Currently selected date (local start-of-day); falls back to the suggestion
-    // until the user picks something. DatePicker millis are UTC midnight.
-    val selectedEnd = datePickerState.selectedDateMillis
-        ?.let { DateUtils.startOfDayFromUtc(it) }
-        ?: suggestedEnd
     val extraDays = DateUtils.daysBetween(System.currentTimeMillis(), selectedEnd).toInt()
 
     AlertDialog(
@@ -99,18 +82,14 @@ internal fun ProlongPeriodDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                DatePicker(
-                    state = datePickerState,
-                    colors = DatePickerDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                        headlineContentColor = MaterialTheme.colorScheme.onSurface,
-                        subheadContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        todayDateBorderColor = Color.Transparent,
-                        todayContentColor = MaterialTheme.colorScheme.primary,
-                        selectedDayContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedDayContentColor = MaterialTheme.colorScheme.onPrimary
-                    )
+                // Embedded (not a standalone Dialog). The calendar has a stable
+                // height and no internal scrolling, so the outer verticalScroll
+                // above is the only scroll container — no nesting. Past days are
+                // disabled — prolonging to a past date is meaningless.
+                MonthGridCalendar(
+                    selectedDate = selectedEnd,
+                    onDateSelected = { selectedEnd = it },
+                    allowedRange = DateUtils.startOfDay(System.currentTimeMillis())..Long.MAX_VALUE
                 )
                 // Hide the estimate when the selected date is today (0 extra
                 // days) — "= 0 dní navíc" is meaningless.
@@ -139,7 +118,8 @@ internal fun ProlongPeriodDialog(
                                 R.string.snackbar_prolonged_until,
                                 DateUtils.formatDate(selectedEnd)
                             ),
-                            actionLabel = context.getString(R.string.snackbar_undo)
+                            actionLabel = context.getString(R.string.snackbar_undo),
+                            duration = SnackbarDuration.Short
                         )
                         if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
                             // Undo: restore every field prolongateUntil can change —

@@ -7,6 +7,7 @@ import android.util.Log
 import com.substrack.R
 import com.substrack.SubsTrackApp
 import com.substrack.data.ReminderConfig
+import com.substrack.data.ReminderGate
 import com.substrack.data.daysUntilContractExpiry
 import com.substrack.data.hasPeriodicReminders
 import com.substrack.data.isReminderActive
@@ -94,28 +95,15 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     }
                     // Dismissal gate (new single-trigger semantics): a dismissal
                     // suppresses the reminder only if it extends STRICTLY PAST
-                    // today's reminder moment — compare against today at
-                    // reminderTimeHour, not raw "now". A dismissal exactly AT the
-                    // reminder moment is the snooze-day case (snooze re-arms the
-                    // alarm at exactly that timestamp), so the reminder MUST fire;
-                    // only one extending past it suppresses. Mirrors
-                    // ReminderScheduler.getReminderTriggerMillis.
-                    val todayReminderTime = Calendar.getInstance().apply {
-                        timeInMillis = DateUtils.startOfDay(System.currentTimeMillis())
-                        set(Calendar.HOUR_OF_DAY, subscription.reminderTimeHour.coerceIn(0, 23))
-                        set(Calendar.MINUTE, 0)
-                        set(Calendar.SECOND, 0)
-                        set(Calendar.MILLISECOND, 0)
-                    }.timeInMillis
-                    val dismissedUntil = subscription.dismissedUntil
-                    if (dismissedUntil != null && dismissedUntil > todayReminderTime) {
-                        Log.i(TAG, "Skipping send — dismissal $dismissedUntil extends past today's reminder time for subscription $subscriptionId")
+                    // today's reminder moment — shared ReminderGate boundary, so a
+                    // snooze exactly at the reminder moment does NOT suppress.
+                    if (ReminderGate.isDismissedPastTodayReminder(subscription, System.currentTimeMillis())) {
+                        Log.i(TAG, "Skipping send — dismissal extends past today's reminder time for subscription $subscriptionId")
                         return@launch
                     }
-                    val lastNotified = subscription.lastNotifiedDate
-                    if (lastNotified != null &&
-                        DateUtils.daysBetween(lastNotified, System.currentTimeMillis()) == 0L
-                    ) {
+                    // Already-notified-today gate — shared ReminderGate primitive
+                    // (calendar-day granularity, DST-safe).
+                    if (ReminderGate.isNotifiedToday(subscription, System.currentTimeMillis())) {
                         Log.i(TAG, "Skipping send — already notified today for subscription $subscriptionId")
                         return@launch
                     }

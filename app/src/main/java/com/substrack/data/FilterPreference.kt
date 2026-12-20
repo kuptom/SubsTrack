@@ -14,6 +14,7 @@ object FilterPreference {
     private const val PREFS_NAME = "filter_preferences"
     private const val KEY_STATUSES = "filter_statuses"
     private const val KEY_CURRENCIES = "filter_currencies"
+    private const val KEY_EXPIRY_STATES = "filter_expiry_states"
 
     // Null means not yet loaded; true means successfully initialized.
     private var prefsInitialized: Boolean? = null
@@ -32,10 +33,13 @@ object FilterPreference {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val storedStatuses = prefs.getString(KEY_STATUSES, "") ?: ""
         val storedCurrencies = prefs.getString(KEY_CURRENCIES, "") ?: ""
+        // Missing/blank key (e.g. filters stored by an older app version) => emptySet = no restriction.
+        val storedExpiryStates = prefs.getString(KEY_EXPIRY_STATES, "") ?: ""
 
         _currentFilter.value = SubscriptionFilter(
             statuses = parseStatusFilter(storedStatuses),
-            currencies = parseCurrencyFilter(storedCurrencies)
+            currencies = parseCurrencyFilter(storedCurrencies),
+            expiryStates = parseExpiryStateFilter(storedExpiryStates)
         )
     }
 
@@ -65,6 +69,7 @@ object FilterPreference {
             .edit()
             .putString(KEY_STATUSES, filter.storedStatuses())
             .putString(KEY_CURRENCIES, filter.storedCurrencies())
+            .putString(KEY_EXPIRY_STATES, filter.storedExpiryStates())
             .apply()
     }
 }

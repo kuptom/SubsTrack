@@ -87,6 +87,11 @@
     <string name="payment_frequency_weekly">Hetente</string>
     <string name="payment_frequency_monthly">Havonta</string>
     <string name="payment_frequency_yearly">Évente</string>
+    <string name="form_payment_card_title">Fizetés</string>
+    <string name="form_payment_card_helper">Mennyit és milyen gyakran fizet</string>
+    <string name="form_contract_card_title">Szerződés</string>
+    <string name="form_contract_card_helper">Mikor zárul a szerződés</string>
+    <string name="contract_ends_in">Vége:</string>
 
     <!-- Contract duration -->
     <string name="contract_duration">Szerződés időtartama</string>
@@ -185,13 +190,6 @@
     <!-- Settings Screen -->
     <string name="settings_reminder_history">Emlékeztető-előzmények</string>
     <string name="settings_history_desc">Az előfizetés-események előzményinek megtekintése</string>
-    <string name="settings_test_notification">Próbaelőfizetés</string>
-    <string name="settings_test_notification_desc">Próbaelőfizetés megjelenítése a működés ellenőrzéséhez</string>
-    <string name="settings_sending_test_notification">Próbaelőfizetés küldése...</string>
-    <string name="settings_notification_sent">Értesítés elküldve ✓</string>
-    <string name="settings_notification_error">Hiba: %s</string>
-    <string name="settings_test_notification_title">🧪 PRÓBA — ez egy próba-emlékeztető</string>
-    <string name="settings_test_notification_body">Így fog kinézni az emlékeztető-értesítés.</string>
 
     <!-- Reminder status / CTA -->
     <string name="reminder_sent">EMLÉKEZTETŐ KÜLDVE</string>
@@ -251,6 +249,9 @@
     <string name="filter_title">Szűrés</string>
     <string name="filter_all">Mind</string>
     <string name="filter_currency_title">Pénznem</string>
+    <string name="filter_expiry_title">Lejárat</string>
+    <string name="filter_expiring_soon">7 napon belül lejár</string>
+    <string name="filter_expired">Lejárt</string>
     <string name="filter_empty_title">Nincs a szűrésnek megfelelő előfizetés</string>
     <string name="filter_reset">Szűrés törlése</string>
     <string name="sort_section_title">Rendezés</string>
@@ -279,6 +280,7 @@
 
     <!-- Money input -->
     <string name="money_change_currency">Pénznem váltása, jelenleg %1$s</string>
+    <string name="accessibility_selected">Kiválasztva</string>
 
     <!-- Notification group and summary -->
     <string name="notification_more_count">+%d további</string>
@@ -410,6 +412,10 @@
     <string name="back_button">Vissza</string>
     <string name="date_selection_title">Dátum kiválasztása</string>
     <string name="date_picker_title">Válasszon dátumot</string>
+    <string name="date_picker_out_of_range">Ez a dátum a megengedett tartományon kívül van.</string>
+
+    <string name="calendar_prev_month">Előző hónap</string>
+    <string name="calendar_next_month">Következő hónap</string>
     <string name="service_selected_placeholder">Válasszon szolgáltatást...</string>
     <string name="open_picker">Választó megnyitása</string>
     <string name="service_and_icon">Szolgáltatás és ikon</string>
@@ -490,4 +496,95 @@
     <string name="backup_version_unknown">ismeretlen</string>
     <string name="backup_error_could_not_read_file">Nem olvasható a fájl: %1$s</string>
     <string name="backup_error_validation_failed">A mentés validációja sikertelen</string>
+    <string name="selection_cancel">Kijelölés törlése</string>
+    <plurals name="selection_count">
+        <item quantity="one">%1$d szolgáltatás kijelölve</item>
+        <item quantity="other">%1$d szolgáltatás kijelölve</item>
+    </plurals>
+    <string name="selection_select_all">Összes kijelölése</string>
+    <string name="bulk_suspend">Felfüggesztés</string>
+    <string name="bulk_terminate">Megszüntetés</string>
+    <string name="bulk_resume">Aktiválás</string>
+    <string name="bulk_restore">Visszaállítás</string>
+    <string name="bulk_delete">Törlés</string>
+    <plurals name="bulk_delete_confirm">
+        <item quantity="one">%1$d szolgáltatás törlése?</item>
+        <item quantity="other">%1$d szolgáltatás törlése?</item>
+    </plurals>
+    <plurals name="bulk_suspended">
+        <item quantity="one">%1$d szolgáltatás felfüggesztve</item>
+        <item quantity="other">%1$d szolgáltatás felfüggesztve</item>
+    </plurals>
+    <plurals name="bulk_terminated">
+        <item quantity="one">%1$d szolgáltatás megszüntetve</item>
+        <item quantity="other">%1$d szolgáltatás megszüntetve</item>
+    </plurals>
+    <plurals name="bulk_activated">
+        <item quantity="one">%1$d szolgáltatás aktiválva</item>
+        <item quantity="other">%1$d szolgáltatás aktiválva</item>
+    </plurals>
+    <plurals name="bulk_restored">
+        <item quantity="one">%1$d szolgáltatás visszaállítva</item>
+        <item quantity="other">%1$d szolgáltatás visszaállítva</item>
+    </plurals>
+    <plurals name="bulk_deleted">
+        <item quantity="one">%1$d szolgáltatás törölve</item>
+        <item quantity="other">%1$d szolgáltatás törölve</item>
+    </plurals>
+    <string name="preset_week">1 hét</string>
+    <string name="preset_month">1 hónap</string>
+    <string name="reminder_card_title_finite">Emlékeztető a szerződés vége előtt</string>
+    <string name="reminder_card_title_indefinite">Ismétlődő emlékeztető — hosszabbítás vagy lemondás</string>
+    <string name="reminder_why_finite">Időd lesz a döntésre: hosszabbítsd meg vagy mondd le az előfizetést, mielőtt lejár.</string>
+    <string name="reminder_why_indefinite">Az előfizetés határozatlan ideig fut. Emlékeztess rendszeresen, hogy folytatom-e vagy lemondok.</string>
+    <string name="reminder_when_header">MIKOR EMLÉKEZTETNI</string>
+    <string name="reminder_time_header">EMLÉKEZTETÉS IDEJE</string>
+    <string name="reminder_custom_ellipsis">Egyedi…</string>
+    <string name="reminder_chip_7_days">7 nap</string>
+    <string name="reminder_chip_3_months">3 hónap</string>
+    <string name="reminder_chip_6_months">6 hónap</string>
+    <string name="reminder_chip_1_year">1 év</string>
+    <string name="reminder_unit_days">nap</string>
+    <string name="reminder_unit_weeks">hét</string>
+    <string name="reminder_unit_months">hónap</string>
+    <string name="reminder_unit_years">év</string>
+    <string name="reminder_interval_value_label">Érték</string>
+    <!-- A szerződés vége előtti idővonal -->
+    <string name="reminder_slider_ended">A szerződés ma jár le vagy már lejárt — emlékeztető már nem állítható be.</string>
+    <string name="reminder_slider_today">ma</string>
+    <string name="reminder_slider_full">Emlékeztető: %1$s (%2$s)</string>
+    <plurals name="reminder_slider_ends_in">
+        <item quantity="one">%d nappal a lejárta előtt</item>
+        <item quantity="other">%d nappal a lejárta előtt</item>
+    </plurals>
+    <string name="reminder_slider_end_day">Emlékeztető: %1$s (a szerződés vége)</string>
+    <string name="reminder_preview">Emlékeztető érkezése: %1$s, %2$s</string>
+    <string name="settings_about_title">Az alkalmazásról</string>
+    <string name="settings_about_version">Verzió %1$s (%2$d)</string>
+    <string name="settings_about_github">GitHub-tároló</string>
+    <string name="settings_about_github_desc">A projekt forráskódjának megtekintése</string>
+    <string name="settings_about_license">Licenc</string>
+    <string name="settings_about_license_desc">MIT licenc</string>
+    <string name="settings_about_privacy">Adatvédelmi irányelvek</string>
+    <string name="settings_about_privacy_desc">Hogyan kezeljük az adatait</string>
+    <string name="settings_about_share">Alkalmazás megosztása</string>
+    <string name="settings_about_share_desc">Ajánlja a SubsTrack-et ismerőseinek az F-Droidon keresztül</string>
+    <string name="settings_about_no_app">Nincs alkalmazás a megnyitáshoz</string>
+    <string name="settings_about_version_copied">A verzió másolva</string>
+    <string name="settings_about_copyright">© 2026 SubsTrack közreműködők · MIT licenc</string>
+    <string name="settings_donation_title">Fejlesztés támogatása</string>
+    <string name="settings_donation_desc">Ha a SubsTrack hasznos, fontold meg a krypto adományt</string>
+    <string name="settings_donation_btc_title">Bitcoin</string>
+    <string name="settings_donation_btc_desc">On-chain BTC</string>
+    <string name="settings_donation_ln_title">Lightning</string>
+    <string name="settings_donation_ln_desc">Fizetés LN Address-címre (pl. Cake Wallet)</string>
+    <string name="settings_donation_ltc_title">Litecoin</string>
+    <string name="settings_donation_ltc_desc">Standard LTC cím</string>
+    <string name="settings_donation_ltc_mweb_title">Litecoin (MWEB)</string>
+    <string name="settings_donation_ltc_mweb_desc">Haladó: MWEB bizalmas cím</string>
+    <string name="settings_donation_xmr_title">Monero</string>
+    <string name="settings_donation_xmr_desc">Privát, névtelen cím</string>
+    <string name="settings_donation_copy">Cím másolása</string>
+    <string name="settings_donation_copied">Cím másolva</string>
+    <string name="settings_donation_qr_description">Adomány QR-kód</string>
 </resources>

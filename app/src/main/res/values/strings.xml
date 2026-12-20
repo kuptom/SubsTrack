@@ -40,6 +40,35 @@ Add your first one by tapping the button below.</string>
 
 💡 Monthly services usually need 14 days, yearly 30+ days.</string>
     <string name="reminder_custom_days">Number of days (1–90)</string>
+    <!-- v3 reminder card (wizard + settings dialog share this wording) -->
+    <string name="reminder_card_title_finite">Reminder before the contract ends</string>
+    <string name="reminder_card_title_indefinite">Periodic reminder — renew or cancel</string>
+    <string name="reminder_why_finite">You\'ll have time to decide: renew or cancel before the subscription ends.</string>
+    <string name="reminder_why_indefinite">The subscription runs indefinitely. Get reminded at regular intervals whether to continue or cancel.</string>
+    <string name="reminder_when_header">WHEN TO REMIND</string>
+    <string name="reminder_time_header">REMINDER TIME</string>
+    <string name="reminder_custom_ellipsis">Custom…</string>
+    <string name="reminder_chip_7_days">7 days</string>
+    <string name="reminder_chip_3_months">3 months</string>
+    <string name="reminder_chip_6_months">6 months</string>
+    <string name="reminder_chip_1_year">1 year</string>
+    <string name="reminder_unit_days">days</string>
+    <string name="reminder_unit_weeks">weeks</string>
+    <string name="reminder_unit_months">months</string>
+    <string name="reminder_unit_years">years</string>
+    <string name="reminder_interval_value_label">Value</string>
+    <!-- Finite-contract lead-time slider -->
+    <string name="reminder_slider_ended">The contract ends today or has already ended — a reminder can no longer be scheduled.</string>
+    <string name="reminder_slider_today">today</string>
+    <string name="reminder_slider_full">Reminder: %1$s (%2$s)</string>
+    <plurals name="reminder_slider_ends_in">
+        <item quantity="one">%d day before expiry</item>
+        <item quantity="other">%d days before expiry</item>
+    </plurals>
+    <string name="reminder_slider_end_day">Reminder on %1$s (contract end date)</string>
+    <string name="reminder_preview">Reminder arrives on %1$s at %2$s</string>
+    <string name="preset_week">1 week</string>
+    <string name="preset_month">1 month</string>
     <string name="days_before_prolongation">Days before contract end for reminders</string>
 
     <!-- Notification -->
@@ -90,6 +119,11 @@ Add your first one by tapping the button below.</string>
     <string name="payment_frequency_weekly">Weekly</string>
     <string name="payment_frequency_monthly">Monthly</string>
     <string name="payment_frequency_yearly">Yearly</string>
+    <string name="form_payment_card_title">Payment</string>
+    <string name="form_payment_card_helper">How much and how often you pay</string>
+    <string name="form_contract_card_title">Contract</string>
+    <string name="form_contract_card_helper">When the contract ends</string>
+    <string name="contract_ends_in">Ends in…</string>
 
     <!-- Contract duration -->
     <string name="contract_duration">Contract duration</string>
@@ -188,13 +222,6 @@ Add your first one by tapping the button below.</string>
     <!-- Settings Screen -->
     <string name="settings_reminder_history">Reminder history</string>
     <string name="settings_history_desc">View history of subscription events</string>
-    <string name="settings_test_notification">Test notification</string>
-    <string name="settings_test_notification_desc">Shows a test notification to verify it works</string>
-    <string name="settings_sending_test_notification">Sending test notification...</string>
-    <string name="settings_notification_sent">Notification sent ✓</string>
-    <string name="settings_notification_error">Error: %s</string>
-    <string name="settings_test_notification_title">🧪 TEST — this is a test reminder</string>
-    <string name="settings_test_notification_body">This is how reminder notifications will look.</string>
 
     <!-- Reminder status / CTA -->
     <string name="reminder_sent">REMINDER SENT</string>
@@ -254,6 +281,9 @@ Add your first one by tapping the button below.</string>
     <string name="filter_title">Filter</string>
     <string name="filter_all">All</string>
     <string name="filter_currency_title">Currency</string>
+    <string name="filter_expiry_title">Validity</string>
+    <string name="filter_expiring_soon">Ending in 7 days</string>
+    <string name="filter_expired">Expired</string>
     <string name="filter_empty_title">No subscriptions match the filter</string>
     <string name="filter_reset">Reset filter</string>
     <string name="sort_section_title">Sort</string>
@@ -282,6 +312,7 @@ Add your first one by tapping the button below.</string>
 
     <!-- Money input -->
     <string name="money_change_currency">Change currency, currently %1$s</string>
+    <string name="accessibility_selected">Selected</string>
 
     <!-- Notification group and summary -->
     <string name="notification_more_count">+%d more</string>
@@ -416,6 +447,10 @@ Renew it now or cancel to avoid unwanted charges.</string>
     <string name="back_button">Back</string>
     <string name="date_selection_title">Select date</string>
     <string name="date_picker_title">Pick a date</string>
+    <string name="date_picker_out_of_range">This date is outside the allowed range.</string>
+
+    <string name="calendar_prev_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
     <string name="service_selected_placeholder">Select a service...</string>
     <string name="open_picker">Open picker</string>
     <string name="service_and_icon">Service &amp; icon</string>
@@ -535,4 +570,32 @@ This file contains personal data. Keep it safe.</string>
         <item quantity="one">%1$d service deleted</item>
         <item quantity="other">%1$d services deleted</item>
     </plurals>
+    <string name="settings_about_title">About</string>
+    <string name="settings_about_version">Version %1$s (%2$d)</string>
+    <string name="settings_about_github">GitHub repository</string>
+    <string name="settings_about_github_desc">View the project source code</string>
+    <string name="settings_about_license">License</string>
+    <string name="settings_about_license_desc">MIT License</string>
+    <string name="settings_about_privacy">Privacy policy</string>
+    <string name="settings_about_privacy_desc">How we handle your data</string>
+    <string name="settings_about_share">Share app</string>
+    <string name="settings_about_share_desc">Recommend SubsTrack to friends via F-Droid</string>
+    <string name="settings_about_no_app">No app available to open this</string>
+    <string name="settings_about_version_copied">Version copied</string>
+    <string name="settings_about_copyright">© 2026 SubsTrack Contributors · MIT License</string>
+    <string name="settings_donation_title">Support development</string>
+    <string name="settings_donation_desc">If SubsTrack is useful to you, consider a crypto donation</string>
+    <string name="settings_donation_btc_title">Bitcoin</string>
+    <string name="settings_donation_btc_desc">On-chain BTC</string>
+    <string name="settings_donation_ln_title">Lightning</string>
+    <string name="settings_donation_ln_desc">Pay via LN Address (e.g. Cake wallet)</string>
+    <string name="settings_donation_ltc_title">Litecoin</string>
+    <string name="settings_donation_ltc_desc">Standard LTC address</string>
+    <string name="settings_donation_ltc_mweb_title">Litecoin (MWEB)</string>
+    <string name="settings_donation_ltc_mweb_desc">Advanced: MWEB confidential address</string>
+    <string name="settings_donation_xmr_title">Monero</string>
+    <string name="settings_donation_xmr_desc">Private, anonymous address</string>
+    <string name="settings_donation_copy">Copy address</string>
+    <string name="settings_donation_copied">Address copied</string>
+    <string name="settings_donation_qr_description">Donation QR code</string>
 </resources>

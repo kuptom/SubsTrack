@@ -40,6 +40,37 @@ Přidejte první klepnutím na tlačítko níže.</string>
 
 💡 Měsíční služby obvykle potřebují 14 dní, roční 30+ dnů.</string>
     <string name="reminder_custom_days">Počet dní (1–90)</string>
+    <!-- v3 reminder card (wizard + settings dialog share this wording) -->
+    <string name="reminder_card_title_finite">Připomínka před koncem smlouvy</string>
+    <string name="reminder_card_title_indefinite">Pravidelná připomínka — prodloužení / výpověď</string>
+    <string name="reminder_why_finite">Stihnete rozhodnout: prodloužit nebo vypovědět dřív, než předplatné skončí.</string>
+    <string name="reminder_why_indefinite">Předplatné běží donekonečna. Připomeňte si v pravidelných intervalech, zda pokračovat, nebo vypovědět.</string>
+    <string name="reminder_when_header">KDY PŘIPOMENOUT</string>
+    <string name="reminder_time_header">ČAS UPOZORNĚNÍ</string>
+    <string name="reminder_custom_ellipsis">Vlastní…</string>
+    <string name="reminder_chip_7_days">7 dní</string>
+    <string name="reminder_chip_3_months">3 měsíce</string>
+    <string name="reminder_chip_6_months">6 měsíců</string>
+    <string name="reminder_chip_1_year">1 rok</string>
+    <string name="reminder_unit_days">dní</string>
+    <string name="reminder_unit_weeks">týdnů</string>
+    <string name="reminder_unit_months">měsíců</string>
+    <string name="reminder_unit_years">let</string>
+    <string name="reminder_interval_value_label">Hodnota</string>
+    <!-- Slider předstihu pro kontrakty s koncem -->
+    <string name="reminder_slider_ended">Smlouva končí ještě dnes nebo již skončila — připomenutí už nelze nastavit.</string>
+    <string name="reminder_slider_today">dnes</string>
+    <string name="reminder_slider_full">Připomenutí: %1$s (%2$s)</string>
+    <plurals name="reminder_slider_ends_in">
+        <item quantity="one">%d den před koncem</item>
+        <item quantity="few">%d dny před koncem</item>
+        <item quantity="many">%d dní před koncem</item>
+        <item quantity="other">%d dní před koncem</item>
+    </plurals>
+    <string name="reminder_slider_end_day">Připomenutí: %1$s (den konce smlouvy)</string>
+    <string name="reminder_preview">Připomínka přijde %1$s v %2$s</string>
+    <string name="preset_week">1 týden</string>
+    <string name="preset_month">1 měsíc</string>
     <string name="days_before_prolongation">Dny před koncem kontraktu pro upozornění</string>
 
     <!-- Notification -->
@@ -76,6 +107,11 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="payment_frequency_weekly">Týdně</string>
     <string name="payment_frequency_monthly">Měsíčně</string>
     <string name="payment_frequency_yearly">Ročně</string>
+    <string name="form_payment_card_title">Platba</string>
+    <string name="form_payment_card_helper">Kolik a jak často platíte</string>
+    <string name="form_contract_card_title">Kontrakt</string>
+    <string name="form_contract_card_helper">Po jak dlouho kontrakt končí</string>
+    <string name="contract_ends_in">Končí za…</string>
 
     <!-- Contract duration -->
     <string name="contract_duration">Délka kontraktu</string>
@@ -160,13 +196,6 @@ Přidejte první klepnutím na tlačítko níže.</string>
 
     <!-- Settings Screen -->
     <string name="settings_history_desc">Zobrazit historii událostí předplatného</string>
-    <string name="settings_test_notification">Otestovat notifikaci</string>
-    <string name="settings_test_notification_desc">Zobrazí testovací notifikaci pro ověření</string>
-    <string name="settings_sending_test_notification">Odesílám testovací notifikaci...</string>
-    <string name="settings_notification_sent">Notifikace odeslána ✓</string>
-    <string name="settings_notification_error">Chyba: %s</string>
-    <string name="settings_test_notification_title">🧪 TEST — toto je testovací připomínka</string>
-    <string name="settings_test_notification_body">Takto budou vypadat připomínky plateb.</string>
 
     <!-- Reminder status / CTA -->
     <string name="reminder_sent">Připomenutí ODESLÁNO</string>
@@ -231,6 +260,9 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="filter_title">Filtrování</string>
     <string name="filter_all">Vše</string>
     <string name="filter_currency_title">Měna</string>
+    <string name="filter_expiry_title">Platnost</string>
+    <string name="filter_expiring_soon">Končí do 7 dnů</string>
+    <string name="filter_expired">Vypršelo</string>
     <string name="filter_empty_title">Žádná předplatná neodpovídají filtru</string>
     <string name="filter_reset">Zrušit filtr</string>
     <string name="sort_section_title">Řazení</string>
@@ -259,6 +291,7 @@ Přidejte první klepnutím na tlačítko níže.</string>
 
     <!-- Money input -->
     <string name="money_change_currency">Změnit měnu, aktuálně %1$s</string>
+    <string name="accessibility_selected">Vybráno</string>
 
     <!-- Notification group and summary -->
     <string name="notification_more_count">+%d další</string>
@@ -409,6 +442,10 @@ Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
     <string name="back_button">Zpět</string>
     <string name="date_selection_title">Výběr data</string>
     <string name="date_picker_title">Vyberte datum</string>
+    <string name="date_picker_out_of_range">Toto datum je mimo povolený rozsah.</string>
+
+    <string name="calendar_prev_month">Předchozí měsíc</string>
+    <string name="calendar_next_month">Následující měsíc</string>
     <string name="service_selected_placeholder">Vyberte službu...</string>
     <string name="open_picker">Otevřít výběr</string>
     <string name="service_and_icon">Služba a ikona</string>
@@ -575,4 +612,32 @@ Tento soubor obsahuje osobní údaje. Uchovávejte ho bezpečně.</string>
         <item quantity="many">%1$d služeb smazáno</item>
         <item quantity="other">%1$d služeb smazáno</item>
     </plurals>
+    <string name="settings_about_title">O aplikaci</string>
+    <string name="settings_about_version">Verze %1$s (%2$d)</string>
+    <string name="settings_about_github">Repozitář GitHub</string>
+    <string name="settings_about_github_desc">Zobrazit zdrojový kód projektu</string>
+    <string name="settings_about_license">Licence</string>
+    <string name="settings_about_license_desc">Licence MIT</string>
+    <string name="settings_about_privacy">Zásady ochrany soukromí</string>
+    <string name="settings_about_privacy_desc">Jak nakládáme s vašimi údaji</string>
+    <string name="settings_about_share">Sdílet aplikaci</string>
+    <string name="settings_about_share_desc">Doporučte SubsTrack známým přes F-Droid</string>
+    <string name="settings_about_no_app">Není k dispozici aplikace pro otevření</string>
+    <string name="settings_about_version_copied">Verze zkopírována</string>
+    <string name="settings_about_copyright">© 2026 Přispěvatelé SubsTrack · Licence MIT</string>
+    <string name="settings_donation_title">Podpoř vývoj</string>
+    <string name="settings_donation_desc">Pokud je SubsTrack užitečný, zvaž dar v kryptoměně</string>
+    <string name="settings_donation_btc_title">Bitcoin</string>
+    <string name="settings_donation_btc_desc">On-chain BTC</string>
+    <string name="settings_donation_ln_title">Lightning</string>
+    <string name="settings_donation_ln_desc">Platba přes LN Address (např. Cake wallet)</string>
+    <string name="settings_donation_ltc_title">Litecoin</string>
+    <string name="settings_donation_ltc_desc">Standardní LTC adresa</string>
+    <string name="settings_donation_ltc_mweb_title">Litecoin (MWEB)</string>
+    <string name="settings_donation_ltc_mweb_desc">Pokročilé: MWEB soukromá adresa</string>
+    <string name="settings_donation_xmr_title">Monero</string>
+    <string name="settings_donation_xmr_desc">Soukromá, anonymní adresa</string>
+    <string name="settings_donation_copy">Kopírovat adresu</string>
+    <string name="settings_donation_copied">Adresa zkopírována</string>
+    <string name="settings_donation_qr_description">QR kód pro dar</string>
 </resources>

@@ -17,7 +17,8 @@ import java.util.Calendar
  * safety net behind the per-subscription alarm. The gate mirrors
  * NotificationActionReceiver's ACTION_SEND_NOTIFICATION handling exactly:
  *
- *  - INDEFINITE contracts and non-positive reminderDaysBefore never fire;
+ *  - INDEFINITE contracts and negative reminderDaysBefore never fire (0 is a
+ *    valid lead time — the reminder fires ON the expiry day itself);
  *  - a dismissal suppresses today's reminder only when it extends past TODAY's
  *    reminder moment (startOfDay(now) + reminderTimeHour), not raw `now`;
  *  - already-notified-today suppression is calendar-day based (daysBetween == 0);
@@ -133,15 +134,23 @@ class WorkerGateTest {
     }
 
     @Test
-    fun `INDEFINITE and non-positive reminderDaysBefore never fire`() {
+    fun `INDEFINITE and negative reminderDaysBefore never fire and zero fires on the expiry day`() {
         val now = dayAtHour(0, 13)
         assertFalse(
             "INDEFINITE contracts never raise reminders",
             gate(subExpiringIn(daysLeft = 5, indefinite = true), now)
         )
-        assertFalse(
-            "reminderDaysBefore == 0 must not fire",
+        // 0-day semantics (finite-contract slider right edge): the reminder
+        // fires ON the expiry day (daysLeft == 0), at/after reminderTimeHour —
+        // the time-of-day gate above still applies. (Previously 0 never fired;
+        // assertion inverted by the 0-day change.)
+        assertTrue(
+            "reminderDaysBefore == 0 must fire on the expiry day itself",
             gate(subExpiringIn(daysLeft = 0, reminderDaysBefore = 0), now)
+        )
+        assertFalse(
+            "daysLeft 1 with reminderDaysBefore 0 is outside the window",
+            gate(subExpiringIn(daysLeft = 1, reminderDaysBefore = 0), now)
         )
         assertFalse(
             "negative reminderDaysBefore must not fire",

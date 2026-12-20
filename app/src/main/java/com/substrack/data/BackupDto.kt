@@ -93,11 +93,21 @@ data class SubscriptionBackupDto(
     /** Hour of day (0–23) at which the reminder fires. Old backups default to 12. */
     val reminderTimeHour: Int = 12,
     /**
+     * DEPRECATED — superseded by [reminderIntervalValue] + [reminderIntervalUnit].
      * Periodic reminder interval in months for INDEFINITE contracts (3, 6, 12).
-     * Old backups without this field import cleanly (Gson default = null → no
-     * periodic reminder, legacy behavior).
+     * Kept for backward compatibility with old backups/app versions; new exports
+     * also write the generalized fields below.
      */
-    val reminderIntervalMonths: Int? = null
+    @Deprecated("Use reminderIntervalValue + reminderIntervalUnit instead.")
+    val reminderIntervalMonths: Int? = null,
+    /**
+     * Generalized periodic reminder interval magnitude for INDEFINITE contracts,
+     * expressed in [reminderIntervalUnit] units. Old backups without this field
+     * import cleanly (Gson default = null → falls back to the months alias).
+     */
+    val reminderIntervalValue: Int? = null,
+    /** Unit of [reminderIntervalValue] (ReminderIntervalUnit enum name). */
+    val reminderIntervalUnit: String = "MONTHS"
 )
 
 /**

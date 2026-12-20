@@ -3,31 +3,24 @@ package com.substrack.ui.reminder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.res.stringResource
-import com.substrack.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,54 +28,45 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.substrack.R
 import com.substrack.data.ReminderConfig
-import com.substrack.data.ReminderType
+import com.substrack.data.ReminderIntervalUnit
 
 /**
- * Preset "days before expiry" options offered as chips (custom is separate).
- * Derived from [ReminderType] so this dialog always offers the same preset set
- * as the Add/Edit wizard (which is driven by the same enum).
- */
-private val PRESET_DAYS = ReminderType.presets.map { it.getReminderDays(null) }
-
-/**
- * Periodic reminder interval options (months) offered as chips for INDEFINITE
- * contracts. The reminder fires reminderDaysBefore days before each anniversary
- * of startDate (see Subscription.getPeriodicReminderTriggerDayMillis).
- */
-private val INTERVAL_OPTIONS = listOf(3, 6, 12)
-
-/**
- * Dialog for configuring reminder settings under the single-trigger model:
- * how many days before contract expiry the reminder fires and the hour of day
- * (0–23) it is sent. Purely UI: reports the chosen config and timing via
- * [onConfirm]; persistence and rescheduling are owned by the caller.
+ * Dialog for configuring reminder settings — v3 unified structure, identical to
+ * the Add/Edit wizard's reminder card (same shared components from
+ * [ReminderFormComponents] so the two UIs can never drift):
+ *
+ *  1. enable/disable switch,
+ *  2. title + blue why-box (finite vs INDEFINITE wording),
+ *  3. "KDY PŘIPOMENOUT" — for FINITE contracts a single lead-time slider
+ *     ([ReminderFiniteLeadTimeSlider], shared with the wizard card); for
+ *     INDEFINITE contracts the preset chips + custom unit selector
+ *     (DAYS/WEEKS/MONTHS/YEARS with per-unit validation),
+ *  4. "ČAS UPOZORNĚNÍ" hour row,
+ *  5. green live-preview row (computed, never static).
+ *
+ * Purely UI: reports the chosen config via [onConfirm]; persistence and
+ * rescheduling are owned by the caller.
  */
 @androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
 fun ReminderSettingsDialog(
     initialConfig: ReminderConfig,
-    initialDaysBefore: Int,
-    initialTimeHour: Int,
+    initialState: ReminderFormState,
+    startDate: Long,
+    /** Contract end date for finite contracts (live preview); null/Long.MAX_VALUE = indefinite. */
+    endDate: Long? = null,
     isIndefinite: Boolean = false,
-    initialIntervalMonths: Int? = null,
     onDismiss: () -> Unit,
-    onConfirm: (ReminderConfig, daysBefore: Int, timeHour: Int, intervalMonths: Int?) -> Unit,
+    onConfirm: (ReminderConfig, ReminderFormState) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var config by remember { mutableStateOf(initialConfig) }
-    var daysBefore by remember { mutableStateOf(initialDaysBefore) }
-    // Periodic interval selection — only used for INDEFINITE contracts.
-    var selectedIntervalMonths by remember { mutableStateOf(initialIntervalMonths) }
-    var customMode by remember { mutableStateOf(initialDaysBefore !in PRESET_DAYS) }
-    var customText by remember {
-        mutableStateOf(if (initialDaysBefore !in PRESET_DAYS) initialDaysBefore.toString() else "")
-    }
-    var timeHour by remember { mutableStateOf(initialTimeHour) }
-    var timeMenuExpanded by remember { mutableStateOf(false) }
+    var state by remember { mutableStateOf(initialState) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -104,155 +88,145 @@ fun ReminderSettingsDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Enable/disable reminders toggle
-                ConfigSection(title = stringResource(R.string.reminder_settings_section_reminders)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(stringResource(R.string.reminder_settings_enable))
-                        Switch(
-                            checked = config.enabled,
-                            onCheckedChange = { config = config.copy(enabled = it) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(R.string.reminder_settings_enable))
+                    Switch(
+                        checked = config.enabled,
+                        onCheckedChange = { config = config.copy(enabled = it) }
+                    )
+                }
+
+                if (config.enabled) {
+                    // (a) Card title — finite vs INDEFINITE wording
+                    Text(
+                        text = stringResource(
+                            if (isIndefinite) R.string.reminder_card_title_indefinite
+                            else R.string.reminder_card_title_finite
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    // (b) Why-box (blue strip)
+                    ReminderWhyBox(
+                        text = stringResource(
+                            if (isIndefinite) R.string.reminder_why_indefinite
+                            else R.string.reminder_why_finite
+                        )
+                    )
+
+                    // (c) "KDY PŘIPOMENOUT"
+                    Text(
+                        text = stringResource(R.string.reminder_when_header),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (isIndefinite) {
+                        // Periodic interval presets (magnitude + unit).
+                        var customMode by remember { mutableStateOf(false) }
+
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val intervalPresets = listOf(
+                                Triple(7, ReminderIntervalUnit.DAYS, R.string.reminder_chip_7_days),
+                                Triple(30, ReminderIntervalUnit.DAYS, R.string.reminder_thirty_days),
+                                Triple(3, ReminderIntervalUnit.MONTHS, R.string.reminder_chip_3_months),
+                                Triple(6, ReminderIntervalUnit.MONTHS, R.string.reminder_chip_6_months),
+                                Triple(1, ReminderIntervalUnit.YEARS, R.string.reminder_chip_1_year)
+                            )
+                            intervalPresets.forEach { (value, unit, labelRes) ->
+                                FilterChip(
+                                    selected = !customMode &&
+                                        state.intervalValue == value &&
+                                        state.intervalUnit == unit,
+                                    onClick = {
+                                        customMode = false
+                                        state = state.copy(intervalValue = value, intervalUnit = unit)
+                                    },
+                                    label = { Text(stringResource(labelRes)) }
+                                )
+                            }
+                            FilterChip(
+                                selected = customMode,
+                                onClick = { customMode = true },
+                                label = { Text(stringResource(R.string.reminder_custom_ellipsis)) }
+                            )
+                        }
+
+                        if (customMode) {
+                            // Numeric magnitude + unit selector (DAYS 1–365,
+                            // WEEKS 1–52, MONTHS 1–60, YEARS 1–10).
+                            val unit = state.intervalUnit
+                            val range = ReminderFormState.intervalRange(unit)
+                            ReminderIntervalCustomInput(
+                                value = (state.intervalValue ?: range.first)
+                                    .coerceIn(range.first, range.last),
+                                unit = unit,
+                                onValueChange = { newValue ->
+                                    state = state.copy(intervalValue = newValue)
+                                },
+                                onUnitChange = { newUnit ->
+                                    val newRange = ReminderFormState.intervalRange(newUnit)
+                                    val currentValue = state.intervalValue
+                                    state = state.copy(
+                                        intervalUnit = newUnit,
+                                        intervalValue = (currentValue ?: newRange.first)
+                                            .coerceIn(newRange.first, newRange.last)
+                                    )
+                                }
+                            )
+                        }
+                    } else if (endDate != null && endDate != Long.MAX_VALUE) {
+                        // Finite contracts: single lead-time slider (shared
+                        // with the wizard's ReminderSettingsCard so the two
+                        // UIs cannot drift). Right end = contract end date,
+                        // left end = observation day (future start, else today).
+                        ReminderFiniteLeadTimeSlider(
+                            startDate = startDate,
+                            endDate = endDate,
+                            daysBefore = state.daysBefore,
+                            onDaysBeforeChange = { days -> state = state.copy(daysBefore = days) }
                         )
                     }
-                }
 
-                // Reminder options (only if enabled)
-                if (config.enabled) {
-                    if (isIndefinite) {
-                        // INDEFINITE contracts: periodic reminder interval selector.
-                        // The reminder fires reminderDaysBefore days before each
-                        // anniversary of startDate; this dialog picks the interval.
-                        ConfigSection(title = stringResource(R.string.reminder_interval_title)) {
-                            @OptIn(ExperimentalLayoutApi::class)
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                INTERVAL_OPTIONS.forEach { months ->
-                                    FilterChip(
-                                        selected = selectedIntervalMonths == months,
-                                        onClick = { selectedIntervalMonths = months },
-                                        label = {
-                                            Text(
-                                                when (months) {
-                                                    3 -> stringResource(R.string.reminder_interval_3_months)
-                                                    6 -> stringResource(R.string.reminder_interval_6_months)
-                                                    else -> stringResource(R.string.reminder_interval_12_months)
-                                                }
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        // Days-before-expiry selector: presets + custom input.
-                        ConfigSection(title = stringResource(R.string.reminder_settings_when)) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                // Single wrapping flow: presets and Custom chip wrap together,
-                                // so there is no fixed-height row gap or dead space.
-                                @OptIn(ExperimentalLayoutApi::class)
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    ReminderType.presets.forEach { preset ->
-                                        val presetDays = preset.getReminderDays(null)
-                                        FilterChip(
-                                            selected = !customMode && daysBefore == presetDays,
-                                            onClick = {
-                                                customMode = false
-                                                daysBefore = presetDays
-                                            },
-                                            label = {
-                                                Text(
-                                                    when (preset) {
-                                                        ReminderType.ONE_WEEK -> stringResource(R.string.reminder_one_week)
-                                                        ReminderType.TWO_WEEKS -> stringResource(R.string.reminder_two_weeks)
-                                                        ReminderType.THIRTY_DAYS -> stringResource(R.string.reminder_thirty_days)
-                                                        ReminderType.SIXTY_DAYS -> stringResource(R.string.reminder_sixty_days)
-                                                        ReminderType.CUSTOM -> stringResource(R.string.reminder_custom)
-                                                    }
-                                                )
-                                            }
-                                        )
-                                    }
-                                    FilterChip(
-                                        selected = customMode,
-                                        onClick = { customMode = true },
-                                        label = { Text(stringResource(R.string.reminder_custom)) }
-                                    )
-                                }
-                                if (customMode) {
-                                    OutlinedTextField(
-                                        value = customText,
-                                        onValueChange = { customText = it },
-                                        label = { Text(stringResource(R.string.reminder_custom_days)) },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    // (d) "ČAS UPOZORNĚNÍ" row (hour picker).
+                    ReminderTimeRow(
+                        timeHour = state.timeHour,
+                        onTimeChange = { hour -> state = state.copy(timeHour = hour) }
+                    )
 
-                    // Notification hour selector (0–23).
-                    ConfigSection(title = stringResource(R.string.reminder_settings_time)) {
-                            ExposedDropdownMenuBox(
-                                expanded = timeMenuExpanded,
-                                onExpandedChange = { timeMenuExpanded = it }
-                            ) {
-                                OutlinedTextField(
-                                    value = "%02d:00".format(timeHour),
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    trailingIcon = {
-                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = timeMenuExpanded)
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .menuAnchor()
-                                )
-                                DropdownMenu(
-                                    expanded = timeMenuExpanded,
-                                    onDismissRequest = { timeMenuExpanded = false }
-                                ) {
-                                    (0..23).forEach { hour ->
-                                        DropdownMenuItem(
-                                            text = { Text("%02d:00".format(hour)) },
-                                            onClick = {
-                                                timeHour = hour
-                                                timeMenuExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    // (e) Live preview — computed from the same day-resolution
+                    // helpers the scheduler uses.
+                    ReminderLivePreviewRow(
+                        startDate = startDate,
+                        endDate = endDate,
+                        isIndefinite = isIndefinite,
+                        state = state
+                    )
                 }
+            }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    // Custom input is clamped to the documented 1–90 range; blank or
-                    // invalid input falls back to the default (14 days).
-                    val resolvedDays = if (customMode) {
-                        customText.toIntOrNull()?.coerceIn(1, 90) ?: 14
-                    } else {
-                        daysBefore
-                    }
-                    // Report all values; persistence/rescheduling is done by the caller.
-                    // intervalMonths is only meaningful for INDEFINITE contracts.
-                    onConfirm(
-                        config,
-                        resolvedDays,
-                        timeHour,
-                        if (isIndefinite) selectedIntervalMonths else null
+                    // Clamp the periodic interval into the valid per-unit range;
+                    // the lead time is floored at 0 — 0 = remind ON the contract
+                    // end date itself (the finite slider's right edge). Negatives
+                    // are corrected, never persisted.
+                    val resolved = state.copy(
+                        daysBefore = state.daysBefore.coerceAtLeast(0),
+                        intervalValue = state.clampedInterval()
                     )
+                    // Report all values; persistence/rescheduling is done by the caller.
+                    onConfirm(config, resolved)
                 }
             ) {
                 Text(stringResource(R.string.save))
@@ -264,20 +238,4 @@ fun ReminderSettingsDialog(
             }
         }
     )
-}
-
-@Composable
-private fun ConfigSection(
-    title: String,
-    content: @Composable () -> Unit
-) {
-    Column {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        content()
-    }
 }

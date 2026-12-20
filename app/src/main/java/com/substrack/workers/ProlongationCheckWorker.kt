@@ -7,6 +7,7 @@ import androidx.work.WorkerParameters
 import com.substrack.R
 import com.substrack.SubsTrackApp
 import com.substrack.data.ContractDurationType
+import com.substrack.data.ReminderGate
 import com.substrack.data.SubscriptionDatabase
 import com.substrack.data.daysUntilContractExpiry
 import com.substrack.data.getPeriodicReminderTriggerDayMillis
@@ -20,7 +21,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
-import java.util.Calendar
 
 /**
  * Worker that checks all active subscriptions and sends notifications
@@ -140,9 +140,11 @@ class ProlongationCheckWorker(
     /**
      * Gate checks for the new single-trigger model — mirrors
      * NotificationActionReceiver's ACTION_SEND_NOTIFICATION handling:
-     *  - periodic INDEFINITE contracts (positive reminderIntervalMonths): fire
+     *  - periodic INDEFINITE contracts (positive reminderIntervalValue in the
+     *    subscription's reminderIntervalUnit): fire
      *    only on the computed trigger day, at/after reminderTimeHour (see below)
-     *  - skip non-periodic INDEFINITE contracts and non-positive reminderDaysBefore
+     *  - skip non-periodic INDEFINITE contracts and negative reminderDaysBefore
+     *    (0 is valid: the reminder fires ON the expiry day itself)
      *  - skip while dismissed (dismissedUntil strictly past today's reminder
      *    moment; a dismissal exactly at it is the snooze-day case and does not
      *    suppress)
@@ -162,50 +164,27 @@ class ProlongationCheckWorker(
             if (sub.reminderDaysBefore <= 0) return false
             val triggerDay = sub.getPeriodicReminderTriggerDayMillis() ?: return false
             if (DateUtils.startOfDay(triggerDay) != DateUtils.startOfDay(now)) return false
-            val reminderMoment = reminderMomentToday(sub, now)
-            val dismissedUntil = sub.dismissedUntil
-            if (dismissedUntil != null && dismissedUntil > reminderMoment) return false
-            val lastNotified = sub.lastNotifiedDate
-            if (lastNotified != null &&
-                DateUtils.daysBetween(lastNotified, now) == 0L
-            ) return false
-            return now >= reminderMoment
+            // Shared ReminderGate dismissal boundary (strict `>` — a snooze
+            // exactly at the reminder moment does NOT suppress).
+            if (ReminderGate.isDismissedPastTodayReminder(sub, now)) return false
+            if (ReminderGate.isNotifiedToday(sub, now)) return false
+            // Worker-only time-of-day gate: never fire before today's
+            // reminderTimeHour (the receiver deliberately omits this so a delayed
+            // alarm still delivers).
+            return now >= ReminderGate.reminderMomentToday(sub, now)
         }
         if (sub.contractDurationType == ContractDurationType.INDEFINITE) return false
-        if (sub.reminderDaysBefore <= 0) return false
-        val reminderMoment = reminderMomentToday(sub, now)
-        // New dismissal semantics (mirrors NotificationActionReceiver and
-        // ReminderScheduler): a snooze/dismissal suppresses today's reminder
-        // only when it extends STRICTLY PAST today's reminder moment. A snooze
-        // re-arms the alarm at exactly dismissedUntil == reminderMoment (the
-        // snooze day), so equality must NOT suppress.
-        val dismissedUntil = sub.dismissedUntil
-        if (dismissedUntil != null && dismissedUntil > reminderMoment) return false
-        val lastNotified = sub.lastNotifiedDate
-        if (lastNotified != null &&
-            DateUtils.daysBetween(lastNotified, now) == 0L
-        ) return false
+        // 0 is a VALID lead time: the reminder fires ON the expiry day (the
+        // finite-contract slider's right edge). Only negatives are rejected.
+        if (sub.reminderDaysBefore < 0) return false
+        // Shared ReminderGate dismissal boundary (strict `>` — a snooze exactly
+        // at the reminder moment does NOT suppress).
+        if (ReminderGate.isDismissedPastTodayReminder(sub, now)) return false
+        if (ReminderGate.isNotifiedToday(sub, now)) return false
         val daysLeft = sub.daysUntilContractExpiry()
         if (daysLeft < 0) return false
         if (daysLeft > sub.reminderDaysBefore) return false
-        // The worker runs every 12h; this check ensures it never fires before
-        // the configured reminder time.
-        return now >= reminderMoment
-    }
-
-    /**
-     * Start of today plus the subscription's reminderTimeHour — the moment the
-     * reminder should fire. DST-safe: [DateUtils.startOfDay] anchors the day,
-     * then the hour components are set directly.
-     */
-    private fun reminderMomentToday(sub: com.substrack.data.Subscription, nowMillis: Long): Long {
-        val calendar = Calendar.getInstance().apply {
-            timeInMillis = DateUtils.startOfDay(nowMillis)
-            set(Calendar.HOUR_OF_DAY, sub.reminderTimeHour.coerceIn(0, 23))
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        return calendar.timeInMillis
+        // Worker-only time-of-day gate: never fire before today's reminderTimeHour.
+        return now >= ReminderGate.reminderMomentToday(sub, now)
     }
 }

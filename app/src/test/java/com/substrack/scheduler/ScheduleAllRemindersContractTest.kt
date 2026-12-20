@@ -192,8 +192,15 @@ class ScheduleAllRemindersContractTest {
     }
 
     @Test
-    fun `does not arm when reminderDaysBefore is non-positive`() {
-        assertNull(wouldArmAlarm(sub(daysOut = 40, reminderDaysBefore = 0)))
+    fun `arms on the expiry day for zero lead and not for negative lead`() {
+        // 0-day semantics (finite-contract slider right edge): the alarm fires
+        // ON the expiry day itself. (Previously 0 did not arm — assertion
+        // inverted by the 0-day change; only negatives are rejected now.)
+        val s = sub(daysOut = 40, reminderDaysBefore = 0)
+        val trigger = wouldArmAlarm(s)
+        assertNotNull("zero lead must arm on the expiry day itself", trigger)
+        assertEquals(dayAtHour(40, 12), trigger)
+        assertTrue("armed trigger must be in the future", trigger!! > System.currentTimeMillis())
         assertNull(wouldArmAlarm(sub(daysOut = 40, reminderDaysBefore = -5)))
     }
 

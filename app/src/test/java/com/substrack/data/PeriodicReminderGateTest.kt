@@ -32,7 +32,7 @@ class PeriodicReminderGateTest {
         contractDurationType = ContractDurationType.INDEFINITE,
         startDate = todayStart(),
         remindersEnabled = enabled,
-        reminderIntervalMonths = interval
+        reminderIntervalValue = interval
     )
 
     // ==================== hasPeriodicReminders ====================
@@ -70,7 +70,7 @@ class PeriodicReminderGateTest {
             contractDurationType = ContractDurationType.DAYS,
             contractDurationValue = 30,
             startDate = today,
-            reminderIntervalMonths = 3
+            reminderIntervalValue = 3
         )
         assertFalse(days.hasPeriodicReminders())
 
@@ -78,7 +78,7 @@ class PeriodicReminderGateTest {
             contractDurationType = ContractDurationType.MONTHS,
             contractDurationValue = 12,
             startDate = today,
-            reminderIntervalMonths = 6
+            reminderIntervalValue = 6
         )
         assertFalse(months.hasPeriodicReminders())
 
@@ -86,7 +86,7 @@ class PeriodicReminderGateTest {
             contractDurationType = ContractDurationType.SPECIFIC_DATE,
             contractEndDate = today + 30 * DAY_MS,
             startDate = today,
-            reminderIntervalMonths = 12
+            reminderIntervalValue = 12
         )
         assertFalse(specific.hasPeriodicReminders())
     }

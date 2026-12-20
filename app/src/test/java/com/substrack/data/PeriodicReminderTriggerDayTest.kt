@@ -47,7 +47,7 @@ class PeriodicReminderTriggerDayTest {
         startDate = startDate,
         remindersEnabled = enabled,
         reminderDaysBefore = daysBefore,
-        reminderIntervalMonths = interval
+        reminderIntervalValue = interval
     )
 
     /**
@@ -173,7 +173,7 @@ class PeriodicReminderTriggerDayTest {
             contractDurationType = ContractDurationType.DAYS,
             contractDurationValue = 30,
             startDate = today,
-            reminderIntervalMonths = 3
+            reminderIntervalValue = 3
         )
         assertNull(days.getPeriodicReminderTriggerDayMillis())
     }

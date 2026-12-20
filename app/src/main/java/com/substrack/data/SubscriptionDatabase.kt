@@ -13,7 +13,7 @@ import java.io.File
  */
 @Database(
     entities = [Subscription::class, SubscriptionEvent::class],
-    version = 20,
+    version = 21,
     exportSchema = true
 )
 abstract class SubscriptionDatabase : RoomDatabase() {
@@ -429,12 +429,31 @@ abstract class SubscriptionDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_20_21 = object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Phase-1 of the generalized periodic-reminder interval:
+                // ADD COLUMN only (additive change, safe on all SQLite versions —
+                // no DROP/RENAME COLUMN; DROP COLUMN requires SQLite 3.35+/API 34+).
+                // The deprecated reminder_interval_months column is KEPT (it is still
+                // a persisted alias read/written by the UI during the transition);
+                // existing months-based intervals are backfilled into the new
+                // value/unit pair (unit = MONTHS).
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN reminder_interval_value INTEGER")
+                db.execSQL("ALTER TABLE subscriptions ADD COLUMN reminder_interval_unit TEXT NOT NULL DEFAULT 'MONTHS'")
+                db.execSQL("""
+                    UPDATE subscriptions SET reminder_interval_value = reminder_interval_months
+                    WHERE reminder_interval_months IS NOT NULL
+                """.trimIndent())
+            }
+        }
+
         private val MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
             MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
             MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
             MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
-            MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20
+            MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20,
+            MIGRATION_20_21
         )
 
         fun getDatabase(context: Context): SubscriptionDatabase {

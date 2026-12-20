@@ -17,7 +17,7 @@ import java.util.Calendar
  * Unit tests for the notification system:
  *  1) ReminderScheduler.getReminderTriggerMillis — the single-trigger model:
  *     start-of-day(expiry) − reminderDaysBefore days + reminderTimeHour, with
- *     null for INDEFINITE / disabled / non-positive lead time / past trigger /
+ *     null for INDEFINITE / disabled / negative lead time / past trigger /
  *     dismissal covering today's reminder moment.
  *  2) NotificationHelper.undoNotificationId — undo id is stable, >= 200_000_000, no collisions.
  *
@@ -112,8 +112,12 @@ class NotificationSystemTest {
     }
 
     @Test
-    fun `non-positive reminderDaysBefore returns null`() {
-        assertNull(ReminderScheduler.getReminderTriggerMillis(sub(farFutureEnd, reminderDaysBefore = 0)))
+    fun `zero reminderDaysBefore arms on the expiry day itself, negative returns null`() {
+        // 0-day semantics (finite-contract slider right edge): the trigger day
+        // IS the expiry day. (Previously 0 returned null — assertion inverted
+        // by the 0-day change; only negatives are rejected now.)
+        val s = sub(farFutureEnd, reminderDaysBefore = 0)
+        assertEquals(atHour(farFutureEnd, 12), ReminderScheduler.getReminderTriggerMillis(s))
         assertNull(ReminderScheduler.getReminderTriggerMillis(sub(farFutureEnd, reminderDaysBefore = -5)))
     }
 
@@ -207,33 +211,4 @@ class NotificationSystemTest {
         }
     }
 
-    @Test
-    fun `test notification id never collides with reminder summary undo or confirm ids`() {
-        // Read the actual (private) TEST_NOTIFICATION_ID from NotificationHelper via reflection
-        // so the guard tracks the production value instead of a duplicated literal.
-        val field = NotificationHelper::class.java.getDeclaredField("TEST_NOTIFICATION_ID")
-        field.isAccessible = true
-        val testId = field.getInt(NotificationHelper)
-
-        // Distinct from the fixed ids in the other ranges.
-        assertNotEquals("test id collides with summary id", SUMMARY_NOTIFICATION_ID, testId)
-        assertNotEquals("test id collides with undo id base", 200_000_000, testId)
-        assertNotEquals("test id collides with confirm id base", 300_000_000, testId)
-
-        // For realistic subscription ids, undo/confirm ids never reach the test id.
-        for (id in listOf(1L, 2L, 42L, 1001L, 9_999L, 999_999L)) {
-            assertNotEquals(
-                "test id collides with undo id for subscription $id",
-                testId,
-                NotificationHelper.undoNotificationId(id)
-            )
-            assertNotEquals(
-                "test id collides with confirm id for subscription $id",
-                testId,
-                NotificationHelper.terminateConfirmationNotificationId(id)
-            )
-            // Reminder notification id == subscription.id.toInt().
-            assertNotEquals("test id collides with reminder id for subscription $id", id.toInt(), testId)
-        }
-    }
 }

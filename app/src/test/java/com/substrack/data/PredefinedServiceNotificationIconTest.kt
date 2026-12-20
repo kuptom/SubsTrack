@@ -48,6 +48,11 @@ class PredefinedServiceNotificationIconTest {
         assertEquals("📦", PredefinedService.notificationIcon("ic_service_amazonprimevideo"))
         assertEquals("🏰", PredefinedService.notificationIcon("ic_service_apple"))
         assertEquals("🎧", PredefinedService.notificationIcon("ic_service_applepodcasts"))
+        // New per-service keys
+        assertEquals("🏰", PredefinedService.notificationIcon("ic_service_disneyplus"))
+        assertEquals("☁️", PredefinedService.notificationIcon("ic_service_icloud"))
+        assertEquals("🎮", PredefinedService.notificationIcon("ic_service_nintendoswitch"))
+        assertEquals("🎵", PredefinedService.notificationIcon("ic_service_applemusic"))
         assertEquals("🎶", PredefinedService.notificationIcon("ic_service_youtubemusic"))
         assertEquals("✈️", PredefinedService.notificationIcon("ic_service_telegram"))
         assertEquals("💬", PredefinedService.notificationIcon("ic_service_discord"))
@@ -74,8 +79,8 @@ class PredefinedServiceNotificationIconTest {
             .filter { it.isNotBlank() }
             .distinct()
 
-        // Sanity: the predefined set should have all 22 distinct icon keys mapped.
-        assertEquals(22, keys.size)
+        // Sanity: the predefined set should have all 24 distinct icon keys mapped.
+        assertEquals(24, keys.size)
 
         for (key in keys) {
             val result = PredefinedService.notificationIcon(key)
@@ -99,11 +104,9 @@ class PredefinedServiceNotificationIconTest {
             "ic_service_spotify" to "🎵",
             "ic_service_youtube" to "▶️",
             "ic_service_amazonprimevideo" to "📦",
-            "ic_service_apple" to "🏰",
             "ic_service_hbo" to "📺",
             "ic_service_paramountplus" to "🏔️",
             "ic_service_hulu" to "📺",
-            "ic_service_applepodcasts" to "🎧",
             "ic_service_deezer" to "🎵",
             "ic_service_tidal" to "🎵",
             "ic_service_youtubemusic" to "🎶",
@@ -116,7 +119,12 @@ class PredefinedServiceNotificationIconTest {
             "ic_service_googleone" to "☁️",
             "ic_service_microsoft365" to "📄",
             "ic_service_adobecreativecloud" to "🎨",
-            "ic_service_appletv" to "📺"
+            "ic_service_appletv" to "📺",
+            // New per-service keys (previously shared legacy keys)
+            "ic_service_disneyplus" to "🏰",
+            "ic_service_icloud" to "☁️",
+            "ic_service_nintendoswitch" to "🎮",
+            "ic_service_applemusic" to "🎵"
         )
 
         val keys = PredefinedService.all

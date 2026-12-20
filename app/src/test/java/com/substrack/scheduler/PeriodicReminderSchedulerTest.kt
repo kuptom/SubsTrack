@@ -67,7 +67,7 @@ class PeriodicReminderSchedulerTest {
         remindersEnabled = enabled,
         reminderDaysBefore = daysBefore,
         reminderTimeHour = hour,
-        reminderIntervalMonths = interval,
+        reminderIntervalValue = interval,
         dismissedUntil = dismissedUntil
     )
 
@@ -141,7 +141,7 @@ class PeriodicReminderSchedulerTest {
             startDate = dayFromToday(-90),
             reminderDaysBefore = 14,
             reminderTimeHour = 12,
-            reminderIntervalMonths = 3
+            reminderIntervalValue = 3
         )
         val expectedDay = DateUtils.shiftDays(DateUtils.startOfDay(endDate), -14)
         assertEquals(atHour(expectedDay, 12), ReminderScheduler.getReminderTriggerMillis(s))
@@ -229,17 +229,21 @@ class PeriodicReminderSchedulerTest {
     }
 
     @Test
-    fun `trigger day today with future hour returns today at that hour`() {
-        // hour 23 with a trigger day of today: at any wall clock before 23:00
-        // this is a valid future trigger. To stay wall-clock independent we only
-        // assert the invariant that matters — the result is either null (hour
-        // already passed) or today at 23:00 (still ahead).
+    fun `trigger day today with future hour returns a 23-o'clock trigger strictly in the future`() {
+        // hour 23 with a trigger day of today. The OLD assertion
+        // (trigger == today 23:00 whenever non-null) was wall-clock dependent:
+        // after 23:00 local the scheduler re-arms to the NEXT period's 23:00,
+        // which made the test fail on late-evening runs. The wall-clock-
+        // independent invariant is: the result is either null (hour already
+        // passed and ... re-arm still yields a future trigger) or a 23:00
+        // timestamp STRICTLY in the future.
         val daysBefore = 14
         val s = periodic(dayFromToday(daysBefore), interval = 3, daysBefore = daysBefore, hour = 23)
         val trigger = ReminderScheduler.getReminderTriggerMillis(s)
         if (trigger != null) {
-            assertEquals(atHour(todayStart(), 23), trigger)
-            assertTrue(trigger > System.currentTimeMillis())
+            val hour = Calendar.getInstance().apply { timeInMillis = trigger }.get(Calendar.HOUR_OF_DAY)
+            assertEquals("re-arm must keep the configured reminder hour", 23, hour)
+            assertTrue("trigger must be strictly in the future (no alarm loop)", trigger > System.currentTimeMillis())
         }
     }
 

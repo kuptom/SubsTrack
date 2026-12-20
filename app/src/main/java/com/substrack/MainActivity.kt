@@ -97,11 +97,13 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.substrack.data.ContractDurationType
+import com.substrack.data.ExpiryState
 import com.substrack.data.DashboardPreference
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionStatus
 import com.substrack.data.SubscriptionDatabase
 import com.substrack.data.getReminderConfig
+import com.substrack.ui.reminder.ReminderFormState
 import com.substrack.ui.reminder.ReminderSettingsDialog
 import com.substrack.viewmodel.SubscriptionViewModel
 import com.substrack.ui.settings.SettingsScreen
@@ -456,23 +458,33 @@ fun SubsTrackApp(
         
         ReminderSettingsDialog(
             initialConfig = initialConfig,
-            initialDaysBefore = sub.reminderDaysBefore,
-            initialTimeHour = sub.reminderTimeHour,
+            initialState = ReminderFormState(
+                daysBefore = sub.reminderDaysBefore,
+                intervalValue = sub.reminderIntervalValue,
+                intervalUnit = sub.reminderIntervalUnit,
+                timeHour = sub.reminderTimeHour
+            ),
+            startDate = sub.startDate,
+            endDate = com.substrack.ui.contract.contractParamsToEndDate(
+                sub.startDate,
+                sub.contractDurationType,
+                sub.contractDurationValue,
+                sub.contractEndDate
+            ).takeIf { it != Long.MAX_VALUE },
             isIndefinite = sub.contractDurationType == ContractDurationType.INDEFINITE,
-            initialIntervalMonths = sub.reminderIntervalMonths,
             onDismiss = { showReminderSettings = null },
-            onConfirm = { config, daysBefore, timeHour, intervalMonths ->
+            onConfirm = { config, state ->
                 scope.launch {
                     // Save the updated reminder config to database
                     viewModel.updateReminderConfig(sub.id, config)
-                    // Persist the single-trigger settings and reschedule the reminder
-                    // alarm so the new timing takes effect (same pattern as the prolong
-                    // action).
-                    viewModel.updateReminderSettings(sub.id, daysBefore, timeHour)
-                    // INDEFINITE contracts: persist the periodic reminder interval
-                    // (3/6/12 months); null clears it (legacy — no reminder).
+                    // Persist the reminder settings and reschedule the alarm so
+                    // the new timing takes effect (same pattern as prolong).
+                    val clamped = state.clampForPersistence()
+                    viewModel.updateReminderSettings(sub.id, clamped.daysBefore, clamped.timeHour)
+                    // INDEFINITE contracts: persist the generalized periodic
+                    // interval (value + unit); null clears it (no reminder).
                     if (sub.contractDurationType == ContractDurationType.INDEFINITE) {
-                        viewModel.updateReminderInterval(sub.id, intervalMonths)
+                        viewModel.updateReminderInterval(sub.id, clamped.intervalValue, clamped.intervalUnit)
                     }
                     ReminderScheduler.cancelReminder(context, sub.id)
                     ReminderScheduler.scheduleAllReminders(context, viewModel)
@@ -519,6 +531,7 @@ fun SubsTrackApp(
                 onSortDirectionChange = { viewModel.setSortDirection(it) },
                 filterOption = filterOption,
                 onToggleStatus = { viewModel.toggleStatusFilter(it) },
+                onToggleExpiry = { viewModel.toggleExpiryFilter(it) },
                 onToggleCurrency = { viewModel.toggleCurrencyFilter(it) },
                 onClearStatusFilter = { viewModel.clearStatusFilter() },
                 onResetFilters = { viewModel.resetFilters() },
@@ -581,7 +594,7 @@ fun SubsTrackApp(
         if (showAddDialog) {
             AddSubscriptionDialog(
                 onDismiss = { showAddDialog = false },
-                onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, reminderIntervalMonths, icon, currency ->
+                onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderState, icon, currency, remindersEnabled ->
                     scope.launch {
                         viewModel.insert(
                             Subscription(
@@ -592,15 +605,18 @@ fun SubsTrackApp(
                                 contractDurationValue = contractDurationValue,
                                 contractEndDate = contractEndDate,
                                 startDate = startDate,
-                                // Legacy columns kept for backward compatibility only;
-                                // reminderDaysBefore is the single source of truth for
-                                // reminder lead time (single-trigger model).
-                                reminderType = reminderType,
-                                customReminderDays = customReminderDays,
-                                reminderDaysBefore = reminderType.getReminderDays(customReminderDays),
-                                // Periodic reminder interval — only INDEFINITE contracts
-                                // use it (finite contracts always get null).
-                                reminderIntervalMonths = if (contractDurationType == ContractDurationType.INDEFINITE) reminderIntervalMonths else null,
+                                // The wizard's explicit toggle (default: enabled
+                                // for new subscriptions); the scheduler/worker
+                                // gates read this flag.
+                                remindersEnabled = remindersEnabled,
+                                // Clamp once at the persistence boundary so the wizard,
+                                // the dialog and the scheduler all agree on the values.
+                                reminderDaysBefore = reminderState.clampForPersistence().daysBefore,
+                                reminderTimeHour = reminderState.timeHour.coerceIn(0, 23),
+                                // Generalized periodic interval (value + unit) — only
+                                // INDEFINITE contracts use it (finite contracts get null).
+                                reminderIntervalValue = if (contractDurationType == ContractDurationType.INDEFINITE) reminderState.clampForPersistence().intervalValue else null,
+                                reminderIntervalUnit = reminderState.intervalUnit,
                                 icon = icon,
                                 currency = currency
                             )
@@ -617,12 +633,12 @@ fun SubsTrackApp(
             EditSubscriptionDialog(
                 subscription = sub,
                 onDismiss = { editingSubscriptionId = null },
-                onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderType, customReminderDays, reminderIntervalMonths, icon, currency ->
+                onConfirm = { name, paymentAmount, paymentFrequency, contractDurationType, contractDurationValue, contractEndDate, startDate, reminderState, icon, currency, remindersEnabled ->
                     scope.launch {
                         // Copy the existing subscription and override only the fields
-                        // the wizard edits, so reminder/snooze state (dismissedUntil,
-                        // lastNotifiedDate, remindersEnabled, reminderTimeHour) and
-                        // anything else not edited here is preserved.
+                        // the wizard edits — the wizard's explicit enable/disable
+                        // toggle wins here. Everything else not edited in the form
+                        // (dismissedUntil, lastNotifiedDate, …) is preserved.
                         viewModel.editSubscription(
                             sub.copy(
                                 name = name,
@@ -632,16 +648,22 @@ fun SubsTrackApp(
                                 contractDurationValue = contractDurationValue,
                                 contractEndDate = contractEndDate,
                                 startDate = startDate,
-                                // Legacy columns kept for backward compatibility only;
-                                // reminderDaysBefore is the single source of truth for
-                                // reminder lead time (single-trigger model).
-                                reminderType = reminderType,
-                                customReminderDays = customReminderDays,
-                                reminderDaysBefore = reminderType.getReminderDays(customReminderDays),
-                                // Periodic reminder interval — only INDEFINITE contracts
-                                // use it; switching a finite contract to INDEFINITE (or
-                                // vice versa) clears/sets the interval accordingly.
-                                reminderIntervalMonths = if (contractDurationType == ContractDurationType.INDEFINITE) reminderIntervalMonths else null,
+                                // Wizard toggle: OFF cancels reminders (the
+                                // scheduler/worker gates skip disabled
+                                // subscriptions), ON re-arms them — both handled
+                                // by the cancelReminder + scheduleAllReminders
+                                // below.
+                                remindersEnabled = remindersEnabled,
+                                // Clamp once at the persistence boundary so the wizard,
+                                // the dialog and the scheduler all agree on the values.
+                                reminderDaysBefore = reminderState.clampForPersistence().daysBefore,
+                                reminderTimeHour = reminderState.timeHour.coerceIn(0, 23),
+                                // Generalized periodic interval (value + unit) — only
+                                // INDEFINITE contracts use it; switching a finite
+                                // contract to INDEFINITE (or vice versa) clears/sets
+                                // the interval accordingly.
+                                reminderIntervalValue = if (contractDurationType == ContractDurationType.INDEFINITE) reminderState.clampForPersistence().intervalValue else null,
+                                reminderIntervalUnit = reminderState.intervalUnit,
                                 icon = icon,
                                 currency = currency
                             )
@@ -672,6 +694,7 @@ fun SubsTrackScreen(
     onSortDirectionChange: (SortDirection) -> Unit,
     filterOption: SubscriptionFilter,
     onToggleStatus: (SubscriptionStatus) -> Unit,
+    onToggleExpiry: (ExpiryState) -> Unit,
     onToggleCurrency: (String) -> Unit,
     onClearStatusFilter: () -> Unit,
     onResetFilters: () -> Unit,
@@ -860,9 +883,9 @@ fun SubsTrackScreen(
             filterOption = filterOption,
             distinctCurrencies = distinctCurrencies,
             onToggleStatus = onToggleStatus,
+            onToggleExpiry = onToggleExpiry,
             onToggleCurrency = onToggleCurrency,
             onClearStatusFilter = onClearStatusFilter,
-            onResetFilters = onResetFilters,
             onDismiss = { showSortSheet = false }
         )
     }

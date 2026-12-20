@@ -84,10 +84,6 @@ object NotificationHelper {
     // (< 100_000_000), the summary id (100_000_000) and undo ids (200_000_000+).
     private const val CONFIRM_NOTIFICATION_ID_BASE = 300_000_000
 
-    // Test notification id: distinct from reminder ids (< 100_000_000), the summary id
-    // (100_000_000), undo ids (200_000_000+id) and confirm ids (300_000_000+id).
-    private const val TEST_NOTIFICATION_ID = 400_000_000
-
     /** Stable notification id for the termination undo notification. */
     fun undoNotificationId(subscriptionId: Long): Int = UNDO_NOTIFICATION_ID_BASE + subscriptionId.toInt()
 
@@ -275,24 +271,6 @@ object NotificationHelper {
         val notification = builder.build()
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
         notificationManager?.notify(subscription.id.toInt(), notification)
-    }
-
-    /**
-     * Send a plain test notification from Settings, clearly marked as a test.
-     * Has NO action buttons and is NOT part of the reminder group — it is only a
-     * visual/functional check of the notification system.
-     */
-    fun sendTestNotification(context: Context) {
-        createAllNotificationChannels(context)
-
-        val notification = NotificationCompat.Builder(context, ReminderNotificationChannels.GENERAL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.settings_test_notification_title))
-            .setContentText(context.getString(R.string.settings_test_notification_body))
-            .setAutoCancel(true)
-            .build()
-
-        (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.notify(TEST_NOTIFICATION_ID, notification)
     }
 
     /** Build a group summary notification showing count of pending reminders. */

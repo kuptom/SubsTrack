@@ -86,7 +86,9 @@ class StubSubscriptionDao(
         customReminderDays: Int?,
         reminderDaysBefore: Int,
         reminderTimeHour: Int,
-        reminderIntervalMonths: Int?
+        reminderIntervalMonths: Int?,
+        reminderIntervalValue: Int?,
+        reminderIntervalUnit: String
     ): Long = 0
 
     override suspend fun replaceAllAndImport(

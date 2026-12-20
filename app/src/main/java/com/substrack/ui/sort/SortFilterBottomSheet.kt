@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.substrack.R
 import com.substrack.data.Currency
+import com.substrack.data.ExpiryState
 import com.substrack.data.SortDirection
 import com.substrack.data.SortKey
 import com.substrack.data.SortOption
@@ -54,9 +55,14 @@ internal fun SortFilterBottomSheet(
     filterOption: SubscriptionFilter,
     distinctCurrencies: List<String>,
     onToggleStatus: (SubscriptionStatus) -> Unit,
+    /**
+     * Toggles a contract-validity constraint (EXPIRING_SOON / EXPIRED). Independent of the
+     * status and currency dimensions; deselecting both chips clears the dimension (emptySet = no constraint),
+     * so this section intentionally has no "All" chip.
+     */
+    onToggleExpiry: (ExpiryState) -> Unit,
     onToggleCurrency: (String) -> Unit,
     onClearStatusFilter: () -> Unit,
-    onResetFilters: () -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(
@@ -114,6 +120,33 @@ internal fun SortFilterBottomSheet(
                 selected = SubscriptionStatus.TERMINATED in filterOption.statuses,
                 onClick = { onToggleStatus(SubscriptionStatus.TERMINATED) },
                 label = { Text(stringResource(R.string.status_terminated)) }
+            )
+        }
+
+        // Contract-validity chips — multi-select toggle without an "All" chip: clearing both
+        // chips (emptySet) removes the constraint, which is how the dimension self-resets.
+        Text(
+            text = stringResource(R.string.filter_expiry_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 24.dp, top = 12.dp, end = 24.dp, bottom = 4.dp)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = ExpiryState.EXPIRING_SOON in filterOption.expiryStates,
+                onClick = { onToggleExpiry(ExpiryState.EXPIRING_SOON) },
+                label = { Text(stringResource(R.string.filter_expiring_soon)) }
+            )
+            FilterChip(
+                selected = ExpiryState.EXPIRED in filterOption.expiryStates,
+                onClick = { onToggleExpiry(ExpiryState.EXPIRED) },
+                label = { Text(stringResource(R.string.filter_expired)) }
             )
         }
 

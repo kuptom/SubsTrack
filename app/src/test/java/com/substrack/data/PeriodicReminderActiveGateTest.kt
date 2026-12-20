@@ -49,7 +49,7 @@ class PeriodicReminderActiveGateTest {
         startDate = startDate,
         remindersEnabled = enabled,
         reminderDaysBefore = daysBefore,
-        reminderIntervalMonths = interval
+        reminderIntervalValue = interval
     )
 
     // ==================== periodic path: active ====================
@@ -133,7 +133,7 @@ class PeriodicReminderActiveGateTest {
             startDate = todayStart(),
             reminderDaysBefore = 14,
             remindersEnabled = true,
-            reminderIntervalMonths = 3
+            reminderIntervalValue = 3
         )
         assertTrue(inside.isReminderActive())
 
@@ -144,7 +144,7 @@ class PeriodicReminderActiveGateTest {
             startDate = todayStart(),
             reminderDaysBefore = 14,
             remindersEnabled = true,
-            reminderIntervalMonths = 3
+            reminderIntervalValue = 3
         )
         assertFalse(outside.isReminderActive())
     }

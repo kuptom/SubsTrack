@@ -90,6 +90,11 @@ Tippen Sie auf die Schaltfläche unten, um Ihr erstes hinzuzufügen.</string>
     <string name="payment_frequency_weekly">Wöchentlich</string>
     <string name="payment_frequency_monthly">Monatlich</string>
     <string name="payment_frequency_yearly">Jährlich</string>
+    <string name="form_payment_card_title">Zahlung</string>
+    <string name="form_payment_card_helper">Wie viel und wie oft Sie zahlen</string>
+    <string name="form_contract_card_title">Vertrag</string>
+    <string name="form_contract_card_helper">Wann der Vertrag endet</string>
+    <string name="contract_ends_in">Endet in…</string>
 
     <!-- Contract duration -->
     <string name="contract_duration">Vertragslaufzeit</string>
@@ -188,13 +193,6 @@ Tippen Sie auf die Schaltfläche unten, um Ihr erstes hinzuzufügen.</string>
     <!-- Settings Screen -->
     <string name="settings_reminder_history">Erinnerungsverlauf</string>
     <string name="settings_history_desc">Verlauf der Abonnement-Ereignisse anzeigen</string>
-    <string name="settings_test_notification">Testbenachrichtigung</string>
-    <string name="settings_test_notification_desc">Zeigt eine Testbenachrichtigung, um die Funktion zu überprüfen</string>
-    <string name="settings_sending_test_notification">Testbenachrichtigung wird gesendet...</string>
-    <string name="settings_notification_sent">Benachrichtigung gesendet ✓</string>
-    <string name="settings_notification_error">Fehler: %s</string>
-    <string name="settings_test_notification_title">🧪 TEST — dies ist eine Erinnerung (Test)</string>
-    <string name="settings_test_notification_body">So sehen Erinnerungsbienachrichtigungen aus.</string>
 
     <!-- Reminder status / CTA -->
     <string name="reminder_sent">ERINNERUNG GESENDET</string>
@@ -254,6 +252,9 @@ Tippen Sie auf die Schaltfläche unten, um Ihr erstes hinzuzufügen.</string>
     <string name="filter_title">Filtern</string>
     <string name="filter_all">Alle</string>
     <string name="filter_currency_title">Währung</string>
+    <string name="filter_expiry_title">Ablauf</string>
+    <string name="filter_expiring_soon">Läuft in 7 Tagen ab</string>
+    <string name="filter_expired">Abgelaufen</string>
     <string name="filter_empty_title">Keine Abonnements entsprechen dem Filter</string>
     <string name="filter_reset">Filter zurücksetzen</string>
     <string name="sort_section_title">Sortieren</string>
@@ -282,6 +283,7 @@ Tippen Sie auf die Schaltfläche unten, um Ihr erstes hinzuzufügen.</string>
 
     <!-- Money input -->
     <string name="money_change_currency">Währung ändern, aktuell %1$s</string>
+    <string name="accessibility_selected">Ausgewählt</string>
 
     <!-- Notification group and summary -->
     <string name="notification_more_count">+%d weitere</string>
@@ -416,6 +418,10 @@ Verlängern Sie es jetzt oder kündigen Sie, um ungewollte Gebühren zu vermeide
     <string name="back_button">Zurück</string>
     <string name="date_selection_title">Datum auswählen</string>
     <string name="date_picker_title">Datum wählen</string>
+    <string name="date_picker_out_of_range">Dieses Datum liegt außerhalb des zulässigen Bereichs.</string>
+
+    <string name="calendar_prev_month">Vorheriger Monat</string>
+    <string name="calendar_next_month">Nächster Monat</string>
     <string name="service_selected_placeholder">Dienst auswählen...</string>
     <string name="open_picker">Auswahlfeld öffnen</string>
     <string name="service_and_icon">Dienst &amp; Symbol</string>
@@ -498,4 +504,95 @@ Diese Datei enthält personenbezogene Daten. Bewahren Sie sie sicher auf.</strin
     <string name="backup_version_unknown">unbekannt</string>
     <string name="backup_error_could_not_read_file">Kann Datei nicht lesen: %1$s</string>
     <string name="backup_error_validation_failed">Sicherungsvalidierung fehlgeschlagen</string>
+    <string name="selection_cancel">Auswahl aufheben</string>
+    <plurals name="selection_count">
+        <item quantity="one">%1$d Dienst ausgewählt</item>
+        <item quantity="other">%1$d Dienste ausgewählt</item>
+    </plurals>
+    <string name="selection_select_all">Alle auswählen</string>
+    <string name="bulk_suspend">Pausieren</string>
+    <string name="bulk_terminate">Kündigen</string>
+    <string name="bulk_resume">Aktivieren</string>
+    <string name="bulk_restore">Wiederherstellen</string>
+    <string name="bulk_delete">Löschen</string>
+    <plurals name="bulk_delete_confirm">
+        <item quantity="one">%1$d Dienst löschen?</item>
+        <item quantity="other">%1$d Dienste löschen?</item>
+    </plurals>
+    <plurals name="bulk_suspended">
+        <item quantity="one">%1$d Dienst pausiert</item>
+        <item quantity="other">%1$d Dienste pausiert</item>
+    </plurals>
+    <plurals name="bulk_terminated">
+        <item quantity="one">%1$d Dienst gekündigt</item>
+        <item quantity="other">%1$d Dienste gekündigt</item>
+    </plurals>
+    <plurals name="bulk_activated">
+        <item quantity="one">%1$d Dienst aktiviert</item>
+        <item quantity="other">%1$d Dienste aktiviert</item>
+    </plurals>
+    <plurals name="bulk_restored">
+        <item quantity="one">%1$d Dienst wiederhergestellt</item>
+        <item quantity="other">%1$d Dienste wiederhergestellt</item>
+    </plurals>
+    <plurals name="bulk_deleted">
+        <item quantity="one">%1$d Dienst gelöscht</item>
+        <item quantity="other">%1$d Dienste gelöscht</item>
+    </plurals>
+    <string name="preset_week">1 Woche</string>
+    <string name="preset_month">1 Monat</string>
+    <string name="reminder_card_title_finite">Erinnerung vor Vertragsende</string>
+    <string name="reminder_card_title_indefinite">Regelmäßige Erinnerung — verlängern oder kündigen</string>
+    <string name="reminder_why_finite">Sie haben Zeit zu entscheiden: verlängern oder kündigen, bevor das Abonnement endet.</string>
+    <string name="reminder_why_indefinite">Das Abonnement läuft unbegrenzt. Lassen Sie sich in regelmäßigen Abständen erinnern, ob Sie fortfahren oder kündigen möchten.</string>
+    <string name="reminder_when_header">WANN ERINNERN</string>
+    <string name="reminder_time_header">ERINNERUNGSZEIT</string>
+    <string name="reminder_custom_ellipsis">Benutzerdefiniert…</string>
+    <string name="reminder_chip_7_days">7 Tage</string>
+    <string name="reminder_chip_3_months">3 Monate</string>
+    <string name="reminder_chip_6_months">6 Monate</string>
+    <string name="reminder_chip_1_year">1 Jahr</string>
+    <string name="reminder_unit_days">Tage</string>
+    <string name="reminder_unit_weeks">Wochen</string>
+    <string name="reminder_unit_months">Monate</string>
+    <string name="reminder_unit_years">Jahre</string>
+    <string name="reminder_interval_value_label">Wert</string>
+    <!-- Slider für Vorlaufzeit bei befristeten Verträgen -->
+    <string name="reminder_slider_ended">Der Vertrag endet heute oder ist bereits abgelaufen — eine Erinnerung kann nicht mehr geplant werden.</string>
+    <string name="reminder_slider_today">heute</string>
+    <string name="reminder_slider_full">Erinnerung: %1$s (%2$s)</string>
+    <plurals name="reminder_slider_ends_in">
+        <item quantity="one">%d Tag vor Ablauf</item>
+        <item quantity="other">%d Tage vor Ablauf</item>
+    </plurals>
+    <string name="reminder_slider_end_day">Erinnerung am %1$s (Vertragsenddatum)</string>
+    <string name="reminder_preview">Erinnerung am %1$s um %2$s</string>
+    <string name="settings_about_title">Über die App</string>
+    <string name="settings_about_version">Version %1$s (%2$d)</string>
+    <string name="settings_about_github">GitHub-Repository</string>
+    <string name="settings_about_github_desc">Projektquellcode ansehen</string>
+    <string name="settings_about_license">Lizenz</string>
+    <string name="settings_about_license_desc">MIT-Lizenz</string>
+    <string name="settings_about_privacy">Datenschutzrichtlinie</string>
+    <string name="settings_about_privacy_desc">Wie wir mit Ihren Daten umgehen</string>
+    <string name="settings_about_share">App teilen</string>
+    <string name="settings_about_share_desc">Empfehlen Sie SubsTrack Freunden über F-Droid</string>
+    <string name="settings_about_no_app">Keine App zum Öffnen verfügbar</string>
+    <string name="settings_about_version_copied">Version kopiert</string>
+    <string name="settings_about_copyright">© 2026 SubsTrack-Mitwirkende · MIT-Lizenz</string>
+    <string name="settings_donation_title">Entwicklung unterstützen</string>
+    <string name="settings_donation_desc">Wenn SubsTrack nützlich ist, erwäge eine Krypto-Spende</string>
+    <string name="settings_donation_btc_title">Bitcoin</string>
+    <string name="settings_donation_btc_desc">On-Chain-BTC</string>
+    <string name="settings_donation_ln_title">Lightning</string>
+    <string name="settings_donation_ln_desc">Zahlung per LN-Adresse (z. B. Cake Wallet)</string>
+    <string name="settings_donation_ltc_title">Litecoin</string>
+    <string name="settings_donation_ltc_desc">Standard-LTC-Adresse</string>
+    <string name="settings_donation_ltc_mweb_title">Litecoin (MWEB)</string>
+    <string name="settings_donation_ltc_mweb_desc">Erweitert: MWEB-vertrauliche Adresse</string>
+    <string name="settings_donation_xmr_title">Monero</string>
+    <string name="settings_donation_xmr_desc">Private, anonyme Adresse</string>
+    <string name="settings_donation_copy">Adresse kopieren</string>
+    <string name="settings_donation_copied">Adresse kopiert</string>
+    <string name="settings_donation_qr_description">Spenden-QR-Code</string>
 </resources>

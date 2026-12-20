@@ -4,7 +4,15 @@ import android.app.Application
 import android.os.Build
 import android.util.Log
 
+import androidx.appcompat.app.AppCompatDelegate
 import com.substrack.data.LanguagePreference
+import com.substrack.data.ThemePreference
+import com.substrack.data.ThemeSetting
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import com.substrack.data.SubscriptionDatabase
 import com.substrack.util.NotificationHelper
 import com.substrack.viewmodel.SubscriptionViewModel
@@ -34,7 +42,32 @@ class SubsTrackApp : Application() {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize notification channels", e)
         }
+
+        // Synchronize the Android resource night mode (which drives -night resource
+        // qualifiers, e.g. drawable-night icon variants) with the in-app theme setting.
+        // The Compose-only MaterialTheme color scheme does NOT affect resource
+        // qualifiers, so without this, drawable-night icons would never load when the
+        // user selects "Tmavý" while the system is light. AppCompatDelegate recreates
+        // activities automatically when the mode actually changes.
+        //
+        // Dispatchers.Main.immediate + StateFlow means this runs synchronously at
+        // startup (before any activity is created) and again on every runtime change
+        // (settings screen, backup restore).
+        themeScope.launch(Dispatchers.Main.immediate) {
+            ThemePreference.getThemeSettingFlow(this@SubsTrackApp).collect { setting ->
+                AppCompatDelegate.setDefaultNightMode(
+                    when (setting) {
+                        ThemeSetting.DARK -> AppCompatDelegate.MODE_NIGHT_YES
+                        ThemeSetting.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
+                        ThemeSetting.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                    }
+                )
+            }
+        }
     }
+
+    // Application-lifetime scope for theme night-mode synchronization.
+    private val themeScope = CoroutineScope(SupervisorJob())
 
     companion object {
         @Volatile

@@ -3,6 +3,7 @@ package com.substrack.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.substrack.data.ReminderConfig
+import com.substrack.data.ReminderIntervalUnit
 import com.substrack.data.ReminderType
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionDao
@@ -26,7 +27,9 @@ import com.substrack.data.prolongedByContractPeriod
 import com.substrack.data.FilterPreference
 import com.substrack.data.SortKey
 import com.substrack.data.SortOption
+import com.substrack.data.SortPreference
 import com.substrack.data.SortDirection
+import com.substrack.data.ExpiryState
 import com.substrack.data.SubscriptionFilter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,24 +78,26 @@ class SubscriptionViewModel(
 
     // ==================== Sorting ====================
 
-    private val _sortOption = MutableStateFlow(SortOption())
-
-    val sortOption: StateFlow<SortOption> = _sortOption.asStateFlow()
+    // Sort state is persisted via SortPreference (SharedPreferences + StateFlow),
+    // lazily loaded on first access — same pattern as FilterPreference.
+    val sortOption: StateFlow<SortOption> = SortPreference.getSortFlow(context)
 
     /**
      * Set the active sort key. Tapping the already-active key toggles its direction.
      */
     fun setSortKey(key: SortKey) {
-        _sortOption.value = if (_sortOption.value.key == key) {
-            val newDir = if (_sortOption.value.direction == SortDirection.ASCENDING) SortDirection.DESCENDING else SortDirection.ASCENDING
+        val current = sortOption.value
+        val newOption = if (current.key == key) {
+            val newDir = if (current.direction == SortDirection.ASCENDING) SortDirection.DESCENDING else SortDirection.ASCENDING
             SortOption(key = key, direction = newDir)
         } else {
             SortOption(key = key, direction = SortDirection.ASCENDING)
         }
+        SortPreference.saveSort(context, newOption)
     }
 
     fun setSortDirection(direction: SortDirection) {
-        _sortOption.value = _sortOption.value.copy(direction = direction)
+        SortPreference.saveSort(context, sortOption.value.copy(direction = direction))
     }
 
     // ==================== Filtering ====================
@@ -128,6 +133,20 @@ class SubscriptionViewModel(
     }
 
     /**
+     * Add/remove an expiry state from the filter. An empty set means "no
+     * expiry restriction".
+     */
+    fun toggleExpiryFilter(state: ExpiryState) {
+        val current = filterOption.value
+        val newStates = if (state in current.expiryStates) {
+            current.expiryStates - state
+        } else {
+            current.expiryStates + state
+        }
+        FilterPreference.saveFilter(context, current.copy(expiryStates = newStates))
+    }
+
+    /**
      * Clear the status filter only (keeps any currency constraints).
      * Used by the "Vše" chip in the status filter row.
      */
@@ -137,7 +156,7 @@ class SubscriptionViewModel(
     }
 
     /**
-     * Clear all filter constraints (both statuses and currencies).
+     * Clear all filter constraints (statuses, currencies, and expiry states).
      * Used by the reset button in the filtered-empty state.
      */
     fun resetFilters() {
@@ -196,7 +215,7 @@ class SubscriptionViewModel(
 
     suspend fun insert(subscription: Subscription): Long {
         return withContext(Dispatchers.IO) {
-            val id = dao.insert(subscription)
+            val id = dao.insert(subscription.withPeriodicIntervalNormalized())
             recordEvent(
                 subscriptionId = id,
                 subscriptionName = subscription.name,
@@ -208,7 +227,7 @@ class SubscriptionViewModel(
 
     suspend fun update(subscription: Subscription) {
         withContext(Dispatchers.IO) {
-            dao.update(subscription)
+            dao.update(subscription.withPeriodicIntervalNormalized())
         }
     }
 
@@ -219,13 +238,29 @@ class SubscriptionViewModel(
      */
     suspend fun editSubscription(subscription: Subscription) {
         withContext(Dispatchers.IO) {
-            dao.update(subscription)
+            dao.update(subscription.withPeriodicIntervalNormalized())
             recordEvent(
                 subscriptionId = subscription.id,
                 subscriptionName = subscription.name,
                 type = SubscriptionEventType.EDITED
             )
         }
+    }
+
+    /**
+     * Transitional bridge for the deprecated [Subscription.reminderIntervalMonths]
+     * alias: when ONLY the alias is set (the UI forms still write it) and the new
+     * fields are absent, mirror the value into [Subscription.reminderIntervalValue]
+     * (unit MONTHS) so persistence goes through the new fields. When both are set,
+     * the new fields win and this is a no-op.
+     */
+    @Suppress("DEPRECATION")
+    private fun Subscription.withPeriodicIntervalNormalized(): Subscription {
+        if (reminderIntervalValue != null || reminderIntervalMonths == null) return this
+        return copy(
+            reminderIntervalValue = reminderIntervalMonths,
+            reminderIntervalUnit = ReminderIntervalUnit.MONTHS
+        )
     }
 
     suspend fun delete(subscription: Subscription) {
@@ -472,8 +507,9 @@ class SubscriptionViewModel(
             if (sub.contractDurationType == com.substrack.data.ContractDurationType.INDEFINITE) return@withContext false
             val end = DateUtils.startOfDay(newEndDateMillis)
             // Reject past dates — prolonging to a date before today is a no-op
-            // (no write, no history entry). The dialog's DatePicker already
-            // constrains selection to today.., this is the data-layer guard.
+            // (no write, no history entry). The dialog's MonthGridCalendar
+            // already disables days before today via its allowedRange, this is
+            // the data-layer guard.
             if (end < DateUtils.startOfDay(System.currentTimeMillis())) return@withContext false
             val (params, normalizedEnd) = DateUtils.endDateToContractParams(sub.startDate, end)
             val updated = sub.copy(
@@ -724,22 +760,42 @@ class SubscriptionViewModel(
     }
 
     /**
-     * Update the periodic reminder interval (months) for INDEFINITE contracts.
+     * Update the periodic reminder interval for INDEFINITE contracts.
      * The reminder fires [Subscription.reminderDaysBefore] days before each
      * anniversary of startDate. A null (or non-positive) value clears the
      * periodic setting — legacy behavior (no reminder for INDEFINITE).
-     * Persistence only — callers are responsible for rescheduling.
+     *
+     * Generalized overload: [value] is expressed in [unit]
+     * (DAYS/WEEKS/MONTHS/YEARS); the deprecated months alias is kept in sync
+     * (value when unit == MONTHS, null otherwise). Persistence only — callers
+     * are responsible for rescheduling.
      */
-    suspend fun updateReminderInterval(subscriptionId: Long, months: Int?) {
+    suspend fun updateReminderInterval(subscriptionId: Long, value: Int?, unit: ReminderIntervalUnit) {
         withContext(Dispatchers.IO) {
             val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
-            dao.update(sub.copy(reminderIntervalMonths = months?.takeIf { it > 0 }))
+            val v = value?.takeIf { it > 0 }
+            @Suppress("DEPRECATION")
+            dao.update(
+                sub.copy(
+                    reminderIntervalValue = v,
+                    reminderIntervalUnit = unit,
+                    reminderIntervalMonths = if (unit == ReminderIntervalUnit.MONTHS) v else null
+                )
+            )
             recordEvent(
                 subscriptionId = subscriptionId,
                 subscriptionName = sub.name,
                 type = SubscriptionEventType.REMINDER_CONFIG
             )
         }
+    }
+
+    /**
+     * Legacy months-only overload (kept for existing callers/tests): delegates
+     * to the generalized [updateReminderInterval] with unit MONTHS.
+     */
+    suspend fun updateReminderInterval(subscriptionId: Long, months: Int?) {
+        updateReminderInterval(subscriptionId, months, ReminderIntervalUnit.MONTHS)
     }
 
     /**

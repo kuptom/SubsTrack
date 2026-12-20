@@ -69,15 +69,39 @@ data class Subscription(
     @ColumnInfo(name = "reminder_time_hour")
     val reminderTimeHour: Int = 12,
     /**
-     * Periodic reminder interval in months for INDEFINITE contracts
-     * (planned values: 3, 6, 12).
+     * Periodic reminder interval magnitude for INDEFINITE contracts, expressed
+     * in [reminderIntervalUnit] units (e.g. 3 MONTHS, 2 WEEKS, 1 YEARS).
      *
      * - null — no periodic reminder; legacy behavior unchanged.
-     * - positive integer — the reminder fires every N months, anchored on the
-     *   next anniversary of [startDate], minus [reminderDaysBefore] days, at
-     *   [reminderTimeHour]. (Trigger computation itself is not implemented yet —
-     *   this column is data-layer groundwork only.)
+     * - positive integer — the reminder fires every N [reminderIntervalUnit]
+     *   periods, anchored on the next anniversary of [startDate], minus
+     *   [reminderDaysBefore] days, at [reminderTimeHour].
+     *
+     * This column supersedes the deprecated [reminderIntervalMonths] alias;
+     * all main logic (gate helpers, scheduler) reads it. The alias column is
+     * kept persisted for UI/backward compatibility during the transition.
      */
+    @ColumnInfo(name = "reminder_interval_value")
+    val reminderIntervalValue: Int? = null,
+    /**
+     * Unit of [reminderIntervalValue]. Stored as the enum name (TEXT), same
+     * mechanism as [status]/[paymentFrequency]/[reminderType]. Defaults to
+     * MONTHS so pre-existing rows and backups behave like the old
+     * months-based interval.
+     */
+    @ColumnInfo(name = "reminder_interval_unit")
+    val reminderIntervalUnit: ReminderIntervalUnit = ReminderIntervalUnit.MONTHS,
+    /**
+     * DEPRECATED — superseded by [reminderIntervalValue] + [reminderIntervalUnit].
+     *
+     * Kept ONLY as a backward-compatibility alias (UI forms and the v20
+     * migration still write/read it); main logic must not depend on it.
+     * New code should use [reminderIntervalValue]/[reminderIntervalUnit].
+     */
+    @Deprecated(
+        "Use reminderIntervalValue + reminderIntervalUnit instead.",
+        ReplaceWith("reminderIntervalValue")
+    )
     @ColumnInfo(name = "reminder_interval_months")
     val reminderIntervalMonths: Int? = null
 ) {
@@ -128,6 +152,39 @@ enum class ContractDurationType {
     YEARS,       // number of years from start
     SPECIFIC_DATE, // ends at a specific date
     INDEFINITE   // no fixed end date, no prolongation reminder
+}
+
+/**
+ * Time unit of a periodic reminder interval ([Subscription.reminderIntervalValue]).
+ *
+ * Calendar mapping (chosen for DST-safe, whole-period Calendar arithmetic):
+ *  - DAYS   → [java.util.Calendar.DAY_OF_MONTH] += value
+ *  - WEEKS  → [java.util.Calendar.DAY_OF_MONTH] += value × 7 (day-based, avoids
+ *             the WEEK_OF_MONTH field quirks)
+ *  - MONTHS → [java.util.Calendar.MONTH] += value
+ *  - YEARS  → [java.util.Calendar.YEAR] += value
+ *
+ * Persisted as the enum name (TEXT), same as the other subscription enums.
+ */
+enum class ReminderIntervalUnit {
+    DAYS,
+    WEEKS,
+    MONTHS,
+    YEARS;
+
+    /**
+     * Advance [calendar] by [value] periods of this unit. WEEKS is expressed
+     * as value × 7 days so all units go through plain Calendar.add — no
+     * WEEK_OF_MONTH handling, DST-safe on the day-based units.
+     */
+    fun addTo(calendar: java.util.Calendar, value: Int) {
+        when (this) {
+            DAYS -> calendar.add(java.util.Calendar.DAY_OF_MONTH, value)
+            WEEKS -> calendar.add(java.util.Calendar.DAY_OF_MONTH, value * 7)
+            MONTHS -> calendar.add(java.util.Calendar.MONTH, value)
+            YEARS -> calendar.add(java.util.Calendar.YEAR, value)
+        }
+    }
 }
 
 /**
@@ -426,7 +483,8 @@ fun Subscription.isRemindersEnabled(): Boolean {
 
 /**
  * True when this subscription uses the PERIODIC reminder model: an INDEFINITE
- * contract with a positive [reminderIntervalMonths] and reminders enabled.
+ * contract with a positive [Subscription.reminderIntervalValue] and reminders
+ * enabled. The interval unit is [Subscription.reminderIntervalUnit].
  *
  * This is the gate the scheduler/workers use to route a subscription onto the
  * periodic path instead of the legacy single-trigger path. It deliberately does
@@ -440,14 +498,15 @@ fun Subscription.isRemindersEnabled(): Boolean {
 fun Subscription.hasPeriodicReminders(): Boolean {
     return remindersEnabled &&
         contractDurationType == ContractDurationType.INDEFINITE &&
-        (reminderIntervalMonths ?: 0) > 0
+        (reminderIntervalValue ?: 0) > 0
 }
 
 /**
  * The trigger DAY for the periodic reminder model (INDEFINITE contracts with a
- * positive [reminderIntervalMonths]): the next anniversary of [startDate]
- * (start-of-day, advanced by whole calendar months via Calendar.add until the
- * trigger day falls on today or later) minus [reminderDaysBefore] days.
+ * positive [Subscription.reminderIntervalValue] in [Subscription.reminderIntervalUnit]
+ * units): the next anniversary of [startDate] (start-of-day, advanced by whole
+ * calendar periods via Calendar.add until the trigger day falls on today or
+ * later) minus [reminderDaysBefore] days.
  *
  * Returns null when the subscription is not on the periodic path (see
  * [hasPeriodicReminders]). The reminder TIME ([reminderTimeHour]) and the
@@ -456,21 +515,25 @@ fun Subscription.hasPeriodicReminders(): Boolean {
  * the day.
  *
  * DST-safe: [DateUtils.startOfDay] normalizes both the anchor and the result,
- * and all shifts go through Calendar arithmetic — never raw millisecond math.
+ * and all shifts go through [ReminderIntervalUnit.addTo] (Calendar arithmetic)
+ * — never raw millisecond math. Each loop iteration advances by at least one
+ * day (the interval value is positive), so the loop always terminates.
  */
 fun Subscription.getPeriodicReminderTriggerDayMillis(): Long? {
     if (!hasPeriodicReminders()) return null
-    val interval = reminderIntervalMonths ?: return null
+    val value = reminderIntervalValue ?: return null
+    val unit = reminderIntervalUnit
     val today = DateUtils.startOfDay(System.currentTimeMillis())
     val cal = java.util.Calendar.getInstance().apply {
         timeInMillis = DateUtils.startOfDay(startDate)
     }
     var anniversary = cal.timeInMillis
-    // Advance whole calendar months until the trigger day (anniversary minus
-    // reminderDaysBefore) is today or later. Calendar.add(MONTH) handles
-    // month-length and DST differences correctly.
+    // Advance whole calendar periods (day/week/month/year depending on the
+    // unit) until the trigger day (anniversary minus reminderDaysBefore) is
+    // today or later. Calendar.add handles month-length and DST differences
+    // correctly.
     while (DateUtils.shiftDays(anniversary, -reminderDaysBefore) < today) {
-        cal.add(java.util.Calendar.MONTH, interval)
+        unit.addTo(cal, value)
         anniversary = cal.timeInMillis
     }
     return DateUtils.shiftDays(anniversary, -reminderDaysBefore)
@@ -483,7 +546,7 @@ fun Subscription.getPeriodicReminderTriggerDayMillis(): Long? {
  * Two branches, mirroring the two reminder models:
  *
  *  - PERIODIC model ([hasPeriodicReminders]: INDEFINITE contract with a positive
- *    [reminderIntervalMonths]): always active. The trigger day returned by
+ *    [Subscription.reminderIntervalValue]): always active. The trigger day returned by
  *    [getPeriodicReminderTriggerDayMillis] is re-armed to today-or-later (the
  *    scheduler advances whole intervals until the trigger falls on today or
  *    later), so a periodic subscription is never "expired" and snooze/cancel

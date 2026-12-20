@@ -379,6 +379,7 @@ object BackupManager {
     // ── Mapping helpers ────────────────────────────────────────────
 
     // internal (not private) so unit tests can verify the mapping directly.
+    @Suppress("DEPRECATION")
     internal fun Subscription.toBackupDto() = SubscriptionBackupDto(
         id = id,
         name = name,
@@ -404,7 +405,11 @@ object BackupManager {
         reminderDaysBefore = reminderDaysBefore,
         reminderTimeHour = reminderTimeHour,
         // Periodic reminder interval (INDEFINITE contracts); null = legacy behavior.
-        reminderIntervalMonths = reminderIntervalMonths
+        // The deprecated months alias is mirrored for old app versions; the new
+        // generalized value/unit pair is the source of truth.
+        reminderIntervalMonths = reminderIntervalMonths,
+        reminderIntervalValue = reminderIntervalValue,
+        reminderIntervalUnit = reminderIntervalUnit.name
     )
 
     private fun SubscriptionEvent.toBackupDto() = SubscriptionEventBackupDto(
@@ -438,6 +443,7 @@ object BackupManager {
 
     /** Map a validated backup DTO to an entity. Throws on unparseable enums. */
     // internal (not private) so unit tests can verify the mapping directly.
+    @Suppress("DEPRECATION")
     internal fun SubscriptionBackupDto.toEntity() = Subscription(
         id = id,
         name = name,
@@ -460,6 +466,13 @@ object BackupManager {
         reminderDaysBefore = reminderDaysBefore.coerceAtLeast(0),
         reminderTimeHour = reminderTimeHour.coerceIn(0, 23),
         // Non-positive or absent interval → null (no periodic reminders).
+        // The new value/unit pair is the source of truth; when absent (old
+        // backups), the deprecated months alias is mirrored into it. Unknown
+        // unit strings fall back to MONTHS.
+        reminderIntervalValue = reminderIntervalValue?.takeIf { it > 0 }
+            ?: reminderIntervalMonths?.takeIf { it > 0 },
+        reminderIntervalUnit = ReminderIntervalUnit.entries.find { it.name == reminderIntervalUnit }
+            ?: ReminderIntervalUnit.MONTHS,
         reminderIntervalMonths = reminderIntervalMonths?.takeIf { it > 0 }
     )
 

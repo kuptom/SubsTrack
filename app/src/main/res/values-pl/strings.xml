@@ -92,6 +92,11 @@ Dodaj pierwszą, dotykając przycisku poniżej.</string>
     <string name="payment_frequency_weekly">Tygodniowo</string>
     <string name="payment_frequency_monthly">Miesięcznie</string>
     <string name="payment_frequency_yearly">Rocznie</string>
+    <string name="form_payment_card_title">Płatność</string>
+    <string name="form_payment_card_helper">Ile i jak często płacisz</string>
+    <string name="form_contract_card_title">Umowa</string>
+    <string name="form_contract_card_helper">Kiedy umowa się kończy</string>
+    <string name="contract_ends_in">Wygasa za…</string>
 
     <!-- Contract duration -->
     <string name="contract_duration">Czas trwania umowy</string>
@@ -190,13 +195,6 @@ Dodaj pierwszą, dotykając przycisku poniżej.</string>
     <!-- Settings Screen -->
     <string name="settings_reminder_history">Historia przypomnień</string>
     <string name="settings_history_desc">Zobacz historię zdarzeń subskrypcji</string>
-    <string name="settings_test_notification">Testowe powiadomienie</string>
-    <string name="settings_test_notification_desc">Pokazuje testowe powiadomienie, aby sprawdzić, czy działa</string>
-    <string name="settings_sending_test_notification">Wysyłanie testowego powiadomienia...</string>
-    <string name="settings_notification_sent">Powiadomienie wysłane ✓</string>
-    <string name="settings_notification_error">Błąd: %s</string>
-    <string name="settings_test_notification_title">🧪 TEST — to jest testowe przypomnienie</string>
-    <string name="settings_test_notification_body">Tak będą wyglądać powiadomienia przypomnień.</string>
 
     <!-- Reminder status / CTA -->
     <string name="reminder_sent">PRZYPOMNIENIE WYSŁANE</string>
@@ -266,6 +264,9 @@ Dodaj pierwszą, dotykając przycisku poniżej.</string>
     <string name="filter_title">Filtr</string>
     <string name="filter_all">Wszystko</string>
     <string name="filter_currency_title">Waluta</string>
+    <string name="filter_expiry_title">Ważność</string>
+    <string name="filter_expiring_soon">Kończy się za 7 dni</string>
+    <string name="filter_expired">Wygasło</string>
     <string name="filter_empty_title">Żadne subskrypcje nie pasują do filtra</string>
     <string name="filter_reset">Zresetuj filtr</string>
     <string name="sort_section_title">Sortuj</string>
@@ -294,6 +295,7 @@ Dodaj pierwszą, dotykając przycisku poniżej.</string>
 
     <!-- Money input -->
     <string name="money_change_currency">Zmień walutę, obecnie %1$s</string>
+    <string name="accessibility_selected">Wybrano</string>
 
     <!-- Notification group and summary -->
     <string name="notification_more_count">+%d więcej</string>
@@ -452,6 +454,10 @@ Odnow je teraz lub anuluj, aby uniknąć niechcianych opłat.</string>
     <string name="back_button">Wstecz</string>
     <string name="date_selection_title">Wybierz datę</string>
     <string name="date_picker_title">Wybierz datę</string>
+    <string name="date_picker_out_of_range">Ta data jest poza dozwolonym zakresem.</string>
+
+    <string name="calendar_prev_month">Poprzedni miesiąc</string>
+    <string name="calendar_next_month">Następny miesiąc</string>
     <string name="service_selected_placeholder">Wybierz usługę...</string>
     <string name="open_picker">Otwórz wybór</string>
     <string name="service_and_icon">Usługa i ikona</string>
@@ -534,4 +540,104 @@ Ten plik zawiera dane osobowe. Przechowuj go bezpiecznie.</string>
     <string name="backup_version_unknown">nieznana</string>
     <string name="backup_error_could_not_read_file">Nie można odczytać pliku: %1$s</string>
     <string name="backup_error_validation_failed">walidacja kopii zapasowej nie powiodła się</string>
+    <string name="selection_cancel">Wyczyść zaznaczenie</string>
+    <plurals name="selection_count">
+        <item quantity="one">%1$d usługa zaznaczona</item>
+        <item quantity="few">%1$d usługi zaznaczone</item>
+        <item quantity="many">%1$d usług zaznaczonych</item>
+    </plurals>
+    <string name="selection_select_all">Zaznacz wszystko</string>
+    <string name="bulk_suspend">Wstrzymaj</string>
+    <string name="bulk_terminate">Zakończ</string>
+    <string name="bulk_resume">Aktywuj</string>
+    <string name="bulk_restore">Przywróć</string>
+    <string name="bulk_delete">Usuń</string>
+    <plurals name="bulk_delete_confirm">
+        <item quantity="one">Usunąć %1$d usługę?</item>
+        <item quantity="few">Usunąć %1$d usługi?</item>
+        <item quantity="many">Usunąć %1$d usług?</item>
+    </plurals>
+    <plurals name="bulk_suspended">
+        <item quantity="one">%1$d usługa wstrzymana</item>
+        <item quantity="few">%1$d usługi wstrzymane</item>
+        <item quantity="many">%1$d usług wstrzymanych</item>
+    </plurals>
+    <plurals name="bulk_terminated">
+        <item quantity="one">%1$d usługa zakończona</item>
+        <item quantity="few">%1$d usługi zakończone</item>
+        <item quantity="many">%1$d usług zakończonych</item>
+    </plurals>
+    <plurals name="bulk_activated">
+        <item quantity="one">%1$d usługa aktywowana</item>
+        <item quantity="few">%1$d usługi aktywowane</item>
+        <item quantity="many">%1$d usług aktywowanych</item>
+    </plurals>
+    <plurals name="bulk_restored">
+        <item quantity="one">%1$d usługa przywrócona</item>
+        <item quantity="few">%1$d usługi przywrócone</item>
+        <item quantity="many">%1$d usług przywróconych</item>
+    </plurals>
+    <plurals name="bulk_deleted">
+        <item quantity="one">%1$d usługa usunięta</item>
+        <item quantity="few">%1$d usługi usunięte</item>
+        <item quantity="many">%1$d usług usuniętych</item>
+    </plurals>
+    <string name="preset_week">1 tydzień</string>
+    <string name="preset_month">1 miesiąc</string>
+    <string name="reminder_card_title_finite">Przypomnienie przed końcem umowy</string>
+    <string name="reminder_card_title_indefinite">Okresowe przypomnienie — przedłuż lub wypowiedz</string>
+    <string name="reminder_why_finite">Zdążysz zdecydować: przedłuż lub wypowiedz, zanim subskrypcja się zakończy.</string>
+    <string name="reminder_why_indefinite">Subskrypcja trwa bezterminowo. Przypominaj w regularnych odstępach czasu, czy kontynuować, czy wypowiedzieć.</string>
+    <string name="reminder_when_header">KIEDY PRZYPOMNIEĆ</string>
+    <string name="reminder_time_header">GODZINA PRZYPOMNIENIA</string>
+    <string name="reminder_custom_ellipsis">Niestandardowe…</string>
+    <string name="reminder_chip_7_days">7 dni</string>
+    <string name="reminder_chip_3_months">3 miesiące</string>
+    <string name="reminder_chip_6_months">6 miesięcy</string>
+    <string name="reminder_chip_1_year">1 rok</string>
+    <string name="reminder_unit_days">dni</string>
+    <string name="reminder_unit_weeks">tygodni</string>
+    <string name="reminder_unit_months">miesięcy</string>
+    <string name="reminder_unit_years">lat</string>
+    <string name="reminder_interval_value_label">Wartość</string>
+    <!-- Suwak wyprzedzenia końca umowy -->
+    <string name="reminder_slider_ended">Umowa kończy się dzisiaj lub już wygasła — przypomnienie nie może już zostać zaplanowane.</string>
+    <string name="reminder_slider_today">dzisiaj</string>
+    <string name="reminder_slider_full">Przypomnienie: %1$s (%2$s)</string>
+    <plurals name="reminder_slider_ends_in">
+        <item quantity="one">%d dzień przed końcem</item>
+        <item quantity="few">%d dni przed końcem</item>
+        <item quantity="many">%d dni przed końcem</item>
+        <item quantity="other">%d dni przed końcem</item>
+    </plurals>
+    <string name="reminder_slider_end_day">Przypomnienie: %1$s (data zakończenia umowy)</string>
+    <string name="reminder_preview">Przypomnienie nadejdzie %1$s o %2$s</string>
+    <string name="settings_about_title">O aplikacji</string>
+    <string name="settings_about_version">Wersja %1$s (%2$d)</string>
+    <string name="settings_about_github">Repozytorium GitHub</string>
+    <string name="settings_about_github_desc">Zobacz kod źródłowy projektu</string>
+    <string name="settings_about_license">Licencja</string>
+    <string name="settings_about_license_desc">Licencja MIT</string>
+    <string name="settings_about_privacy">Polityka prywatności</string>
+    <string name="settings_about_privacy_desc">Jak przetwarzamy Twoje dane</string>
+    <string name="settings_about_share">Udostępnij aplikację</string>
+    <string name="settings_about_share_desc">Poleć SubsTrack znajomym przez F-Droid</string>
+    <string name="settings_about_no_app">Brak aplikacji do otwarcia</string>
+    <string name="settings_about_version_copied">Wersja skopiowana</string>
+    <string name="settings_about_copyright">© 2026 Współtwórcy SubsTrack · Licencja MIT</string>
+    <string name="settings_donation_title">Wspieraj rozwój</string>
+    <string name="settings_donation_desc">Jeśli SubsTrack jest przydatny, rozważ darowiznę w kryptowalucie</string>
+    <string name="settings_donation_btc_title">Bitcoin</string>
+    <string name="settings_donation_btc_desc">On-chain BTC</string>
+    <string name="settings_donation_ln_title">Lightning</string>
+    <string name="settings_donation_ln_desc">Płatność przez adres LN (np. Cake Wallet)</string>
+    <string name="settings_donation_ltc_title">Litecoin</string>
+    <string name="settings_donation_ltc_desc">Standardowy adres LTC</string>
+    <string name="settings_donation_ltc_mweb_title">Litecoin (MWEB)</string>
+    <string name="settings_donation_ltc_mweb_desc">Zaawansowane: poufny adres MWEB</string>
+    <string name="settings_donation_xmr_title">Monero</string>
+    <string name="settings_donation_xmr_desc">Prywatny, anonimowy adres</string>
+    <string name="settings_donation_copy">Kopiuj adres</string>
+    <string name="settings_donation_copied">Adres skopiowany</string>
+    <string name="settings_donation_qr_description">Kod QR darowizny</string>
 </resources>

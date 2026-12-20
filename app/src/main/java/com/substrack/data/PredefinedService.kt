@@ -13,14 +13,14 @@ sealed class PredefinedService(
     object Spotify : PredefinedService("Spotify", "ic_service_spotify")
     object YouTube : PredefinedService("YouTube", "ic_service_youtube")
     object AmazonPrimeVideo : PredefinedService("Amazon Prime Video", "ic_service_amazonprimevideo")
-    object DisneyPlus : PredefinedService("Disney+", "ic_service_apple")
+    object DisneyPlus : PredefinedService("Disney+", "ic_service_disneyplus")
     object HBOmax : PredefinedService("HBO Max", "ic_service_hbo")
     object ParamountPlus : PredefinedService("Paramount+", "ic_service_paramountplus")
     object Hulu : PredefinedService("Hulu", "ic_service_hulu")
 
     // ── Music / Audio ────────────────────────────────────────────────────────────
 
-    object AppleMusic : PredefinedService("Apple Music", "ic_service_applepodcasts")
+    object AppleMusic : PredefinedService("Apple Music", "ic_service_applemusic")
     object Deezer : PredefinedService("Deezer", "ic_service_deezer")
     object Tidal : PredefinedService("Tidal", "ic_service_tidal")
     object YouTubeMusic : PredefinedService("YouTube Music", "ic_service_youtubemusic")
@@ -36,12 +36,12 @@ sealed class PredefinedService(
     object Steam : PredefinedService("Steam", "ic_service_steam")
     object XboxGamePass : PredefinedService("Xbox Game Pass", "ic_service_xboxgamepass")
     object PlayStationPlus : PredefinedService("PlayStation Plus", "ic_service_playstation")
-    object NintendoSwitchOnline : PredefinedService("Nintendo Switch Online", "ic_service_steam")
+    object NintendoSwitchOnline : PredefinedService("Nintendo Switch Online", "ic_service_nintendoswitch")
 
     // ── Cloud / Productivity ─────────────────────────────────────────────────────
 
     object GoogleOne : PredefinedService("Google One", "ic_service_googleone")
-    object IcloudPlus : PredefinedService("iCloud+", "ic_service_apple")
+    object IcloudPlus : PredefinedService("iCloud+", "ic_service_icloud")
     object Microsoft365 : PredefinedService("Microsoft 365", "ic_service_microsoft365")
     object AdobeCreativeCloud : PredefinedService("Adobe Creative Cloud", "ic_service_adobecreativecloud")
     object AppleTVPlus : PredefinedService("Apple TV+", "ic_service_appletv")
@@ -82,8 +82,9 @@ sealed class PredefinedService(
         private const val FALLBACK_EMOJI = "🔔"
 
         /**
-         * Emoji for predefined service icon keys. Some keys are shared between services
-         * (e.g. ic_service_apple for Disney+ and iCloud+), so the mapping is approximate.
+         * Emoji for predefined service icon keys. Legacy keys (e.g. ic_service_apple,
+         * ic_service_applepodcasts, ic_service_steam) are kept for backward compatibility
+         * with existing DB records, so the mapping remains approximate for old data.
          */
         private val iconEmojis: Map<String, String> = mapOf(
             "ic_service_netflix" to "🎬",
@@ -107,7 +108,11 @@ sealed class PredefinedService(
             "ic_service_googleone" to "☁️",
             "ic_service_microsoft365" to "📄",
             "ic_service_adobecreativecloud" to "🎨",
-            "ic_service_appletv" to "📺"
+            "ic_service_appletv" to "📺",
+            "ic_service_disneyplus" to "🏰",
+            "ic_service_icloud" to "☁️",
+            "ic_service_nintendoswitch" to "🎮",
+            "ic_service_applemusic" to "🎵"
         )
 
         /**

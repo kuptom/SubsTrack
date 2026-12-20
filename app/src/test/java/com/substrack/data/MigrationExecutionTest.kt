@@ -471,13 +471,14 @@ class MigrationExecutionTest {
     // ------------------------------------------------------------------
 
     @Test
-    fun `migrations 15-16 16-17 17-18 18-19 19-20 are exposed on the companion object`() {
+    fun `migrations 15-16 16-17 17-18 18-19 19-20 20-21 are exposed on the companion object`() {
         val versions = companionMigrations().map { it.startVersion to it.endVersion }.toSet()
         assertTrue("MIGRATION_15_16 missing", 15 to 16 in versions)
         assertTrue("MIGRATION_16_17 missing", 16 to 17 in versions)
         assertTrue("MIGRATION_17_18 missing", 17 to 18 in versions)
         assertTrue("MIGRATION_18_19 missing", 18 to 19 in versions)
         assertTrue("MIGRATION_19_20 missing", 19 to 20 in versions)
+        assertTrue("MIGRATION_20_21 missing", 20 to 21 in versions)
     }
 
     /**
@@ -511,7 +512,7 @@ class MigrationExecutionTest {
     }
 
     @Test
-    fun `MIGRATIONS array registered with the database builder contains migrations 15-20`() {
+    fun `MIGRATIONS array registered with the database builder contains migrations 15-21`() {
         val array = readMigrationsArray()
         assertNotNull(
             "The private MIGRATIONS array must be readable via reflection " +
@@ -535,16 +536,17 @@ class MigrationExecutionTest {
         assertTrue("MIGRATION_17_18 must be registered in MIGRATIONS", 17 to 18 in versions)
         assertTrue("MIGRATION_18_19 must be registered in MIGRATIONS", 18 to 19 in versions)
         assertTrue("MIGRATION_19_20 must be registered in MIGRATIONS", 19 to 20 in versions)
+        assertTrue("MIGRATION_20_21 must be registered in MIGRATIONS", 20 to 21 in versions)
 
-        // 2. The array covers versions 15..20 contiguously as its last entries:
-        //    15→16, 16→17, 17→18, 18→19, 19→20 in order, each exactly once.
-        val tail = registered.takeLast(5).map { it.startVersion to it.endVersion }
+        // 2. The array covers versions 15..21 contiguously as its last entries:
+        //    15→16, 16→17, 17→18, 18→19, 19→20, 20→21 in order, each exactly once.
+        val tail = registered.takeLast(6).map { it.startVersion to it.endVersion }
         assertEquals(
-            "The last five entries of MIGRATIONS must be 15→16, 16→17, 17→18, 18→19, 19→20 in order",
-            listOf(15 to 16, 16 to 17, 17 to 18, 18 to 19, 19 to 20),
+            "The last six entries of MIGRATIONS must be 15→16, 16→17, 17→18, 18→19, 19→20, 20→21 in order",
+            listOf(15 to 16, 16 to 17, 17 to 18, 18 to 19, 19 to 20, 20 to 21),
             tail
         )
-        for (v in 15 until 20) {
+        for (v in 15 until 21) {
             assertEquals(
                 "Version step $v→${v + 1} must appear exactly once in MIGRATIONS",
                 1, registered.count { it.startVersion == v && it.endVersion == v + 1 }
@@ -856,6 +858,148 @@ class MigrationExecutionTest {
                 val a = afterSubs[i]
                 for (column in b.keys) {
                     assertEquals("Column '$column' of row ${b["id"]} must survive 19→20", b[column], a[column])
+                }
+            }
+
+            assertEquals(emptyList<String>(), foreignKeyCheckViolations(conn))
+            integrityOk(conn)
+        } finally {
+            conn.close()
+        }
+    }
+
+    /**
+     * v20 fixtures for the 20→21 migration: rows carrying the deprecated
+     * reminder_interval_months alias (values, NULLs, edge magnitudes) plus the
+     * v19-era NOT NULL reminder columns that the v20 createSql requires
+     * explicitly (no DEFAULT clauses in exported Room schema).
+     */
+    private fun insertV20IntervalFixtures(conn: Connection) {
+        val sql = "INSERT INTO subscriptions (id, name, payment_amount, status, start_date, " +
+            "payment_frequency, contract_duration_type, contract_duration_value, contract_end_date, " +
+            "icon, currency, dismissed_until, last_notified_date, reminders_enabled, " +
+            "reminder_type, custom_reminder_days, reminder_days_before, reminder_time_hour, " +
+            "reminder_interval_months) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        // id → legacy months alias value (null = no periodic reminder)
+        val rows = listOf(
+            Triple(1L, "Služba měsíční", 3L),
+            Triple(2L, "Služba bez intervalu", null),
+            Triple(3L, "Služba roční", 12L),
+            Triple(4L, "Služba jednorázová", 1L)
+        )
+        conn.prepareStatement(sql).use { st ->
+            for ((id, name, months) in rows) {
+                st.setLong(1, id)
+                st.setString(2, name)
+                st.setDouble(3, 100.0)
+                st.setString(4, "ACTIVE")
+                st.setLong(5, 1700000000000L)
+                st.setString(6, "MONTHLY")
+                st.setString(7, "INDEFINITE")
+                st.setLong(8, 1L)
+                st.setNull(9, Types.INTEGER)
+                st.setString(10, "")
+                st.setString(11, "CZK")
+                st.setNull(12, Types.INTEGER)
+                st.setNull(13, Types.INTEGER)
+                st.setLong(14, 1L)
+                st.setString(15, "CUSTOM")
+                st.setNull(16, Types.INTEGER)
+                st.setLong(17, 14L)
+                st.setLong(18, 12L)
+                if (months == null) st.setNull(19, Types.INTEGER) else st.setLong(19, months)
+                st.executeUpdate()
+            }
+        }
+    }
+
+    @Test
+    fun `MIGRATION_20_21 adds interval value-unit columns, backfills months alias, defaults unit to MONTHS`() {
+        val conn = buildDbFromSchema(20)
+        try {
+            insertV20IntervalFixtures(conn)
+            val beforeSubs = rowsAsMaps(conn, "subscriptions", "id")
+            assertEquals(4, beforeSubs.size)
+            assertFalse(
+                "20 schema must not have reminder_interval_value yet",
+                tableInfo(conn, "subscriptions").any { it.name == "reminder_interval_value" }
+            )
+            assertFalse(
+                "20 schema must not have reminder_interval_unit yet",
+                tableInfo(conn, "subscriptions").any { it.name == "reminder_interval_unit" }
+            )
+
+            runMigration(conn, migration(20, 21))
+
+            // 1. Final table shape matches the 21.json schema. NOTE: compared
+            //    per-column (name/type/NOT NULL), NOT positionally — the
+            //    migration ADDs reminder_interval_value/unit AFTER the existing
+            //    reminder_interval_months, while the exported 21.json lists the
+            //    entity fields in declaration order (value, unit, months).
+            //    Room binds by column NAME, so the ordering difference is
+            //    cosmetic; positional equality would falsely fail here.
+            val schema21 = loadSchema(21)
+            val entity21 = schema21.database.entities.first { it.tableName == "subscriptions" }
+            val actualCols = tableInfo(conn, "subscriptions")
+            assertEquals(
+                "Column set of 'subscriptions' must match 21.json",
+                entity21.fields.map { it.columnName }.toSet(), actualCols.map { it.name }.toSet()
+            )
+            entity21.fields.forEach { f ->
+                val a = actualCols.first { it.name == f.columnName }
+                assertEquals("Column '${f.columnName}' declared type", f.affinity, a.type)
+                assertEquals("Column '${f.columnName}' NOT NULL", f.notNull, a.notNull)
+            }
+            assertTableMatchesSchema(conn, 21, "subscription_events")
+
+            val valueCol = tableInfo(conn, "subscriptions").first { it.name == "reminder_interval_value" }
+            assertFalse("reminder_interval_value must be nullable", valueCol.notNull)
+            val unitCol = tableInfo(conn, "subscriptions").first { it.name == "reminder_interval_unit" }
+            assertTrue("reminder_interval_unit must be NOT NULL", unitCol.notNull)
+
+            // 2. The deprecated months column is KEPT (transition alias).
+            assertTrue(
+                "reminder_interval_months must survive as the deprecated alias",
+                tableInfo(conn, "subscriptions").any { it.name == "reminder_interval_months" }
+            )
+
+            // 3. Backfill: reminder_interval_value mirrors reminder_interval_months
+            //    for every row that had one; NULL stays NULL; unit is always MONTHS.
+            val expectedValues = mapOf(1L to 3L, 2L to null, 3L to 12L, 4L to 1L)
+            conn.createStatement().use { st ->
+                val rs = st.executeQuery(
+                    "SELECT id, reminder_interval_value, reminder_interval_unit, reminder_interval_months " +
+                        "FROM subscriptions ORDER BY id"
+                )
+                while (rs.next()) {
+                    val id = rs.getLong(1)
+                    val expected = expectedValues[id]
+                    val actual = rs.getObject(2)
+                    // sqlite-jdbc may return Integer for small INTEGER values —
+                    // normalize numerically (same caveat as the other tests).
+                    if (expected == null) {
+                        assertNull("reminder_interval_value for id=$id must stay NULL", actual)
+                    } else {
+                        assertEquals("reminder_interval_value for id=$id must be backfilled from months alias", expected.toLong(), (actual as Number).toLong())
+                    }
+                    assertEquals("reminder_interval_unit for id=$id must default to MONTHS", "MONTHS", rs.getString(3))
+                    val alias = rs.getObject(4)
+                    if (expected == null) {
+                        assertNull("reminder_interval_months alias for id=$id must stay NULL", alias)
+                    } else {
+                        assertEquals("reminder_interval_months alias for id=$id must be untouched", expected, (alias as Number).toLong())
+                    }
+                }
+            }
+
+            // 4. Existing data untouched apart from the new columns.
+            val afterSubs = rowsAsMaps(conn, "subscriptions", "id")
+            assertEquals(4, afterSubs.size)
+            for (i in beforeSubs.indices) {
+                val b = beforeSubs[i]
+                val a = afterSubs[i]
+                for (column in b.keys) {
+                    assertEquals("Column '$column' of row ${b["id"]} must survive 20→21", b[column], a[column])
                 }
             }
 

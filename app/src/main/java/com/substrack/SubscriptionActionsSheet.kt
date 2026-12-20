@@ -36,6 +36,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -476,7 +477,8 @@ private fun snoozeAndReschedule(
         onDismiss()
         val result = snackbarHostState.showSnackbar(
             message = snackbarMessage,
-            actionLabel = context.getString(R.string.snackbar_undo)
+            actionLabel = context.getString(R.string.snackbar_undo),
+            duration = SnackbarDuration.Short
         )
         if (result == SnackbarResult.ActionPerformed) {
             // Undo: restore the dismissedUntil and lastNotifiedDate fields the snooze

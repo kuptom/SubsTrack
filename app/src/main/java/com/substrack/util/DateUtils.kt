@@ -27,7 +27,12 @@ object DateUtils {
         }.timeInMillis
     }
 
-    /** Convert a local timestamp to the UTC-midnight millis representing the same calendar day (for Compose DatePicker). */
+    /**
+     * Convert a local timestamp to the UTC-midnight millis representing the same
+     * calendar day. Legacy: was needed by the Material 3 DatePicker, which the
+     * app replaced with [com.substrack.ui.form.MonthGridCalendar] — kept only
+     * because DateUtilsToUtcMillisTest still pins its behavior.
+     */
     fun toUtcMillis(localMillis: Long): Long {
         val local = Calendar.getInstance().apply { timeInMillis = localMillis }
         return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
@@ -37,8 +42,10 @@ object DateUtils {
     }
 
     /**
-     * Normalize a UTC-midnight timestamp (e.g. from the Compose DatePicker) to LOCAL
-     * midnight, preserving the picked calendar day regardless of device timezone.
+     * Normalize a UTC-midnight timestamp to LOCAL midnight, preserving the picked
+     * calendar day regardless of device timezone. Legacy counterpart of
+     * [toUtcMillis] — kept only because DateUtilsToUtcMillisTest still pins its
+     * behavior; the app no longer produces UTC-midnight timestamps.
      */
     fun startOfDayFromUtc(millis: Long): Long {
         val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = millis }
