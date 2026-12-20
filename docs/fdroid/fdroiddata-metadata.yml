@@ -1,0 +1,37 @@
+# F-Droid metadata for SubsTrack — file to submit as
+# metadata/com.substrack.yml in the fdroid/fdroiddata repository.
+# Author: Tomáš Kupec (GitHub: kuptom)
+#
+# Notes:
+# - Localized store listing (titles, descriptions, icon, screenshots) is in
+#   fastlane/metadata/ in the source repo (cs-CZ, en-US + more).
+# - versionName/versionCode are computed from gradle.properties in
+#   app/build.gradle.kts, so regex update checks cannot extract them;
+#   UpdateCheckMode is Static and new Builds entries are added per release.
+# - The Gradle signing config is only applied when a keystore file is present.
+#   The F-Droid build environment has no keystore, so the build produces an
+#   unsigned release APK, which F-Droid signs with its own key.
+# - No AntiFeatures: no ads, no tracking, no network permissions, no
+#   proprietary dependencies.
+
+Categories:
+  - Finance Manager
+
+License: MIT
+
+AuthorName: Tomáš Kupec
+AuthorWebSite: https://github.com/kuptom
+
+SourceCode: https://github.com/kuptom/SubsTrack
+IssueTracker: https://github.com/kuptom/SubsTrack/issues
+
+RepoType: git
+Repo: https://github.com/kuptom/SubsTrack
+
+UpdateCheckMode: Static
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1000000
+    commit: 6583f3faaba176d5eb9862f59311b1d12963e163
+    gradle: 'yes'

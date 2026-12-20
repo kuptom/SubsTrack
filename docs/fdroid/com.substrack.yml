@@ -21,12 +21,12 @@
 #   build produces an unsigned release APK, which F-Droid signs with its own
 #   key.
 # - commit: below is the full hash of the source snapshot to build (the spec
-#   requires a hash, not a tag name).
-
-AntiFeatures: []
+#   requires a hash, not a tag name). This is the commit tagged v1.0.0.
+# - AntiFeatures: omitted entirely — the app has none (no ads, no tracking,
+#   no proprietary dependencies, no network permissions).
 
 Categories:
-  - Money
+  - Finance Manager
 
 License: MIT
 
@@ -44,5 +44,5 @@ UpdateCheckMode: Static
 Builds:
   - versionName: 1.0.0
     versionCode: 1000000
-    commit: c443cdea9eddb7e08e23c76c55d52b90317f226b
+    commit: 6583f3faaba176d5eb9862f59311b1d12963e163
     gradle: 'yes'
