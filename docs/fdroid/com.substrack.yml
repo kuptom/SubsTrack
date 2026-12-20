@@ -44,5 +44,5 @@ UpdateCheckMode: Static
 Builds:
   - versionName: 1.0.0
     versionCode: 1000000
-    commit: 815ad5088cb38d1e43325ca1284360882b0cf1b5
+    commit: c443cdea9eddb7e08e23c76c55d52b90317f226b
     gradle: 'yes'
