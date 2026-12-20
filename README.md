@@ -164,6 +164,26 @@ SubsTrack stores all data locally on your device using Room (SQLite). The app:
 - Requires **no account or sign-in**
 - Stores **no data in the cloud**
 
+## About
+
+SubsTrack is designed, developed, and maintained by **Tomáš Kupec** ([@kuptom](https://github.com/kuptom)).
+
+The app is free and open source (MIT). If you find it useful and would like to support its continued development, consider a donation — there are no ads, tracking, or in-app purchases, so contributions from users are what keeps the project going.
+
+## Donate
+
+Donations are welcome via cryptocurrency (same addresses as in the app's donation sheet):
+
+| Currency | Address |
+|----------|---------|
+| **Bitcoin (BTC)** | `bc1q32nshq5h9emly5xsxzaep2hdekpd3jhaanmqej` |
+| **Lightning** | `substrack@cake.cash` |
+| **Litecoin (LTC)** | `ltc1q050h07p43t5rhsj8c8cj58tkh6687unxauyta2` |
+| **Litecoin MWEB** | `ltcmweb1qqwekxeplfse64l36zfsx7l2vzr3j9ukm733e50t0dlw3awuw5lff7qhes730485u7fx9z8pz0aleus05x8at49rylal9t5ug7yh08d6yyu2afvql` |
+| **Monero (XMR)** | `48Y7dMJsLrWdqZadZofoWhg3d8wUVkRxdDv8F3FpnvxRadtyPapRsUpf4KSuDQJcEaZX2MvhV1nSFApzu4EjJGEpMjaG5MY` |
+
+QR codes for BTC, LTC, and XMR are available in the app under **Settings → Donate**.
+
 ## License
 
 This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
