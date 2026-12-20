@@ -598,4 +598,8 @@ This file contains personal data. Keep it safe.</string>
     <string name="settings_donation_copy">Copy address</string>
     <string name="settings_donation_copied">Address copied</string>
     <string name="settings_donation_qr_description">Donation QR code</string>
+    <!-- Notification permission banner (API 33+) -->
+    <string name="notification_banner_title">Notifications are turned off</string>
+    <string name="notification_banner_message">Renewal reminders won\'t arrive while notifications are disabled.</string>
+    <string name="notification_banner_open_settings">Open settings</string>
 </resources>

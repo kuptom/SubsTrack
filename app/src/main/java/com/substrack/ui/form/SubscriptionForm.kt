@@ -1,5 +1,6 @@
 package com.substrack.ui.form
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,6 +91,12 @@ private fun SubscriptionFormModal(
     onDismiss: () -> Unit,
     onConfirm: (name: String, paymentAmount: Double, paymentFrequency: PaymentFrequency, contractDurationType: ContractDurationType, contractDurationValue: Int, contractEndDate: Long?, startDate: Long, reminderState: ReminderFormState, icon: String, currency: String, remindersEnabled: Boolean) -> Unit
 ) {
+    // System Back closes the modal with the same action as the Cancel button.
+    // This modal is composed after the screen-level BackHandlers (selection
+    // mode, Settings/Backup/History), and the most recently registered enabled
+    // BackHandler wins — so while the modal is open it takes precedence.
+    BackHandler(enabled = true) { onDismiss() }
+
     // rememberSaveable keeps the whole draft across configuration changes and
     // process death (all value types below are auto-savable, enums included).
     var step by rememberSaveable { mutableStateOf(1) }

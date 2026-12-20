@@ -1,8 +1,12 @@
 package com.substrack
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.BackHandler
@@ -42,6 +46,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
@@ -90,6 +96,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -788,11 +795,21 @@ fun SubsTrackScreen(
             }
         },
         content = { padding ->
-            BoxWithConstraints(
+            Column(
                 modifier = modifier
                     .padding(padding)
                     .padding(16.dp)
             ) {
+                // Recovery path for denied POST_NOTIFICATIONS (API 33+): shown
+                // only while the permission is missing, disappears automatically
+                // on resume once the user enables notifications in settings.
+                NotificationPermissionBanner()
+
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
                 if (maxWidth >= 600.dp) {
                     // ── Landscape / tablet: two-pane layout ──
                     // Left: dashboard (fixed ~320dp, scrollable). Right: subscription list.
@@ -871,6 +888,7 @@ fun SubsTrackScreen(
                         )
                     }
                 }
+                }
             }
         }
     )
@@ -888,6 +906,96 @@ fun SubsTrackScreen(
             onClearStatusFilter = onClearStatusFilter,
             onDismiss = { showSortSheet = false }
         )
+    }
+}
+
+// ──── Notification permission recovery (API 33+) ──────────────────────────────
+
+/** True when the app runs on API 33+ and POST_NOTIFICATIONS is not granted. */
+private fun notificationPermissionMissing(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+        PackageManager.PERMISSION_GRANTED
+
+/**
+ * Opens the app's notification settings, falling back to the app details
+ * settings page when the notification-settings intent is unavailable
+ * (rare OEM/legacy devices). Both attempts are wrapped in [runCatching] so a
+ * missing activity can never crash the app.
+ */
+private fun openAppNotificationSettings(context: Context) {
+    val packageName = context.packageName
+    val notificationsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+    }
+    runCatching { context.startActivity(notificationsIntent) }.getOrElse {
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null)
+                )
+            )
+        }
+    }
+}
+
+/**
+ * Persistent recovery banner for denied POST_NOTIFICATIONS (API 33+ only):
+ * explains that renewal reminders will not arrive and offers a shortcut to the
+ * system notification settings. The permission state is re-checked on every
+ * ON_RESUME ([LifecycleResumeEffect]), so the banner disappears automatically
+ * once the user enables notifications and returns to the app.
+ */
+@Composable
+private fun NotificationPermissionBanner(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var permissionMissing by remember { mutableStateOf(notificationPermissionMissing(context)) }
+
+    // Re-check whenever the app returns to the foreground (e.g. after the user
+    // toggles notifications in system settings).
+    LifecycleResumeEffect(Unit) {
+        permissionMissing = notificationPermissionMissing(context)
+        onPauseOrDispose { }
+    }
+
+    if (!permissionMissing) return
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.Warning,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.notification_banner_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = stringResource(R.string.notification_banner_message),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            TextButton(onClick = { openAppNotificationSettings(context) }) {
+                Text(stringResource(R.string.notification_banner_open_settings))
+            }
+        }
     }
 }
 

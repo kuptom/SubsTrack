@@ -587,4 +587,8 @@
     <string name="settings_donation_copy">Copia indirizzo</string>
     <string name="settings_donation_copied">Indirizzo copiato</string>
     <string name="settings_donation_qr_description">Codice QR per la donazione</string>
+    <!-- Notification permission banner (API 33+) -->
+    <string name="notification_banner_title">Le notifiche sono disattivate</string>
+    <string name="notification_banner_message">Finché le notifiche sono disattivate, i promemoria di rinnovo non arriveranno.</string>
+    <string name="notification_banner_open_settings">Apri impostazioni</string>
 </resources>

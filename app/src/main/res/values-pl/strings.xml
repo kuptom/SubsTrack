@@ -640,4 +640,8 @@ Ten plik zawiera dane osobowe. Przechowuj go bezpiecznie.</string>
     <string name="settings_donation_copy">Kopiuj adres</string>
     <string name="settings_donation_copied">Adres skopiowany</string>
     <string name="settings_donation_qr_description">Kod QR darowizny</string>
+    <!-- Notification permission banner (API 33+) -->
+    <string name="notification_banner_title">Powiadomienia są wyłączone</string>
+    <string name="notification_banner_message">Dopóki powiadomienia są wyłączone, przypomnienia o przedłużeniu nie dotrą.</string>
+    <string name="notification_banner_open_settings">Otwórz ustawienia</string>
 </resources>

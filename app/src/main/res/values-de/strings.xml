@@ -595,4 +595,8 @@ Diese Datei enthält personenbezogene Daten. Bewahren Sie sie sicher auf.</strin
     <string name="settings_donation_copy">Adresse kopieren</string>
     <string name="settings_donation_copied">Adresse kopiert</string>
     <string name="settings_donation_qr_description">Spenden-QR-Code</string>
+    <!-- Notification permission banner (API 33+) -->
+    <string name="notification_banner_title">Benachrichtigungen sind deaktiviert</string>
+    <string name="notification_banner_message">Solange Benachrichtigungen deaktiviert sind, können keine Verlängerungserinnerungen zugestellt werden.</string>
+    <string name="notification_banner_open_settings">Einstellungen öffnen</string>
 </resources>

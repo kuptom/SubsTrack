@@ -640,4 +640,8 @@ Tento soubor obsahuje osobní údaje. Uchovávejte ho bezpečně.</string>
     <string name="settings_donation_copy">Kopírovat adresu</string>
     <string name="settings_donation_copied">Adresa zkopírována</string>
     <string name="settings_donation_qr_description">QR kód pro dar</string>
+    <!-- Notification permission banner (API 33+) -->
+    <string name="notification_banner_title">Notifikace jsou vypnuté</string>
+    <string name="notification_banner_message">Dokud jsou notifikace vypnuté, upomínky na obnovu přicházet nebudou.</string>
+    <string name="notification_banner_open_settings">Otevřít nastavení</string>
 </resources>
