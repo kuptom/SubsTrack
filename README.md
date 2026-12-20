@@ -194,3 +194,11 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 - [Room](https://developer.android.com/training/data-storage/room) — SQLite abstraction layer
 - [Material 3](https://m3.material.io/) — Material Design system
 - [WorkManager](https://developer.android.com/topic/libraries/architecture/workmanager) — Background task scheduling
+
+### AI-assisted development
+
+SubsTrack was built with the help of local AI tooling — fully offline, running on the developer's own hardware:
+
+- [AiderDesk](https://github.com/magiksoft/aider-desk) — open-source AI orchestration platform used to steer, review, and coordinate the development
+- [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) — the local LLM that assisted with coding, review, and documentation
+- [shifter-780m](https://github.com/busterwood/shifter-780m) — fast local LLM inference engine (AMD Radeon 780M APU) used to run the model
