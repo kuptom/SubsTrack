@@ -29,43 +29,54 @@ android {
         }
     }
 
+    // Resolve release signing credentials in priority order: CI environment
+    // variables, then gitignored local.properties, then Gradle properties.
+    // Never commit real secrets.
+    val local = Properties()
+    val localFile = rootProject.file("local.properties")
+    if (localFile.exists()) {
+        localFile.inputStream().use { local.load(it) }
+    }
+    fun cred(localKey: String, envName: String, propKey: String): String? {
+        return System.getenv(envName)?.ifBlank { null }?.let { return it }
+            ?: local.getProperty(localKey)?.ifBlank { null }
+            ?: (project.findProperty(propKey)?.toString()?.ifBlank { null })
+    }
+    val releaseStoreFile = file(
+        cred("storeFile", "SUBSTrack_STORE_FILE", "storeFile") ?: "../new_release.jks"
+    )
+
     signingConfigs {
-        // Read signing credentials from the gitignored local.properties (default),
-        // falling back to CI environment variables. Never commit real secrets.
-        val local = Properties()
-        val localFile = rootProject.file("local.properties")
-        if (localFile.exists()) {
-            localFile.inputStream().use { local.load(it) }
-        }
-        fun cred(localKey: String, envName: String, propKey: String): String? {
-            return System.getenv(envName)?.ifBlank { null }?.let { return it }
-                ?: local.getProperty(localKey)?.ifBlank { null }
-                ?: (project.findProperty(propKey)?.toString()?.ifBlank { null })
-        }
-        create("release") {
-            val storeFileProp = cred("storeFile", "SUBSTrack_STORE_FILE", "storeFile") ?: "../new_release.jks"
-            val storePasswordProp = cred("storePassword", "SUBSTrack_STORE_PASSWORD", "storePassword") ?: ""
-            val keyAliasProp = cred("keyAlias", "SUBSTrack_KEY_ALIAS", "keyAlias") ?: "substrack"
-            val keyPasswordProp = cred("keyPassword", "SUBSTrack_KEY_PASSWORD", "keyPassword") ?: ""
+        // Only create the signing config when the keystore file actually exists.
+        // Environments without the keystore (e.g. F-Droid, which applies its own
+        // signing key) then build a plain unsigned release APK instead of failing.
+        if (releaseStoreFile.exists()) {
+            create("release") {
+                val storePasswordProp = cred("storePassword", "SUBSTrack_STORE_PASSWORD", "storePassword") ?: ""
+                val keyAliasProp = cred("keyAlias", "SUBSTrack_KEY_ALIAS", "keyAlias") ?: "substrack"
+                val keyPasswordProp = cred("keyPassword", "SUBSTrack_KEY_PASSWORD", "keyPassword") ?: ""
 
-            // Mask secrets in logs/build output
-            val safeStorePassword = if (storePasswordProp.length <= 4) "<REDACTED>" else storePasswordProp
-            val safeKeyPassword = if (keyPasswordProp.length <= 4) "<REDACTED>" else keyPasswordProp
+                // Mask secrets in logs/build output
+                val safeStorePassword = if (storePasswordProp.length <= 4) "<REDACTED>" else storePasswordProp
+                val safeKeyPassword = if (keyPasswordProp.length <= 4) "<REDACTED>" else keyPasswordProp
 
-            storeFile = file(storeFileProp)
-            storePassword = safeStorePassword
-            keyAlias = keyAliasProp
-            keyPassword = safeKeyPassword
-            enableV1Signing = true
-            enableV2Signing = true
-            enableV3Signing = true
+                storeFile = releaseStoreFile
+                storePassword = safeStorePassword
+                keyAlias = keyAliasProp
+                keyPassword = safeKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
-            signingConfig = signingConfigs.getByName("release")
+            // Apply upstream signing only when a keystore is configured; F-Droid
+            // and other CI environments build the unsigned APK and sign it themselves.
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
