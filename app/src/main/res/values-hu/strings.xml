@@ -571,7 +571,7 @@
     <string name="settings_about_share_desc">Ajánlja a SubsTrack-et ismerőseinek az F-Droidon keresztül</string>
     <string name="settings_about_no_app">Nincs alkalmazás a megnyitáshoz</string>
     <string name="settings_about_version_copied">A verzió másolva</string>
-    <string name="settings_about_copyright">© 2026 SubsTrack közreműködők · MIT licenc</string>
+    <string name="settings_about_copyright">© 2026 Tomáš Kupec · MIT licenc</string>
     <string name="settings_donation_title">Fejlesztés támogatása</string>
     <string name="settings_donation_desc">Ha a SubsTrack hasznos, fontold meg a krypto adományt</string>
     <string name="settings_donation_btc_title">Bitcoin</string>

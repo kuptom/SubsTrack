@@ -571,7 +571,7 @@
     <string name="settings_about_share_desc">Conserva SubsTrack agli amici tramite F-Droid</string>
     <string name="settings_about_no_app">Nessuna app disponibile per aprire</string>
     <string name="settings_about_version_copied">Versione copiata</string>
-    <string name="settings_about_copyright">© 2026 Contributori di SubsTrack · Licenza MIT</string>
+    <string name="settings_about_copyright">© 2026 Tomáš Kupec · Licenza MIT</string>
     <string name="settings_donation_title">Supporta lo sviluppo</string>
     <string name="settings_donation_desc">Se SubsTrack ti è utile, considera una donazione in crypto</string>
     <string name="settings_donation_btc_title">Bitcoin</string>
