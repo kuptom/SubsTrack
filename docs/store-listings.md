@@ -13,13 +13,13 @@ Subscription services are everywhere — streaming, music, cloud storage, softwa
 ### Key Features
 
 - **📊 Dashboard** — Swipe through yearly, monthly, and weekly cost summaries grouped by currency. See your spending at a glance.
-- **💰 Multi-currency** — Track subscriptions in CZK, EUR, USD, GBP, PLN, or CHF with per-currency totals and exchange rate conversion.
+- **💰 Multi-currency** — Track subscriptions in CZK, EUR, USD, GBP, PLN, CHF, or HUF with per-currency totals and exchange rate conversion.
 - **🔔 Smart reminders** — Multi-phase notifications (30 days → critical → final) with snooze and cancel actions right from the notification panel.
 - **📋 Flexible contracts** — Supports fixed-duration contracts (days, months, years, specific date) and indefinite subscriptions.
 - **🎯 24+ predefined services** — Quick-add popular services (Netflix, Spotify, YouTube, etc.) with built-in icons. Custom emoji icons supported too.
 - **🔒 Privacy first** — All data stored locally on your device. No cloud, no account, no tracking, no analytics, no network calls.
 - **🌙 Light & dark theme** — Automatic or manual theme switching.
-- **🌍 Localization** — English and Czech UI; more languages coming.
+- **🌍 Localization** — English, Czech, German, Hungarian, Italian and Polish UI.
 - **💾 Backup & restore** — JSON export/import with SHA-256 checksum for data safety.
 - **📦 Wide compatibility** — Works on Android 5.0 (API 21) and above.
 
@@ -50,7 +50,7 @@ SubsTrack is your personal subscription manager. Track all your services, see wh
 
 📊 **Beautiful Dashboard** — Swipe through yearly, monthly, and weekly cost overviews grouped by currency. See your spending at a glance and understand where your money goes.
 
-💰 **Multi-Currency Support** — Track in CZK, EUR, USD, GBP, PLN, or CHF. Per-currency totals with exchange rate conversion built in.
+💰 **Multi-Currency Support** — Track in CZK, EUR, USD, GBP, PLN, CHF, or HUF. Per-currency totals with exchange rate conversion built in.
 
 🔔 **Smart Multi-Phase Reminders** — Get notified well in advance: 30 days before, then critical, then final. Snooze or cancel directly from the notification — no need to open the app.
 
@@ -60,7 +60,7 @@ SubsTrack is your personal subscription manager. Track all your services, see wh
 
 🎨 **Modern Material 3 Design** — Clean, intuitive interface with light and dark themes. Built with Jetpack Compose for a smooth, native experience.
 
-🌍 **Multi-Language** — English and Czech, with more languages on the way.
+🌍 **Multi-Language** — English, Czech, German, Hungarian, Italian and Polish.
 
 💾 **Backup & Restore** — Export your data as JSON with checksum verification. Import in replace or merge mode. Your data, your control.
 

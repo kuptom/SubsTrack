@@ -2,7 +2,7 @@
 
 **SubsTrack** is an Android app for tracking subscriptions, managing costs, and receiving timely notifications before contract renewals or expirations. All data stays on your device — no cloud, no account, no tracking.
 
-![Kotlin](https://img.shields.io/badge/Kotlin-21-7F52FF?logo=kotlin&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-5.0%2B-3DDC84?logo=android&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Platform](https://img.shields.io/badge/Platform-Android%20API%2021%20to%2036-brightgreen)
@@ -24,7 +24,7 @@
 
 - **Subscription Management** — Add, edit, suspend, or terminate subscriptions with name, cost, payment frequency, and currency
 - **Dashboard** — Horizontally-scrolling yearly/monthly/weekly summaries grouped by currency, with accrued and predicted cost per period
-- **Multi-Currency Support** — Track in CZK, EUR, USD, GBP, PLN, CHF with per-currency totals and configurable exchange rates
+- **Multi-Currency Support** — Track in CZK, EUR, USD, GBP, PLN, CHF, or HUF with per-currency totals and configurable exchange rates
 - **Smart Notifications** — Multi-phase reminders (30 days → critical → final) with prolong/snooze actions from the notification panel
 - **Reminder Presets** — Per-subscription reminder configuration (1 week, 2 weeks, 30 days, 60 days, or custom); indefinite contracts can also get periodic reminders on a monthly interval
 - **Prolongate-Until Flow** — Extend a contract by a chosen period directly from a subscription or its notification
@@ -32,7 +32,7 @@
 - **Contract Duration Types** — Fixed-duration contracts (days, months, years, specific date) and indefinite subscriptions
 - **Sorting & Filtering** — Sort by name, price, frequency, or expiry date (indefinite contracts always at the end); filter by status and reminders
 - **Event History** — Unified history of subscription events (changes, reminders, notifications) with a dedicated history screen
-- **Localization** — English, Czech, German, and Polish UI; language preference persisted and applied at startup
+- **Localization** — English, Czech, German, Hungarian, Italian, and Polish UI; language preference persisted and applied at startup
 - **Theme** — Light / dark / system theme switching, persisted
 - **Backup & Restore** — JSON export/import with SHA-256 checksum, replace or merge modes
 - **Privacy First** — All data stored locally in Room (SQLite); no network calls, no analytics
