@@ -45,4 +45,5 @@ Builds:
   - versionName: 1.0.0
     versionCode: 1000000
     commit: 6583f3faaba176d5eb9862f59311b1d12963e163
+    subdir: app
     gradle: 'yes'
