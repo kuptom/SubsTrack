@@ -1,0 +1,1 @@
+Oprava: odkaz pro sdílení aplikace nyní vede na stránku projektu na GitHubu.
