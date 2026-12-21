@@ -1,0 +1,27 @@
+# Metadata for the LOCAL BINARY F-Droid repo (fdroid/metadata/com.substrack.yml).
+# Unlike the fdroiddata submission file, a binary repo has no Builds: section —
+# the APK in repo/ is indexed as-is.
+Categories:
+  - Money
+
+License: MIT
+
+AuthorName: Tomáš Kupec
+AuthorWebSite: https://github.com/kuptom
+
+WebSite: https://github.com/kuptom/SubsTrack
+SourceCode: https://github.com/kuptom/SubsTrack
+IssueTracker: https://github.com/kuptom/SubsTrack/issues
+
+Summary: Offline subscription tracker — renewals, reminders, cost overview
+
+Description: |
+    SubsTrack keeps track of your recurring payments and subscriptions.
+    It reminds you before a renewal so you can decide to extend or cancel,
+    and shows monthly/yearly cost totals in multiple currencies.
+
+    - Offline-first: no account, no analytics, no network permission
+    - Renewal reminders with snooze
+    - Monthly / yearly / weekly cost dashboard
+    - 24 predefined services, custom services supported
+    - Czech and English localized

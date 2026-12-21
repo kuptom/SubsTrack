@@ -6,7 +6,37 @@
 ![Android](https://img.shields.io/badge/Android-5.0%2B-3DDC84?logo=android&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Platform](https://img.shields.io/badge/Platform-Android%20API%2021%20to%2036-brightgreen)
-[<img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="24">](https://f-droid.org/packages/com.substrack/)
+[![F-Droid repository](https://img.shields.io/badge/F--Droid-custom%20repo-1EBD6A?logo=fdroid&logoColor=white)](https://github.com/kuptom/substrack-fdroid)
+
+## Install
+
+SubsTrack is distributed via the developer's **custom F-Droid repository**.
+The app is **not (yet) listed** on the official [F-Droid repository](https://f-droid.org/).
+
+### Add the repository to F-Droid
+
+**QR code** — scan it in F-Droid → Settings → Repositories → Add repository → scan QR:
+
+<img src="docs/fdroid/qr-fdroid.png" width="200" alt="QR code for adding the SubsTrack F-Droid repository" />
+
+**Or manually:**
+
+1. Open **F-Droid** → **Settings** → **Repositories** → **Add repository**
+2. Enter the URL:
+
+   ```
+   https://kuptom.github.io/substrack-fdroid/fdroid/repo/
+   ```
+
+3. When prompted, confirm the repository signing key fingerprint:
+
+   ```
+   49:DD:55:E5:95:FB:BB:B8:EF:6C:82:60:FC:B3:23:CD:09:69:8C:48:60:CC:64:9A:9A:C1:0A:54:37:8D:9E:15
+   ```
+
+Once added, **updates are delivered automatically** through F-Droid like any other app.
+
+The repository is hosted on GitHub Pages: [github.com/kuptom/substrack-fdroid](https://github.com/kuptom/substrack-fdroid)
 
 ## Screenshots
 
@@ -137,6 +167,7 @@ Tests are located in `app/src/test/java/com/substrack/`:
 | [API & Data Model](docs/API.md) | Data model, ViewModel API, database schema |
 | [Development Guide](docs/DEVELOPMENT.md) | Development setup, build instructions, testing guide |
 | [Store Listings](docs/store-listings.md) | Store listing metadata (Google Play / F-Droid) |
+| [F-Droid repository](docs/fdroid/CUSTOM-REPO.md) | Custom F-Droid repo: hosting, build/deploy scripts, key backup |
 | [Privacy Policy](docs/PRIVACY.md) | What data the app collects (spoiler: none) |
 | [Contributing](CONTRIBUTING.md) | How to contribute to the project |
 

@@ -1,0 +1,41 @@
+# SubsTrack — CI ověření release buildu (doplněk k ci.yml)
+#
+# POZOR: Deploy F-Droid repa ZÁMERNE neprobiha v CI.
+# Repo klíč (keystore.p12) i APK klíč (new_release.jks) musí zůstat
+# na soukromém stroji + v KeePass. F-Droid docs: repo keys must never
+# be on a public server. Deploy se dělá lokálně:
+#   scripts/fdroid/build-and-deploy.sh --deploy
+#
+# Tenhle workflow jen ověřuje, že release build prochází i bez keystoru.
+
+name: Release Build Check
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  release-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Build release APK (unsigned — bez keystoru)
+        run: ./gradlew assembleRelease --console=plain
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-unsigned
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 30

@@ -39,3 +39,7 @@ Thumbs.db
 # Local debugging artifacts
 emulator.log
 screenshots/
+
+# F-Droid repository (keys, config, generated repo) — root only,
+# leading slash so docs/fdroid/ documentation stays tracked
+/fdroid/
