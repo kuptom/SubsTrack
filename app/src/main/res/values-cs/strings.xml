@@ -621,7 +621,7 @@ Tento soubor obsahuje osobní údaje. Uchovávejte ho bezpečně.</string>
     <string name="settings_about_privacy">Zásady ochrany soukromí</string>
     <string name="settings_about_privacy_desc">Jak nakládáme s vašimi údaji</string>
     <string name="settings_about_share">Sdílet aplikaci</string>
-    <string name="settings_about_share_desc">Doporučte SubsTrack známým přes F-Droid</string>
+    <string name="settings_about_share_desc">Doporučte SubsTrack známým</string>
     <string name="settings_about_no_app">Není k dispozici aplikace pro otevření</string>
     <string name="settings_about_version_copied">Verze zkopírována</string>
     <string name="settings_about_copyright">© 2026 Tomáš Kupec · Licence MIT</string>

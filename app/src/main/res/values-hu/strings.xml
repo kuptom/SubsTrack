@@ -568,7 +568,7 @@
     <string name="settings_about_privacy">Adatvédelmi irányelvek</string>
     <string name="settings_about_privacy_desc">Hogyan kezeljük az adatait</string>
     <string name="settings_about_share">Alkalmazás megosztása</string>
-    <string name="settings_about_share_desc">Ajánlja a SubsTrack-et ismerőseinek az F-Droidon keresztül</string>
+    <string name="settings_about_share_desc">Ajánlja a SubsTrack-et ismerőseinek</string>
     <string name="settings_about_no_app">Nincs alkalmazás a megnyitáshoz</string>
     <string name="settings_about_version_copied">A verzió másolva</string>
     <string name="settings_about_copyright">© 2026 Tomáš Kupec · MIT licenc</string>

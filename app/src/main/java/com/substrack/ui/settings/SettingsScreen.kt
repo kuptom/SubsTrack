@@ -850,7 +850,7 @@ private fun shareApp(context: Context) {
         type = "text/plain"
         putExtra(
             Intent.EXTRA_TEXT,
-            "SubsTrack — https://f-droid.org/packages/com.substrack/"
+            "SubsTrack — https://github.com/kuptom/SubsTrack"
         )
     }
     try {

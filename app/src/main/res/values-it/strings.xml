@@ -568,7 +568,7 @@
     <string name="settings_about_privacy">Informativa sulla privacy</string>
     <string name="settings_about_privacy_desc">Come trattiamo i tuoi dati</string>
     <string name="settings_about_share">Condividi l\'app</string>
-    <string name="settings_about_share_desc">Conserva SubsTrack agli amici tramite F-Droid</string>
+    <string name="settings_about_share_desc">Consigli SubsTrack agli amici</string>
     <string name="settings_about_no_app">Nessuna app disponibile per aprire</string>
     <string name="settings_about_version_copied">Versione copiata</string>
     <string name="settings_about_copyright">© 2026 Tomáš Kupec · Licenza MIT</string>

@@ -576,7 +576,7 @@ Diese Datei enthält personenbezogene Daten. Bewahren Sie sie sicher auf.</strin
     <string name="settings_about_privacy">Datenschutzrichtlinie</string>
     <string name="settings_about_privacy_desc">Wie wir mit Ihren Daten umgehen</string>
     <string name="settings_about_share">App teilen</string>
-    <string name="settings_about_share_desc">Empfehlen Sie SubsTrack Freunden über F-Droid</string>
+    <string name="settings_about_share_desc">Empfehlen Sie SubsTrack Freunden</string>
     <string name="settings_about_no_app">Keine App zum Öffnen verfügbar</string>
     <string name="settings_about_version_copied">Version kopiert</string>
     <string name="settings_about_copyright">© 2026 Tomáš Kupec · MIT-Lizenz</string>

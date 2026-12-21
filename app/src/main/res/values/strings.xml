@@ -579,7 +579,7 @@ This file contains personal data. Keep it safe.</string>
     <string name="settings_about_privacy">Privacy policy</string>
     <string name="settings_about_privacy_desc">How we handle your data</string>
     <string name="settings_about_share">Share app</string>
-    <string name="settings_about_share_desc">Recommend SubsTrack to friends via F-Droid</string>
+    <string name="settings_about_share_desc">Recommend SubsTrack to friends</string>
     <string name="settings_about_no_app">No app available to open this</string>
     <string name="settings_about_version_copied">Version copied</string>
     <string name="settings_about_copyright">© 2026 Tomáš Kupec · MIT License</string>
