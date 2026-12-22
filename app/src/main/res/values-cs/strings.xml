@@ -171,6 +171,9 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="settings_rates_relative_note">Kurzy vzhledem k %1$s</string>
     <string name="settings_reset_rates">Obnovit výchozí kurzy</string>
     <string name="settings_rates_auto_save">Změny se ukládají automaticky</string>
+    <string name="settings_rates_indicative_note">Orientační kurzy, které si udržujete vy — nejde o živé tržní kurzy. Slouží k převodu součtů na dashboardu.</string>
+    <string name="settings_rates_last_changed">Naposledy změněno: %1$s</string>
+    <string name="settings_rates_default_note">Používají se výchozí orientační kurzy.</string>
     <string name="settings_rates_toggle_description">Rozbalit nebo sbalit kurzy</string>
 
     <!-- Reminder Settings Dialog -->
@@ -247,9 +250,11 @@ Přidejte první klepnutím na tlačítko níže.</string>
         <item quantity="other">v %1$d dnech</item>
     </plurals>
     <string name="dashboard_more">+%1$d další</string>
-    <string name="dashboard_chart_projected_total">Odhad celkem</string>
-    <string name="dashboard_chart_paid_so_far">Zaplaceno dosud</string>
-    <string name="dashboard_row_paid_label">(%1$s zaplaceno)</string>
+    <string name="dashboard_chart_projected_total">Předpoklad do konce období</string>
+    <string name="dashboard_chart_paid_so_far">Náklady dosud</string>
+    <string name="dashboard_row_paid_label">(%1$s dosud)</string>
+    <string name="dashboard_period_note">Odhad nákladů vzniklých v období a předpověď do konce období — nejde o záznam o skutečných platbách.</string>
+    <string name="dashboard_all_note">Odhad celkových nákladů vzniklých od zahájení sledování (poměrně podle dní, všechny stavy) — nejde o účetní záznam ani o skutečné platby.</string>
     <string name="dashboard_top_by_week">Top služby za týden</string>
     <string name="dashboard_year_header">%1$s %2$d</string>
     <string name="dashboard_month_header_pattern">MMMM yyyy</string>

@@ -23,6 +23,7 @@ object ExchangeRatePreference {
     private const val PREFS_NAME = "exchange_rate_preferences"
     private const val KEY_BASE_CURRENCY = "base_currency"
     private const val KEY_RATES_TO_CZK = "rates_to_czk"
+    private const val KEY_RATES_LAST_MODIFIED = "rates_last_modified"
 
     // Null means not yet loaded; true means successfully initialized.
     private var prefsInitialized: Boolean? = null
@@ -98,6 +99,7 @@ object ExchangeRatePreference {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_RATES_TO_CZK, GSON.toJson(rates))
+            .putString(KEY_RATES_LAST_MODIFIED, System.currentTimeMillis().toString())
             .apply()
     }
 
@@ -110,7 +112,20 @@ object ExchangeRatePreference {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .remove(KEY_RATES_TO_CZK)
+            .remove(KEY_RATES_LAST_MODIFIED)
             .apply()
+    }
+
+    /**
+     * Timestamp (epoch millis) of the last custom-rates save, or null when the
+     * defaults are in effect (nothing custom has been stored). Used only to
+     * label the rates as user-maintained in the Settings UI.
+     */
+    fun getRatesLastModified(context: Context): Long? {
+        ensureLoaded(context)
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_RATES_LAST_MODIFIED, null)
+            ?.toLongOrNull()
     }
 
     /**

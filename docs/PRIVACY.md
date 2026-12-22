@@ -31,8 +31,32 @@ requirements for its core functionality and communicates with no servers.
 
 ## Backup & Restore
 
-The optional JSON backup/export feature creates a file that you choose to
-save. SubsTrack itself never transmits or uploads this file anywhere.
+SubsTrack offers two separate backup mechanisms — they behave differently:
+
+### In-app JSON export (user-initiated)
+
+The optional JSON backup/export feature creates a file that **you choose to
+save** (e.g. to local storage or your own cloud drive). SubsTrack itself never
+transmits or uploads this file anywhere.
+
+- The export file is **not encrypted** — it is readable plain JSON.
+- It contains a **SHA-256 checksum** used only for integrity verification on
+  import (it is not a security feature and provides no confidentiality).
+- Treat the export file the same way you would treat the data on the device.
+
+### Android system backups (automatic, OS-level)
+
+The Android operating system can back up app data on its own. SubsTrack
+configures this behavior explicitly:
+
+- **Cloud backup (e.g. Google Drive / D2D cloud): disabled.** The app's backup
+  rules exclude the database, shared preferences, and app files from cloud
+  backups, so user data is never uploaded to a cloud service by the system.
+- **Device-to-device transfer: enabled.** When setting up a new phone, Android
+  can transfer app data directly between the two devices over a local
+  connection. This transfer never goes through any server.
+- If you use device-to-device transfer, note that the transferred data is
+  stored in readable form on the new device — as with any app data on a device.
 
 ## Permissions
 

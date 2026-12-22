@@ -195,6 +195,15 @@ SubsTrack stores all data locally on your device using Room (SQLite). The app:
 - Requires **no account or sign-in**
 - Stores **no data in the cloud**
 
+Notes on backups:
+
+- **Android system cloud backup is disabled** by explicit backup rules, so the
+  app's data is never uploaded to Google Drive or any other cloud service.
+  Device-to-device transfer (local phone migration) remains available.
+- The in-app **JSON export is not encrypted** — it is readable plain JSON with a
+  SHA-256 checksum used only for integrity verification on import. See
+  [Privacy Policy](docs/PRIVACY.md) for the full details.
+
 ## About
 
 SubsTrack is designed, developed, and maintained by **Tomáš Kupec** ([@kuptom](https://github.com/kuptom)).

@@ -21,7 +21,7 @@ Subscription services are everywhere — streaming, music, cloud storage, softwa
 - **🌙 Light & dark theme** — Automatic or manual theme switching.
 - **🌍 Localization** — English, Czech, German, Hungarian, Italian and Polish UI.
 - **💾 Backup & restore** — JSON export/import with SHA-256 checksum for data safety.
-- **📦 Wide compatibility** — Works on Android 5.0 (API 21) and above.
+- **📦 Wide compatibility** — Works on Android 7.0 (API 24) and above.
 
 ### Built with open technology
 
@@ -64,7 +64,7 @@ SubsTrack is your personal subscription manager. Track all your services, see wh
 
 💾 **Backup & Restore** — Export your data as JSON with checksum verification. Import in replace or merge mode. Your data, your control.
 
-**📱 Works everywhere** — Compatible with Android 5.0 and above.
+**📱 Works everywhere** — Compatible with Android 7.0 and above.
 
 **🚫 No internet permission needed** — SubsTrack works completely offline. No data ever leaves your device.
 

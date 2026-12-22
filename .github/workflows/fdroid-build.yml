@@ -7,6 +7,17 @@
 #   scripts/fdroid/build-and-deploy.sh --deploy
 #
 # Tenhle workflow jen ověřuje, že release build prochází i bez keystoru.
+#
+# PROČ ZATÍM MÁ NULA BĚHŮ (stav k 2026-12-22):
+#   1. Workflow se spouští ONLY při push tagu `v*` nebo workflow_dispatch.
+#   2. Tag v1.0.0 byl vytvořen DŘÍVE, než tento workflow existoval
+#      (workflow přibyla až v commitu 3e5f013), takže tehdy nespuštěno.
+#   3. Repo zatím nebylo pushnuto na GitHub (migrace Gitea→GitHub probíhá);
+#      tag v1.0.1 existuje jen lokálně.
+#   -> První běh nastane, když uživatel pushne tag v1.0.1 na GitHub
+#      (`git push github v1.0.1`) nebo workflow spustí ručně přes Actions tab.
+#      Pakliže se tak nestane, workflow lze trvale zakomentovat/smazat —
+#      podepsaný release build se stejně dělá lokálně (build-and-deploy.sh).
 
 name: Release Build Check
 

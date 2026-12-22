@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Legacy fullBackupContent (pre-Android 12 cloud/D2D rules). Kept consistent
+    with data_extraction_rules.xml: user data (database, shared preferences,
+    app files) must NOT be included in Android system cloud backups, so every
+    app-owned domain is explicitly excluded here.
+-->
 <full-backup-content>
-    <include domain="database" path="." />
-    <include domain="sharedpref" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="file" path="." />
 </full-backup-content>

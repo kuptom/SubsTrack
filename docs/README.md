@@ -11,6 +11,7 @@ SubsTrack is an Android application for managing subscription services, tracking
 | [API.md](API.md) | Data model, ViewModel API, database schema documentation |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Development setup, build instructions, testing guide |
 | [store-listings.md](store-listings.md) | Store listing metadata (Google Play / F-Droid) |
+| [REPRODUCIBLE_BUILD.md](REPRODUCIBLE_BUILD.md) | Reproducible build guide: exact toolchain versions, build commands, SHA-256 and APK signature verification |
 
 ## Quick Links
 
@@ -18,3 +19,5 @@ SubsTrack is an Android application for managing subscription services, tracking
 - [Architecture Documentation](ARCHITECTURE.md)
 - [API & Data Model Documentation](API.md)
 - [Development Guide](DEVELOPMENT.md)
+- [Reproducible Build & Verification](REPRODUCIBLE_BUILD.md)
+- [Releases](https://github.com/kuptom/SubsTrack/releases) — release notes, signed APKs and SHA-256 checksums

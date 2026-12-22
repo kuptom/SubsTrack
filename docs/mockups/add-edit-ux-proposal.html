@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SubsTrack — Návrh UX: Přidání / Editace předplatného</title>
+<style>
+  :root{
+    --md-primary:#6750A4; --md-on-primary:#fff;
+    --md-secondary-container:#E8DEF8; --md-on-secondary-container:#1D192B;
+    --md-surface:#FEF7FF; --md-surface-variant:#E7E0EC; --md-on-surface:#1D1B20;
+    --md-on-surface-variant:#49454F; --md-outline:#79747E; --md-outline-variant:#CAC4D0;
+    --md-error:#B3261E; --md-amber:#FFAB00; --bg:#f4f0fa;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--md-on-surface); padding:32px 16px;}
+  h1{text-align:center; color:var(--md-primary); margin-bottom:4px;}
+  .subtitle{text-align:center; color:var(--md-on-surface-variant); margin-bottom:32px;}
+  .row{display:flex; gap:32px; justify-content:center; flex-wrap:wrap; align-items:flex-start;}
+  .col{display:flex; flex-direction:column; align-items:center; gap:12px;}
+  .col h2{font-size:18px; color:var(--md-primary);}
+  .col .desc{max-width:420px; font-size:13px; color:var(--md-on-surface-variant); text-align:center; line-height:1.5;}
+  /* phone frame */
+  .phone{width:400px; background:var(--md-surface); border-radius:28px; border:8px solid #2b2b33;
+         box-shadow:0 12px 40px rgba(0,0,0,.25); overflow:hidden;}
+  .screen{padding:16px 14px 20px;}
+  .topbar{display:flex; align-items:center; gap:10px; padding:14px 16px 6px;}
+  .topbar .x{font-size:20px; color:var(--md-on-surface-variant);}
+  .topbar .t{flex:1;}
+  .topbar .t b{font-size:17px;}
+  .prog{height:4px; background:var(--md-surface-variant); border-radius:2px; margin-top:6px;}
+  .prog i{display:block; height:100%; width:100%; background:var(--md-primary); border-radius:2px;}
+  .lbl{font-size:12px; color:var(--md-on-surface-variant); margin:14px 2px 6px;}
+  /* cards */
+  .dates{display:flex; gap:10px;}
+  .dcard{flex:1; border:1px solid var(--md-outline-variant); border-radius:14px; padding:12px 14px; background:#fff;}
+  .dcard .k{font-size:11px; color:var(--md-on-surface-variant);}
+  .dcard .v{font-size:16px; font-weight:600; margin-top:4px; display:flex; align-items:center; gap:6px;}
+  .badge-new{background:var(--md-primary); color:#fff; font-size:10px; border-radius:8px; padding:2px 7px; margin-left:4px; font-weight:600;}
+  .seg{display:flex; gap:6px;}
+  .seg button{flex:1; border-radius:20px; border:1px solid var(--md-outline-variant); background:#fff;
+              padding:9px 4px; font-size:12.5px; color:var(--md-on-surface); cursor:pointer;}
+  .seg button.sel{background:var(--md-secondary-container); border-color:var(--md-secondary-container);
+                  color:var(--md-on-secondary-container); font-weight:600;}
+  .seg button.sel::before{content:"✓ ";}
+  .seg button.cust{border-style:dashed;}
+  .summary{background:var(--md-surface-variant); border-radius:14px; padding:12px 14px; margin-top:12px; font-size:13px;}
+  .summary .r{display:flex; justify-content:space-between; padding:3px 0;}
+  .summary .r span:first-child{color:var(--md-on-surface-variant);}
+  /* reminder card */
+  .rem{border:1.5px solid var(--md-primary); border-radius:16px; padding:14px; margin-top:14px; background:#faf7ff;}
+  .rem .head{display:flex; align-items:center; gap:8px; font-weight:600; font-size:14.5px; color:var(--md-primary);}
+  .rem .why{font-size:12.5px; color:var(--md-on-surface-variant); margin:8px 0 10px; line-height:1.45;
+            background:#fff; border-left:3px solid var(--md-primary); padding:8px 10px; border-radius:0 8px 8px 0;}
+  .chips{display:flex; gap:6px; flex-wrap:wrap;}
+  .chip{border:1px solid var(--md-outline-variant); border-radius:18px; padding:7px 12px; font-size:12.5px; background:#fff;}
+  .chip.sel{background:var(--md-secondary-container); border-color:var(--md-secondary-container); font-weight:600;}
+  .chip.sel::before{content:"✓ ";}
+  .chip.cust{border-style:dashed; border-color:var(--md-primary); color:var(--md-primary); font-weight:600;}
+  .custombox{margin-top:10px; background:#fff; border:1px dashed var(--md-primary); border-radius:12px; padding:10px 12px;}
+  .custombox .t{font-size:11.5px; color:var(--md-primary); font-weight:600; margin-bottom:6px;}
+  .numrow{display:flex; gap:8px; align-items:center;}
+  .num{width:64px; border:1px solid var(--md-outline); border-radius:10px; text-align:center; padding:8px 0; font-size:15px; font-weight:600;}
+  .unit{flex:1; display:flex; gap:5px;}
+  .unit button{flex:1; border-radius:14px; border:1px solid var(--md-outline-variant); background:#fff; padding:7px 2px; font-size:11.5px;}
+  .unit button.sel{background:var(--md-primary); color:#fff; border-color:var(--md-primary); font-weight:600;}
+  .hint{font-size:11px; color:var(--md-on-surface-variant); margin-top:6px;}
+  .err{font-size:11px; color:var(--md-error); margin-top:4px;}
+  .bottombar{display:flex; gap:10px; padding:12px 16px 18px;}
+  .btn-txt{flex:1; text-align:center; padding:12px; border-radius:24px; border:1px solid var(--md-outline); font-size:14px;}
+  .btn-fill{flex:2; text-align:center; padding:12px; border-radius:24px; background:var(--md-primary); color:#fff; font-weight:600; font-size:14px;}
+  /* annotation */
+  .note{max-width:400px; font-size:12.5px; line-height:1.55; color:var(--md-on-surface-variant);
+        background:#fff; border-radius:12px; padding:12px 14px; border:1px solid var(--md-outline-variant);}
+  .note b{color:var(--md-on-surface);}
+  .note .tag{display:inline-block; background:var(--md-primary); color:#fff; border-radius:8px; padding:1px 8px; font-size:11px; margin-bottom:6px;}
+  .note ul{margin:4px 0 8px 18px;}
+  .note li{margin:3px 0;}
+  /* data model section */
+  .section{max-width:1200px; margin:40px auto 0;}
+  .section h2{color:var(--md-primary); margin-bottom:12px; text-align:center;}
+  table{border-collapse:collapse; width:100%; background:#fff; border-radius:12px; overflow:hidden;
+        box-shadow:0 2px 10px rgba(0,0,0,.08); font-size:13.5px;}
+  th{background:var(--md-primary); color:#fff; text-align:left; padding:10px 14px;}
+  td{padding:9px 14px; border-bottom:1px solid var(--md-outline-variant);}
+  tr:last-child td{border-bottom:none;}
+  .old{color:var(--md-error); text-decoration:line-through;}
+  .new{color:#1b7f3a; font-weight:600;}
+  code{background:var(--md-surface-variant); border-radius:6px; padding:1px 6px; font-size:12.5px;}
+</style>
+</head>
+<body>
+
+<h1>SubsTrack — Návrh vylepšení UX</h1>
+<p class="subtitle">Krok 2 formuláře Přidání / Editace předplatného · Material 3 mockup · novinky označeny <span class="badge-new">NOVÉ</span></p>
+
+<div class="row">
+
+  <!-- ═══════════ SCREEN 1: KONČNÍ SMLOUVA ═══════════ -->
+  <div class="col">
+    <h2>A) S koncovým datem (končí 15. 3. 2027)</h2>
+    <div class="phone"><div class="screen">
+
+      <div class="topbar"><span class="x">✕</span><div class="t"><b>Přidat předplatné</b>
+        <div class="prog"><i></i></div></div></div>
+
+      <div class="lbl">Doba trvání</div>
+      <div class="dates">
+        <div class="dcard"><div class="k">ZAHÁJENO</div><div class="v">15. 3. 2025</div></div>
+        <div class="dcard">
+          <div class="k">KONČÍ</div>
+          <div class="v">15. 3. 2027 <span class="badge-new">NOVÉ 📅 Vlastní datum</span></div>
+        </div>
+      </div>
+
+      <div class="lbl">Rychlé volby</div>
+      <div class="seg">
+        <button>3 měsíce</button><button>6 měsíců</button>
+        <button>1 rok</button><button class="sel">2 roky</button><button>∞</button>
+      </div>
+
+      <div class="summary">
+        <div class="r"><span>Doba trvání</span><b>2 roky</b></div>
+        <div class="r"><span>Platba v smlouvě</span><b>24×</b></div>
+        <div class="r"><span>Celakem</span><b>2 856 Kč</b></div>
+        <div class="r"><span>Ročně</span><b>1 428 Kč</b></div>
+        <div class="r"><span>Zbývá</span><b style="color:#1b7f3a">584 dní</b></div>
+      </div>
+
+      <div class="rem">
+        <div class="head">🔔 Připomenutí před koncem smlouvy</div>
+        <div class="why"><b>Proč?</b> Ať stihnete rozhodnout, zda předplatné <b>prodloužit</b>, nebo <b>vypovědět</b> dřív, než se automaticky prodlouží.</div>
+        <div class="chips">
+          <span class="chip">1 týden</span><span class="chip sel">2 týdny</span>
+          <span class="chip">30 dní</span><span class="chip">60 dní</span><span class="chip cust">Vlastní…</span>
+        </div>
+        <div class="hint">Upozorní 14 dní před koncem — v 12:00.</div>
+      </div>
+
+      <div class="bottombar"><div class="btn-txt">Zpět</div><div class="btn-fill">Uložit</div></div>
+    </div></div>
+
+    <div class="note"><span class="tag">CO SE MĚNÍ</span>
+      <ul>
+        <li><b>Karta „KONČÍ“</b> je nyní zřetelně tlačitelná (ikona kalendáře + text „Vlastní datum“) — libovolné datum lze zadat přímo, bez hledání v presetech.</li>
+        <li><b>Wording připomínky</b> explicitně říká: jde o připomínku před <b>koncem smlouvy</b> → rozhodnutí <b>prodloužit / vypovědět</b>.</li>
+        <li>Chip <b>„Vlastní…“</b> nahrazuje dřívější skrytý slider — po výběru se zobrazí číslovaný vstup (1–365 dní), ne náhodná pozice slideru.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ═══════════ SCREEN 2: NEURČITÉ PŘEDPLATNÉ ═══════════ -->
+  <div class="col">
+    <h2>B) Neurčité předplatné (∞) — custom interval</h2>
+    <div class="phone"><div class="screen">
+
+      <div class="topbar"><span class="x">✕</span><div class="t"><b>Upravit: Netflix</b>
+        <div class="prog"><i></i></div></div></div>
+
+      <div class="lbl">Doba trvání</div>
+      <div class="dates">
+        <div class="dcard"><div class="k">ZAHÁJENO</div><div class="v">1. 1. 2024</div></div>
+        <div class="dcard"><div class="k">KONČÍ</div><div class="v" style="color:var(--md-on-surface-variant)">∞ Neurčité <span class="badge-new">NOVÉ 📅</span></div></div>
+      </div>
+
+      <div class="lbl">Rychlé volby</div>
+      <div class="seg">
+        <button>3 měsíce</button><button>6 měsíců</button>
+        <button>1 rok</button><button>2 roky</button><button class="sel">∞</button>
+      </div>
+
+      <div class="summary">
+        <div class="r"><span>Ročně</span><b>1 596 Kč</b></div>
+        <div class="r" style="font-size:12px;color:var(--md-on-surface-variant)"><span>Bez fixed konce — připomínky níže se vztahují k pravidelným termínům.</span></div>
+      </div>
+
+      <div class="rem">
+        <div class="head">🔔 Pravidelná připomínka — prodloužení / výpověď</div>
+        <div class="why">Předplatné nekončí samo. Připomeňte si <b>v pravidelných intervalech</b>, kdy zkontrolovat, zda chcete pokračovat, nebo <b>vypovědět</b>.</div>
+        <div class="chips">
+          <span class="chip">7 dní</span><span class="chip">30 dní</span>
+          <span class="chip">3 měsíce</span><span class="chip sel">6 měsíců</span>
+          <span class="chip">1 rok</span><span class="chip cust">Vlastní…</span>
+        </div>
+
+        <div class="custombox">
+          <div class="t">Vlastní interval — připomínat každých:</div>
+          <div class="numrow">
+            <div class="num">45</div>
+            <div class="unit">
+              <button class="sel">dní</button><button>týdnů</button><button>měsíců</button><button>let</button>
+            </div>
+          </div>
+          <div class="hint">Připomínka přijde vždy <b>14 dní předem</b> (nastavitelné výše), v čase 12:00.</div>
+        </div>
+      </div>
+
+      <div class="bottombar"><div class="btn-txt">Zpět</div><div class="btn-fill">Uložit</div></div>
+    </div></div>
+
+    <div class="note"><span class="tag">CO SE MĚNÍ</span>
+      <ul>
+        <li><b>Interval připomínky</b> už není jen „3/6/12 měsíců“ — lze nastavit <b>kdoli</b>: každý X den / týden / měsíc / rok. Chip „Vlastní…“ otevírá číselný vstup + výběr jednotky.</li>
+        <li><b>Lead time</b> (kolik dní předem: 7/14/30/60/vlastní) zůstává samostatná, přehledná volba — kombinuje se s intervaly.</li>
+        <li><b>Text „prodloužení / výpověď“</b> vysvětluje účel: u neurčitých předplatných jde o pravidelnou kontrolu, zda pokračovat.</li>
+        <li>Stejné UI i v <b>Nastavení připomínek</b> (ReminderSettingsDialog) — sdílená logika, žádný rozchod.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ DATA MODEL ═══════════ -->
+<div class="section">
+  <h2>Datový model & scheduler (interně)</h2>
+  <table>
+    <tr><th>Položka</th><th>Dřív</th><th>Návrh</th></tr>
+    <tr><td>Interval připomínky</td>
+        <td><code>reminder_interval_months: Int?</code> (jen měsíce 3/6/12)</td>
+        <td><code>reminder_interval_value: Int?</code> + <code>reminder_interval_unit: String</code> (DAYS / WEEKS / MONTHS / YEARS)</td></tr>
+    <tr><td>Lead time</td>
+        <td><code>reminder_days_before</code> + <code>reminder_type</code> presety</td>
+        <td>bez změny — 7/14/30/60 dní + vlastní (1–365)</td></tr>
+    <tr><td>Trigger výpočet</td>
+        <td><code>Calendar.add(MONTH, n)</code> od data zahájení</td>
+        <td><code>Calendar.add(unit, value)</code> — WEEKS = ×7 dní; DST-safe re-arm zachován</td></tr>
+    <tr><td>Migrace DB</td><td>—</td>
+        <td><code>reminderIntervalMonths</code> → <code>(value, MONTHS)</code>, automaticky kompatibilní</td></tr>
+    <tr><td>Notifikační text</td>
+        <td>vágne „připomenutí předplatného“</td>
+        <td>„Předplatné X — za Y dní končí / nastává termín pro rozhodnutí. Zvažte prodloužení nebo výpověď.“</td></tr>
+  </table>
+</div>
+
+<div class="section">
+  <h2>Validace vstupu</h2>
+  <table>
+    <tr><th>Jednotka</th><th>Minimum</th><th>Maximum</th><th>Příklad</th></tr>
+    <tr><td>Dní</td><td>1</td><td>365</td><td>„každých 45 dní“</td></tr>
+    <tr><td>Týdnů</td><td>1</td><td>52</td><td>„každé 3 týdny“</td></tr>
+    <tr><td>Měsíců</td><td>1</td><td>60</td><td>„každých 6 měsíců“</td></tr>
+    <tr><td>Let</td><td>1</td><td>10</td><td>„1× ročně“</td></tr>
+  </table>
+</div>
+
+</body>
+</html>

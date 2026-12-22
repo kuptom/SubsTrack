@@ -155,6 +155,9 @@ Tippen Sie auf die Schaltfläche unten, um Ihr erstes hinzuzufügen.</string>
     <string name="settings_reset_rates">Auf Standardkurse zurücksetzen</string>
     <string name="settings_rates_auto_save">Änderungen werden automatisch gespeichert</string>
     <string name="settings_rates_toggle_description">Wechselkurse ausklappen oder einklappen</string>
+    <string name="settings_rates_indicative_note">Orientierungswerte, manuell gepflegt – keine Live-Marktdaten. Dient zur Umrechnung der Dashboard-Gesamtwerte.</string>
+    <string name="settings_rates_last_changed">Zuletzt geändert: %1$s</string>
+    <string name="settings_rates_default_note">Es werden Standard-orientierungswerte verwendet.</string>
 
     <!-- Reminder Settings Dialog -->
     <string name="reminder_settings_title">Erinnerungseinstellungen</string>
@@ -228,6 +231,8 @@ Tippen Sie auf die Schaltfläche unten, um Ihr erstes hinzuzufügen.</string>
     <string name="dashboard_no_month_ending">Diesen Monat läuft nichts ab</string>
     <string name="dashboard_year_total">Jahreskosten</string>
     <string name="dashboard_month_total">Monatliche Kosten</string>
+    <string name="dashboard_period_note">Schätzung der in diesem Period angefallenen Kosten plus Prognose bis Periodende – keine Aufzeichnung tatsächlicher Zahlungen.</string>
+    <string name="dashboard_all_note">Geschätzte insgesamt angefallene Kosten (täglich anteilig, alle Status) – keine Buchhaltung tatsächlicher Zahlungen.</string>
     <string name="dashboard_active_count">%1$d aktiv</string>
     <string name="dashboard_top_by_annual">Top-Dienste pro Jahr</string>
     <string name="dashboard_top_by_monthly">Top-Dienste pro Monat</string>
@@ -239,9 +244,9 @@ Tippen Sie auf die Schaltfläche unten, um Ihr erstes hinzuzufügen.</string>
         <item quantity="other">in %1$d Tagen</item>
     </plurals>
     <string name="dashboard_more">+%1$d weitere</string>
-    <string name="dashboard_chart_projected_total">Prognostizierte Gesamtsumme</string>
-    <string name="dashboard_chart_paid_so_far">Bisher bezahlt</string>
-    <string name="dashboard_row_paid_label">(%1$s bezahlt)</string>
+    <string name="dashboard_chart_projected_total">Prognose bis Periodenende</string>
+    <string name="dashboard_chart_paid_so_far">Bisher angefallen</string>
+    <string name="dashboard_row_paid_label">(%1$s angefallen)</string>
     <string name="dashboard_top_by_week">Top-Dienste pro Woche</string>
     <string name="dashboard_year_header">%1$s %2$d</string>
     <string name="dashboard_month_header_pattern">MMMM yyyy</string>

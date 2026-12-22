@@ -8,9 +8,9 @@
 2. **JDK 21** — `sourceCompatibility`/`targetCompatibility` = Java 21, `jvmTarget = "21"`.
    The project does **not** pin a JDK in `gradle.properties` (machine-specific). Set it per machine in `~/.gradle/gradle.properties` (e.g. `org.gradle.java.home=/path/to/jdk-21`) or export `JAVA_HOME`.
 3. **Android SDK**:
-   - Minimum: API 21 (Android 5.0 Lollipop)
-   - Target: API 36 (Android 16)
-   - Compile: API 36
+   - Minimum: API 24 (Android 7.0 Nougat)
+   - Target: API 37
+   - Compile: API 37.2 (`compileSdk = 37`, `compileSdkMinor = 2`; platform `android-37.2` installed via sdkmanager)
 
 ### Build Speed
 
@@ -82,9 +82,14 @@ SubsTrack/
 # Specific test class
 ./gradlew test --tests "com.substrack.viewmodel.SubscriptionViewModelTest"
 
-# Connected device tests
+# Connected device tests (NOT part of CI — see the manual checklist below)
 ./gradlew connectedAndroidTest
 ```
+
+> Device/emulator-only behaviour (reboot, Doze, disabled notifications, exact-alarm
+> permission, battery optimization, DST/timezone changes) is verified manually via
+> the **Manual device/emulator test checklist** section below — instrumented tests
+> are intentionally kept out of CI to keep it reliable.
 
 > Note: `local.properties` (Android SDK path + signing config) is required for local builds but must never be committed — keep it out of git. CI injects the SDK automatically; do not commit `local.properties`, `*.jks`, or signing passwords.
 
@@ -92,10 +97,65 @@ SubsTrack/
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on push to `main`/`master` and on PRs:
 1. `assembleDebug`
-2. `./gradlew test` (all JVM unit tests)
-3. `./gradlew lintDebug` (non-blocking, reported only)
+2. `assembleRelease` (unsigned — verifies the release variant builds without a keystore; complements `fdroid-build.yml`, which checks the tagged release path)
+3. `./gradlew test` (all JVM unit tests, debug + release variants)
+4. `./gradlew lintDebug` — **blocking**
 
-The CI job uses JDK 21 (Temurin) and `gradle/actions/setup-gradle` with build caching.
+### CI lint policy
+
+Lint **fails the build**. Since the InvalidVectorPath (`-.013` → `-0.013` in
+`pathData`) and MissingTranslation cleanup, `lintDebug` passes with zero
+errors; previously-baselined issues live in `app/lint-baseline.xml`.
+Known-benign issues may be added to the baseline via
+`./gradlew updateLintBaseline` — anything that is a real defect (crash risk,
+missing translation, API misuse) must be fixed, not baselined.
+
+Instrumented (emulator) tests are deliberately **not** part of CI: emulator
+jobs are slow and flaky on shared runners and would make CI unreliable.
+Device-specific behaviour is covered by the manual checklist below instead.
+
+## Manual device/emulator test checklist
+
+Run these scenarios on a real device or emulator before releasing. They cover
+behaviour that JVM unit tests cannot reach (AlarmManager, Doze, notification
+channels, reboot). Suggested emulator: any API 24+ system image (the app's
+minSdk is 24; test at least one API < 31 device for the `setExact` path and
+one API ≥ 31 device for the exact-alarm-permission path).
+
+### 1. Reminder alarm survives device reboot
+1. Create a subscription with an expiry a few days out, reminders enabled, lead time such that the trigger is tomorrow.
+2. Wait for (or force) the reminder to be armed; reboot the device.
+3. **Expected:** after boot, the reminder receiver re-arms alarms (BOOT_COMPLETED handling); the notification still fires at the configured hour. Verify with `adb shell dumpsys alarm | grep substrack`.
+
+### 2. Doze / App Standby
+1. Arm a reminder; leave the device idle, screen off, unplugged for 30+ minutes (or force Doze: `adb shell cmd deviceidle force-idle`).
+2. **Expected:** `setExactAndAllowWhileIdle` still delivers the alarm during Doze (timing may drift, delivery must not be lost). Check `adb shell dumpsys deviceidle`.
+
+### 3. Notifications disabled
+1. Disable the app's notification channel (Settings → Apps → SubsTrack → Notifications), or deny the POST_NOTIFICATIONS permission (API 33+).
+2. Trigger a reminder.
+3. **Expected:** no crash; the app/worker degrades gracefully (alarm path does not depend on notification delivery); re-enabling notifications does not break subsequent reminders.
+
+### 4. Exact-alarm permission revoked (API 31+)
+1. Revoke "Alarms & reminders" for the app (Settings → Apps → SubsTrack → Alarms & reminders).
+2. Trigger a reminder.
+3. **Expected:** `scheduleReminder` falls back to `setAndAllowWhileIdle` (no SecurityException crash); reminder still fires, possibly with window delay.
+
+### 5. Battery optimization / background restrictions
+1. Enable battery optimization for the app (or set "Restricted" bucket on API 31+).
+2. Let a reminder period elapse.
+3. **Expected:** WorkManager periodic check still runs (possibly delayed); no ANR/crash; reminders eventually delivered.
+
+### 6. Timezone / DST change (device travel)
+1. Set the device timezone to a zone with a DST transition soon (e.g. Europe/Prague around the last Sunday of March/October, or Australia/Sydney around the first Sunday of April/October).
+2. Arm a reminder whose trigger day IS the transition day; also set the reminder hour to 23.
+3. **Expected:** the reminder fires at exactly the configured local hour on the correct calendar day (no ±1 h shift, no day skip). JVM coverage: `DateUtilsDstTimezoneTest`, `DashboardAggregationDstTest`, `ReminderSchedulerDstTest`.
+
+### 7. Alarm after force-stop
+1. Force-stop the app, then let a reminder period elapse.
+2. **Expected:** documented limitation — alarms scheduled via AlarmManager survive force-stop on most OEM ROMs, but some OEMs (Xiaomi/Huawei) kill them; if the reminder does not fire, re-open the app once to re-arm. Note this in release notes rather than "fixing" it in code.
+
+Record results (pass/fail + device/API level) in the release checklist when tagging a release.
 
 ## AiderDesk (AI assistant setup)
 
@@ -332,7 +392,7 @@ TestWorkManager.initialize(context, configuration)
 | Issue | Solution |
 |-------|----------|
 | "KSP not found" | Ensure `com.google.devtools.ksp` plugin is applied in build.gradle.kts |
-| "Min SDK too low" | Verify minSdk = 21 in defaultConfig |
+| "Min SDK too low" | Verify minSdk = 24 in defaultConfig |
 | Compose compilation errors | Check Compose BOM version matches dependencies |
 
 ### Runtime Issues

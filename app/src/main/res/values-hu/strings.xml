@@ -152,6 +152,9 @@
     <string name="settings_reset_rates">Visszaállítás az alapértelmezett árfolyamokra</string>
     <string name="settings_rates_auto_save">A változtatások automatikusan mentődnek</string>
     <string name="settings_rates_toggle_description">Az árfolyamok kibontása vagy összecsukása</string>
+    <string name="settings_rates_indicative_note">irányadó, felhasználó által karbantartott árfolyamok – nem valós idejű piaci adatok. A műszerfal összegzésének átváltására szolgálnak.</string>
+    <string name="settings_rates_last_changed">Utoljára módosítva: %1$s</string>
+    <string name="settings_rates_default_note">Alapértelmezett irányadó árfolyamok használata.</string>
 
     <!-- Reminder Settings Dialog -->
     <string name="reminder_settings_title">Emlékeztető beállításai</string>
@@ -225,6 +228,8 @@
     <string name="dashboard_no_month_ending">Nincs lejárat ebben a hónapban</string>
     <string name="dashboard_year_total">Éves költség</string>
     <string name="dashboard_month_total">Havi költség</string>
+    <string name="dashboard_period_note">A perioden felmerült költségek becslése, valamint a periodus végéig vetítve – nem tényleges fizetések nyilvántartása.</string>
+    <string name="dashboard_all_note">Becsült, eddig felmerült összköltség (naponta arányosítva, minden állapot) – nem számlakönyv a tényleges fizetésekről.</string>
     <string name="dashboard_active_count">%1$d aktív</string>
     <string name="dashboard_top_by_annual">Top szolgáltatások évente</string>
     <string name="dashboard_top_by_monthly">Top szolgáltatások havonta</string>
@@ -236,9 +241,9 @@
         <item quantity="other">%1$d nap múlva</item>
     </plurals>
     <string name="dashboard_more">+%1$d további</string>
-    <string name="dashboard_chart_projected_total">Becsült összérték</string>
-    <string name="dashboard_chart_paid_so_far">Addig fizetve</string>
-    <string name="dashboard_row_paid_label">(%1$s fizetve)</string>
+    <string name="dashboard_chart_projected_total">Előrejelzés a periódus végéig</string>
+    <string name="dashboard_chart_paid_so_far">Addig felmerült</string>
+    <string name="dashboard_row_paid_label">(%1$s eddig)</string>
     <string name="dashboard_top_by_week">Top szolgáltatások hetente</string>
     <string name="dashboard_year_header">%1$s %2$d</string>
     <string name="dashboard_month_header_pattern">MMMM yyyy</string>

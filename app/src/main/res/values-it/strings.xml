@@ -152,6 +152,9 @@
     <string name="settings_reset_rates">Ripristina i tassi predefiniti</string>
     <string name="settings_rates_auto_save">Le modifiche vengono salvate automaticamente</string>
     <string name="settings_rates_toggle_description">Espandi o riduci i tassi di cambio</string>
+    <string name="settings_rates_indicative_note">Tassi indicativi, mantenuti dall\'utente — non dati di mercato in tempo reale. Usati per convertire i totali della dashboard.</string>
+    <string name="settings_rates_last_changed">Ultima modifica: %1$s</string>
+    <string name="settings_rates_default_note">Vengono utilizzati i tassi indicativi predefiniti.</string>
 
     <!-- Reminder Settings Dialog -->
     <string name="reminder_settings_title">Impostazioni promemoria</string>
@@ -225,6 +228,8 @@
     <string name="dashboard_no_month_ending">Nessuna scadenza questo mese</string>
     <string name="dashboard_year_total">Costo annuale</string>
     <string name="dashboard_month_total">Costo mensile</string>
+    <string name="dashboard_period_note">Stima dei costi sostenuti nel periodo, più una proiezione fino alla fine del periodo — non è una registrazione dei pagamenti effettivi.</string>
+    <string name="dashboard_all_note">Costi stimati sostenuti in tutto il periodo (ripartiti giornalmente, tutti gli stati) — non una registrazione dei pagamenti effettivi.</string>
     <string name="dashboard_active_count">%1$d attivi</string>
     <string name="dashboard_top_by_annual">Servizi principali all\'anno</string>
     <string name="dashboard_top_by_monthly">Servizi principali al mese</string>
@@ -236,9 +241,9 @@
         <item quantity="other">tra %1$d giorni</item>
     </plurals>
     <string name="dashboard_more">+%1$d altri</string>
-    <string name="dashboard_chart_projected_total">Totale previsto</string>
-    <string name="dashboard_chart_paid_so_far">Pagato finora</string>
-    <string name="dashboard_row_paid_label">(%1$s pagati)</string>
+    <string name="dashboard_chart_projected_total">Previsto fino a fine periodo</string>
+    <string name="dashboard_chart_paid_so_far">Sostenuti finora</string>
+    <string name="dashboard_row_paid_label">(%1$s finora)</string>
     <string name="dashboard_top_by_week">Servizi principali alla settimana</string>
     <string name="dashboard_year_header">%1$s %2$d</string>
     <string name="dashboard_month_header_pattern">MMMM yyyy</string>

@@ -183,6 +183,9 @@ Add your first one by tapping the button below.</string>
     <string name="settings_rates_relative_note">Rates relative to %1$s</string>
     <string name="settings_reset_rates">Reset to default rates</string>
     <string name="settings_rates_auto_save">Changes are saved automatically</string>
+    <string name="settings_rates_indicative_note">Indicative, user-maintained rates — not live market data. Used to convert dashboard totals.</string>
+    <string name="settings_rates_last_changed">Last changed: %1$s</string>
+    <string name="settings_rates_default_note">Using default indicative rates.</string>
     <string name="settings_rates_toggle_description">Expand or collapse exchange rates</string>
 
     <!-- Reminder Settings Dialog -->
@@ -268,9 +271,11 @@ Add your first one by tapping the button below.</string>
         <item quantity="other">in %1$d days</item>
     </plurals>
     <string name="dashboard_more">+%1$d more</string>
-    <string name="dashboard_chart_projected_total">Projected total</string>
-    <string name="dashboard_chart_paid_so_far">Paid so far</string>
-    <string name="dashboard_row_paid_label">(%1$s paid)</string>
+    <string name="dashboard_chart_projected_total">Projected to period end</string>
+    <string name="dashboard_chart_paid_so_far">Incurred so far</string>
+    <string name="dashboard_row_paid_label">(%1$s incurred)</string>
+    <string name="dashboard_period_note">Estimate of costs incurred this period, plus a projection to the end of the period — not a record of actual payments.</string>
+    <string name="dashboard_all_note">Estimated lifetime costs incurred (pro-rated daily, all subscription statuses) — not an accounting record of actual payments.</string>
     <string name="dashboard_top_by_week">Top services per week</string>
     <string name="dashboard_year_header">%1$s %2$d</string>
     <string name="dashboard_month_header_pattern">MMMM yyyy</string>

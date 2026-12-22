@@ -52,7 +52,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -497,7 +497,7 @@ private fun BaseCurrencyCard(context: Context) {
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = true)
                 )
                 DropdownMenu(
                     expanded = baseCurrencyExpanded,
@@ -615,6 +615,13 @@ private fun ExchangeRatesCard(context: Context) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
+                    // Clarify that the rates are indicative / user-maintained, not live market data.
+                    Text(
+                        text = stringResource(R.string.settings_rates_indicative_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
 
                     // Editable rates: "1 BASE = [rate] X", expressed relative to the base currency.
                     otherCurrencies.forEachIndexed { index, currency ->
@@ -667,6 +674,21 @@ private fun ExchangeRatesCard(context: Context) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 8.dp)
+                    )
+
+                    // Last-change hint: shows when the custom rates were last
+                    // saved, or states that the defaults are in effect.
+                    val lastModified = ExchangeRatePreference.getRatesLastModified(context)
+                    Text(
+                        text = lastModified?.let { millis ->
+                            stringResource(
+                                R.string.settings_rates_last_changed,
+                                java.text.DateFormat.getDateInstance().format(java.util.Date(millis))
+                            )
+                        } ?: stringResource(R.string.settings_rates_default_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
 
                     OutlinedButton(

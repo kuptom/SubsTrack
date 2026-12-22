@@ -67,6 +67,15 @@ internal fun YearPage(
             showPrediction = true
         )
 
+        // Inline methodology note: these figures are cost estimates, not payment records.
+        Text(
+            text = stringResource(R.string.dashboard_period_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+
         Spacer(modifier = Modifier.height(14.dp))
 
         // Top 3 services by year cost (pre-computed in the ViewModel)
@@ -121,6 +130,15 @@ internal fun MonthPage(
             predicted = aggregates.monthPredictedTotalInBaseCurrency,
             baseCurrency = aggregates.baseCurrency,
             showPrediction = true
+        )
+
+        // Inline methodology note: these figures are cost estimates, not payment records.
+        Text(
+            text = stringResource(R.string.dashboard_period_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(top = 6.dp)
         )
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -287,6 +305,15 @@ internal fun WeekPage(
             showPrediction = true
         )
 
+        // Inline methodology note: these figures are cost estimates, not payment records.
+        Text(
+            text = stringResource(R.string.dashboard_period_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+
         Spacer(modifier = Modifier.height(14.dp))
 
         // Top 3 services by week cost (pre-computed in the ViewModel)
@@ -338,6 +365,16 @@ internal fun AllPage(
             predicted = 0.0,
             baseCurrency = aggregates.baseCurrency,
             showPrediction = false
+        )
+
+        // Inline methodology note: the lifetime figure is an estimate of costs
+        // incurred (pro-rata), NOT an accounting record of actual payments.
+        Text(
+            text = stringResource(R.string.dashboard_all_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(top = 6.dp)
         )
 
         Spacer(modifier = Modifier.height(14.dp))

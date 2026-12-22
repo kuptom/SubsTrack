@@ -27,9 +27,18 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug --console=plain --stacktrace
 
+      # Release build check on every push/PR (unsigned — no keystore in CI).
+      # Complements fdroid-build.yml, which additionally verifies the tagged
+      # release path. signingConfig is only created when the keystore exists,
+      # so assembleRelease works without secrets.
+      - name: Build release APK (unsigned)
+        run: ./gradlew assembleRelease --console=plain --stacktrace
+
       - name: Run unit tests
         run: ./gradlew test --console=plain --stacktrace
 
-      - name: Lint (non-blocking)
-        continue-on-error: true
-        run: ./gradlew lintDebug --console=plain
+      # Lint is BLOCKING since the InvalidVectorPath / MissingTranslation
+      # cleanup (see docs/DEVELOPMENT.md → CI policy). Known-benign issues
+      # are baselined in app/lint-baseline.xml; anything new must fail here.
+      - name: Lint (blocking)
+        run: ./gradlew lintDebug --console=plain --stacktrace

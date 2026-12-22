@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-12-22
+
+### Changed
+- Privacy: cloud backup is now explicitly disabled (database, shared
+  preferences and files are excluded from Android cloud backup); device-to-
+  device transfer remains available. README and docs/PRIVACY.md updated to
+  describe the actual backup behaviour.
+- Dashboard: clearer cost labelling — "Incurred so far" vs "Projected to
+  period end"; "All time" note clarifies the methodology. Exchange rate
+  cards are marked as indicative, user-maintained rates with the date of
+  the last change.
+- minSdk raised from 21 to 24 (required by current AndroidX/Compose);
+  targetSdk and compileSdk raised to 37.
+- Dependencies updated: Gradle 9.9.4, AGP 9.5.3, Kotlin 2.3.21,
+  KSP 2.3.16, Compose BOM 2026.12.00, Room 2.8.5, WorkManager 2.12.0,
+  Gson 2.15.0.
+
+### Fixed
+- Invalid vector pathData in service icons (lint InvalidVectorPath) —
+  icons render correctly again.
+- CI: lint is now blocking (lintDebug no longer continue-on-error);
+  assembleRelease added to the release pipeline.
+
+### Added
+- docs/API.md and docs/ARCHITECTURE.md rewritten for database v21,
+  subscription_events history and the new status model.
+- 31 unit tests for DST/timezone handling and dashboard aggregation
+  (685 tests total, all passing).
+- docs/REPRODUCIBLE_BUILD.md — reproducible build & verification guide.
+- Manual test checklist in docs/DEVELOPMENT.md (reminders, Doze,
+  timezone changes, DB migrations).
+
 ## [1.0.1] - 2026-12-21
 
 ### Fixed
