@@ -713,7 +713,8 @@ private fun ExchangeRatesCard(context: Context) {
 /**
  * About card at the bottom of the Settings screen: app name, version,
  * external links (GitHub, privacy policy, license), share action and
- * copyright. Long-press on the version row copies it to the clipboard.
+ * author attribution. Long-press on the version row copies it to the
+ * clipboard.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -798,12 +799,27 @@ private fun AboutCard(
                 }
             )
 
-            Text(
-                text = stringResource(R.string.settings_about_copyright),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp)
-            )
+            Column(
+                modifier = Modifier.padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_about_created_by),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = stringResource(R.string.settings_about_author),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.settings_about_license_badge),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

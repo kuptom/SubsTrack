@@ -629,7 +629,9 @@ Ten plik zawiera dane osobowe. Przechowuj go bezpiecznie.</string>
     <string name="settings_about_share_desc">Poleć SubsTrack znajomym</string>
     <string name="settings_about_no_app">Brak aplikacji do otwarcia</string>
     <string name="settings_about_version_copied">Wersja skopiowana</string>
-    <string name="settings_about_copyright">© 2026 Tomáš Kupec · Licencja MIT</string>
+    <string name="settings_about_created_by">Tworzony i utrzymywany przez</string>
+    <string name="settings_about_author">Tomáš Kupec</string>
+    <string name="settings_about_license_badge">Oprogramowanie open source · Licencja MIT</string>
     <string name="settings_donation_title">Wspieraj rozwój</string>
     <string name="settings_donation_desc">Jeśli SubsTrack jest przydatny, rozważ darowiznę w kryptowalucie</string>
     <string name="settings_donation_btc_title">Bitcoin</string>

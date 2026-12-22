@@ -587,7 +587,9 @@ This file contains personal data. Keep it safe.</string>
     <string name="settings_about_share_desc">Recommend SubsTrack to friends</string>
     <string name="settings_about_no_app">No app available to open this</string>
     <string name="settings_about_version_copied">Version copied</string>
-    <string name="settings_about_copyright">© 2026 Tomáš Kupec · MIT License</string>
+    <string name="settings_about_created_by">Created and maintained by</string>
+    <string name="settings_about_author">Tomáš Kupec</string>
+    <string name="settings_about_license_badge">Open-source software · MIT License</string>
     <string name="settings_donation_title">Support development</string>
     <string name="settings_donation_desc">If SubsTrack is useful to you, consider a crypto donation</string>
     <string name="settings_donation_btc_title">Bitcoin</string>
