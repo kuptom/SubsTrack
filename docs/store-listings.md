@@ -14,7 +14,7 @@ Subscription services are everywhere — streaming, music, cloud storage, softwa
 
 - **📊 Dashboard** — Swipe through yearly, monthly, and weekly cost summaries grouped by currency. See your spending at a glance.
 - **💰 Multi-currency** — Track subscriptions in CZK, EUR, USD, GBP, PLN, CHF, or HUF with per-currency totals and exchange rate conversion.
-- **🔔 Smart reminders** — Multi-phase notifications (30 days → critical → final) with snooze and cancel actions right from the notification panel.
+- **🔔 Smart reminders** — One configurable reminder per subscription (days before expiry, at your chosen hour) with snooze, prolong, and cancel actions right from the notification panel.
 - **📋 Flexible contracts** — Supports fixed-duration contracts (days, months, years, specific date) and indefinite subscriptions.
 - **🎯 24+ predefined services** — Quick-add popular services (Netflix, Spotify, YouTube, etc.) with built-in icons. Custom emoji icons supported too.
 - **🔒 Privacy first** — All data stored locally on your device. No cloud, no account, no tracking, no analytics, no network calls.
@@ -52,7 +52,7 @@ SubsTrack is your personal subscription manager. Track all your services, see wh
 
 💰 **Multi-Currency Support** — Track in CZK, EUR, USD, GBP, PLN, CHF, or HUF. Per-currency totals with exchange rate conversion built in.
 
-🔔 **Smart Multi-Phase Reminders** — Get notified well in advance: 30 days before, then critical, then final. Snooze or cancel directly from the notification — no need to open the app.
+🔔 **Flexible Renewal Reminders** — Get notified exactly when you want: choose how many days before expiry and at what hour. Snooze, prolong, or cancel directly from the notification — no need to open the app.
 
 ⚡ **Quick Add** — 24+ popular services (Netflix, Spotify, YouTube, Disney+, and more) with built-in icons. One tap to add, fully customizable.
 

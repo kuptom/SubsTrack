@@ -14,7 +14,7 @@ started and what we expect from contributions.
 
 1. Fork the repository and clone your fork
 2. Open the project in Android Studio (latest stable recommended)
-3. Requirements: JDK 21, Android SDK (compileSdk 36)
+3. Requirements: JDK 21, Android SDK (compileSdk 37)
 4. Build: `./gradlew assembleDebug`
 5. Test: `./gradlew test`
 

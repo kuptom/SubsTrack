@@ -129,6 +129,8 @@ fun BackupScreen(
             return@rememberLauncherForActivityResult
         }
         isExporting = true
+        // Strings resolved in callback; recomposition-sensitivity not applicable.
+        @Suppress("LocalContextGetResourceValueCall")
         scope.launch {
             val result = BackupManager.exportBackup(context, uri)
             isExporting = false
@@ -162,6 +164,8 @@ fun BackupScreen(
             return@rememberLauncherForActivityResult
         }
         isImporting = true
+        // Strings resolved in callback; recomposition-sensitivity not applicable.
+        @Suppress("LocalContextGetResourceValueCall")
         scope.launch {
             val json = withContext(Dispatchers.IO) {
                 try {
@@ -189,6 +193,8 @@ fun BackupScreen(
         }
     }
 
+    // Strings resolved in callback; recomposition-sensitivity not applicable.
+    @Suppress("LocalContextGetResourceValueCall")
     suspend fun performImport(mode: ImportMode) {
         val backup = importPreview ?: return
         val uri = importUri ?: return

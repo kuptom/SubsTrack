@@ -240,6 +240,8 @@ fun ReminderLivePreviewRow(
     modifier: Modifier = Modifier
 ) {
     val millis = computeReminderPreviewMillis(startDate, endDate, isIndefinite, state) ?: return
+    // Display formatting only; runtime locale changes are not a concern here.
+    @Suppress("NonObservableLocale")
     val dateText = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(millis))
     val timeText = "%02d:00".format(state.timeHour.coerceIn(0, 23))
     Row(
@@ -506,6 +508,8 @@ fun ReminderFiniteLeadTimeSlider(
         val reminderDate = DateUtils.shiftDays(model.leftAnchor, sliderValue.toInt())
         val leadDays = DateUtils.daysBetween(reminderDate, DateUtils.startOfDay(endDate))
             .coerceAtLeast(0L).toInt()
+        // Display formatting only; runtime locale changes are not a concern here.
+        @Suppress("NonObservableLocale")
         val dateText = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(reminderDate))
         val isToday = reminderDate == DateUtils.startOfDay(System.currentTimeMillis())
         val endsInText = pluralStringResource(

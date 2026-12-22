@@ -260,7 +260,9 @@ fun SubscriptionActionsSheet(
                                 context = context,
                                 subscription = subscription,
                                 onDismiss = onDismiss,
-                                snackbarMessage = context.getString(R.string.snackbar_snoozed_tomorrow_time)
+                                // Strings resolved in callback; recomposition-sensitivity not applicable.
+                                snackbarMessage = @Suppress("LocalContextGetResourceValueCall")
+                                    context.getString(R.string.snackbar_snoozed_tomorrow_time)
                             ) { id -> viewModel.snoozeUntilTomorrow(id) }
                         }
                     )
@@ -296,7 +298,9 @@ fun SubscriptionActionsSheet(
                             ReminderScheduler.cancelReminder(context, subscription.id)
                             NotificationHelper.cancelReminderNotification(context, subscription.id)
                             snackbarHostState.showSnackbar(
-                                message = context.getString(R.string.snackbar_suspended)
+                                // Strings resolved in callback; recomposition-sensitivity not applicable.
+                                message = @Suppress("LocalContextGetResourceValueCall")
+                                    context.getString(R.string.snackbar_suspended)
                             )
                         }
                     }
@@ -318,7 +322,9 @@ fun SubscriptionActionsSheet(
                                 viewModel.resumeSubscription(subscription.id)
                                 ReminderScheduler.scheduleAllReminders(context, viewModel)
                                 snackbarHostState.showSnackbar(
-                                    message = context.getString(R.string.snackbar_resumed)
+                                    // Strings resolved in callback; recomposition-sensitivity not applicable.
+                                    message = @Suppress("LocalContextGetResourceValueCall")
+                                        context.getString(R.string.snackbar_resumed)
                                 )
                             } else {
                                 // Restore already records notification history inside the
@@ -326,7 +332,9 @@ fun SubscriptionActionsSheet(
                                 viewModel.restoreSubscription(subscription.id)
                                 ReminderScheduler.scheduleAllReminders(context, viewModel)
                                 snackbarHostState.showSnackbar(
-                                    message = context.getString(R.string.snackbar_restored)
+                                    // Strings resolved in callback; recomposition-sensitivity not applicable.
+                                    message = @Suppress("LocalContextGetResourceValueCall")
+                                        context.getString(R.string.snackbar_restored)
                                 )
                             }
                         }
@@ -428,7 +436,9 @@ fun SubscriptionActionsSheet(
                         ReminderScheduler.cancelReminder(context, subscription.id)
                         NotificationHelper.cancelReminderNotification(context, subscription.id)
                         snackbarHostState.showSnackbar(
-                            message = context.getString(R.string.snackbar_deleted)
+                            // Strings resolved in callback; recomposition-sensitivity not applicable.
+                            message = @Suppress("LocalContextGetResourceValueCall")
+                                context.getString(R.string.snackbar_deleted)
                         )
                     }
                 }) {

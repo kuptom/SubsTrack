@@ -55,8 +55,8 @@ The repository is hosted on GitHub Pages: [github.com/kuptom/substrack-fdroid](h
 - **Subscription Management** — Add, edit, suspend, or terminate subscriptions with name, cost, payment frequency, and currency
 - **Dashboard** — Horizontally-scrolling yearly/monthly/weekly summaries grouped by currency, with accrued and predicted cost per period
 - **Multi-Currency Support** — Track in CZK, EUR, USD, GBP, PLN, CHF, or HUF with per-currency totals and configurable exchange rates
-- **Smart Notifications** — Multi-phase reminders (30 days → critical → final) with prolong/snooze actions from the notification panel
-- **Reminder Presets** — Per-subscription reminder configuration (1 week, 2 weeks, 30 days, 60 days, or custom); indefinite contracts can also get periodic reminders on a monthly interval
+- **Smart Notifications** — One configurable reminder per subscription (N days before expiry, at a chosen hour) with snooze, prolong, and cancel actions from the notification panel; a 12-hour WorkManager fallback re-checks alarms lost to reboot/Doze
+- **Flexible Reminders** — Per-subscription lead time and reminder hour; indefinite contracts can additionally get periodic reminders every N days/weeks/months/years anchored on the start-date anniversary
 - **Prolongate-Until Flow** — Extend a contract by a chosen period directly from a subscription or its notification
 - **24 Predefined Services** — Quick-add popular services (Netflix, Spotify, YouTube, etc.) with built-in icons; custom emoji icons supported
 - **Contract Duration Types** — Fixed-duration contracts (days, months, years, specific date) and indefinite subscriptions
@@ -87,7 +87,7 @@ The repository is hosted on GitHub Pages: [github.com/kuptom/substrack-fdroid](h
 
 - **Android Studio** (latest stable recommended)
 - **JDK 21** (configured in `app/build.gradle.kts`)
-- **Android SDK**: minSdk 21, targetSdk 36, compileSdk 36
+- **Android SDK**: minSdk 24, targetSdk 37, compileSdk 37 (`compileSdkMinor = 2`)
 
 ### Build Commands
 
@@ -105,9 +105,9 @@ The repository is hosted on GitHub Pages: [github.com/kuptom/substrack-fdroid](h
 ### Configuration
 
 - **Application ID**: `com.substrack`
-- **Minimum Android Version**: API 21 (Android 5.0 Lollipop)
-- **Target Android Version**: API 36
-- **Compile SDK**: API 36
+- **Minimum Android Version**: API 24 (Android 7.0 Nougat)
+- **Target Android Version**: API 37
+- **Compile SDK**: API 37
 
 ## Project Structure
 

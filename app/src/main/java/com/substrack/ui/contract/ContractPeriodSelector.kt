@@ -238,6 +238,8 @@ fun ContractPeriodSection(
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    // Display formatting only; runtime locale changes are not a concern here.
+    @Suppress("NonObservableLocale")
     val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
 
     Column(

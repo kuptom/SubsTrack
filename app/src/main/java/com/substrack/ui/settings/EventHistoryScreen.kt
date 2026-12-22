@@ -168,7 +168,9 @@ fun EventHistoryScreen(
                 ) { event ->
                     EventItemCard(
                         event = event,
+                        // String resolved in callback; recomposition-sensitivity not applicable.
                         serviceName = event.subscriptionName.ifBlank {
+                            @Suppress("LocalContextGetResourceValueCall")
                             context.getString(R.string.history_unknown_service)
                         }
                     )

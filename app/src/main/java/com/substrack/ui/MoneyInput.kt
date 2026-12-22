@@ -79,6 +79,8 @@ fun MoneyInput(
         initial = ExchangeRatePreference.getRatesToCzk(context)
     )
 
+    // Display formatting only; runtime locale changes are not a concern here.
+    @Suppress("NonObservableLocale")
     val localeDecimalSeparator =
         java.text.DecimalFormatSymbols(java.util.Locale.getDefault()).decimalSeparator.toString()
 

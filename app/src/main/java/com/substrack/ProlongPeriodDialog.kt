@@ -105,6 +105,8 @@ internal fun ProlongPeriodDialog(
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
+                // Strings resolved in callback; recomposition-sensitivity not applicable.
+                @Suppress("LocalContextGetResourceValueCall")
                 scope.launch {
                     // Snapshot for undo — captured before the mutation.
                     val snapshot = subscription

@@ -77,6 +77,8 @@ fun MonthGridCalendar(
     allowedRange: LongRange? = null,
     modifier: Modifier = Modifier
 ) {
+    // Display formatting only; runtime locale changes are not a concern here.
+    @Suppress("NonObservableLocale")
     val locale = Locale.getDefault()
     // Deliberately NOT remembered: if the dialog stays open across midnight, a
     // remembered value would go stale. Recomputing per recomposition is cheap.
