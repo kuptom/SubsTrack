@@ -4,7 +4,7 @@
 
 ## F-Droid Description
 
-**SubsTrack** is a privacy-first Android app for tracking subscriptions, managing costs, and getting timely reminders before contracts renew or expire.
+**SubsTrack** by Tomáš Kupec is a private, offline-first Android app for tracking subscriptions, managing costs, and getting timely reminders before contracts renew or expire.
 
 ### Why SubsTrack?
 
@@ -27,7 +27,7 @@ Subscription services are everywhere — streaming, music, cloud storage, softwa
 
 Kotlin · Jetpack Compose · Room · WorkManager · Material 3
 
-SubsTrack is free and open-source software licensed under the MIT license.
+SubsTrack by Tomáš Kupec is free and open-source software licensed under the MIT license.
 
 ---
 
@@ -42,7 +42,7 @@ Track subscriptions, costs & get smart reminders. Private, offline, no account n
 
 ### Never miss a subscription renewal again!
 
-SubsTrack is your personal subscription manager. Track all your services, see what you're really spending, and get smart reminders before contracts renew — so you can cancel in time and save money.
+SubsTrack by Tomáš Kupec is your personal subscription manager. Track all your services, see what you're really spending, and get smart reminders before contracts renew — so you can cancel in time and save money.
 
 **✨ What makes SubsTrack different?**
 

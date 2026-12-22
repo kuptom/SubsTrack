@@ -1,11 +1,22 @@
 # SubsTrack
 
-**SubsTrack** is an Android app for tracking subscriptions, managing costs, and receiving timely notifications before contract renewals or expirations. All data stays on your device — no cloud, no account, no tracking.
+### by Tomáš Kupec
 
-![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
+**Your subscriptions. Your contracts. Your control.**
+
+SubsTrack is a private, offline-first Android application for managing subscriptions, recurring costs and contract renewals. It keeps everything on your device — no cloud, no account, no tracking, no ads.
+
+- **Privacy first** — all data is stored locally; no analytics, no telemetry
+- **Subscription & contract management** — fixed-duration and indefinite contracts
+- **Renewal & expiration reminders** — with snooze, prolong and cancel actions
+- **Multi-currency support** — CZK, EUR, USD, GBP, PLN, CHF, HUF
+- **Backup & restore** — JSON export/import with checksum
+- **Open source** — MIT License
+
+![Kotlin](https://img.shields.io/badge/Kotlin-2.3-7F52FF?logo=kotlin&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-5.0%2B-3DDC84?logo=android&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-blue.svg)
-![Platform](https://img.shields.io/badge/Platform-Android%20API%2021%20to%2036-brightgreen)
+![Platform](https://img.shields.io/badge/Platform-Android%20API%2024%20to%2037-brightgreen)
 [![F-Droid repository](https://img.shields.io/badge/F--Droid-custom%20repo-1EBD6A?logo=fdroid&logoColor=white)](https://github.com/kuptom/substrack-fdroid)
 
 ## Install

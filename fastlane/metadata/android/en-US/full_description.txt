@@ -1,4 +1,4 @@
-SubsTrack helps you keep track of all your subscriptions and never get surprised by an unwanted renewal again.
+SubsTrack by Tomáš Kupec is a free and open-source Android application for managing subscriptions, recurring expenses and contract renewals. Your data stays on your device.
 
 FEATURES
 • Subscription management — add, edit, suspend, or terminate subscriptions with name, cost, payment frequency, and currency
@@ -14,4 +14,4 @@ FEATURES
 PRIVACY FIRST
 All data is stored locally on your device. No cloud, no account, no tracking, no ads, no network permissions. Your subscription data never leaves your phone.
 
-SubsTrack is open source (MIT license).
+SubsTrack is free and open-source software (MIT license). Created and maintained by Tomáš Kupec.

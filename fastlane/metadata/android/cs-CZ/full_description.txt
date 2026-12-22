@@ -1,4 +1,4 @@
-SubsTrack vám pomůže přehledně sledovat všechna vaše předplatná a už vás nikdy nepřekvapí nechtěná obnova.
+SubsTrack od Tomáše Kupece je svobodná a open-source androidská aplikace pro správu předplatných, opakovaných nákladů a obnov smluv. Vaše data zůstávají pouze ve vašem zařízení.
 
 FUNKCE
 • Správa předplatných — přidávejte, upravujte, pozastavujte nebo rušte předplatná s názvem, cenou, frekvencí placení a měnou
@@ -14,4 +14,4 @@ FUNKCE
 SOUKROMÍ PŘEDNÍ
 Všechna data jsou uložena pouze ve vašem zařízení. Žádný cloud, žádný účet, žádné sledování, žádné reklamy, žádná síťová oprávnění. Data předplatných nikdy neopustí váš telefon.
 
-SubsTrack je open source (licence MIT).
+SubsTrack je open source (licence MIT). Vytvořil a spravuje Tomáš Kupec.

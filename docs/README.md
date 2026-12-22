@@ -1,6 +1,8 @@
 # SubsTrack - Documentation Overview
 
-SubsTrack is an Android application for managing subscription services, tracking costs, and receiving timely notifications before contract renewals.
+*by Tomáš Kupec*
+
+SubsTrack is a private, offline-first Android application for managing subscription services, tracking costs, and receiving timely notifications before contract renewals.
 
 ## Documentation Index
 
