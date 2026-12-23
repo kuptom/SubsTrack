@@ -7,9 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-24
+
+### Fixed
+- Notification reminder texts now match the actual days remaining:
+  "ends today" only when daysLeft == 0, new "soon" plurals for 1–6 days,
+  dedicated text for expired subscriptions and for periodic reminders
+  (no expiry date). New strings in all 6 locales, verified on device.
+- Czech 'many' quantity item added to snackbar_snoozed_days and
+  notification_message_soon plurals — lint MissingQuantity resolved.
+
 ### Changed
+- Settings: About card now shows author attribution ("Created and
+  maintained by Tomáš Kupec" + "Open-source software · MIT License"),
+  localized in all 6 locales.
 - Unified project presentation under the author attribution
   SubsTrack by Tomáš Kupec.
+
+### Added
+- Unit tests for the reminder-template decision table and notification
+  message resources (NotificationReminderTemplateTest,
+  NotificationMessageResourcesTest).
 
 ## [1.0.2] - 2026-12-22
 

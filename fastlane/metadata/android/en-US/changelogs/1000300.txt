@@ -1,0 +1,1 @@
+Fixed: notification reminder texts now match the actual days remaining ("ends today" only when due today; new texts for 1-6 days, expired subscriptions and periodic reminders). Added: author attribution in Settings > About.

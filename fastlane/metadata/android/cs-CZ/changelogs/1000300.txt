@@ -1,0 +1,1 @@
+Opraveno: texty upominek v notifikacích nyní odpovídají skutečnému počtu dní ("končí dnes" jen když platnost končí dnes; nové texty pro 1–6 dní, expired předplatná a periodické upomínky). Přidáno: autorství v Nastavení > O aplikaci.

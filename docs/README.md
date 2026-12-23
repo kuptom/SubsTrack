@@ -13,6 +13,8 @@ SubsTrack is a private, offline-first Android application for managing subscript
 | [API.md](API.md) | Data model, ViewModel API, database schema documentation |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Development setup, build instructions, testing guide |
 | [store-listings.md](store-listings.md) | Store listing metadata (Google Play / F-Droid) |
+| [CHANGELOG](../CHANGELOG.md) | Notable changes per release (Keep a Changelog) |
+| [PRIVACY.md](PRIVACY.md) | Privacy policy — what data the app collects (none) |
 | [REPRODUCIBLE_BUILD.md](REPRODUCIBLE_BUILD.md) | Reproducible build guide: exact toolchain versions, build commands, SHA-256 and APK signature verification |
 
 ## Quick Links
