@@ -341,6 +341,14 @@ You have time to cancel or prolong.</item>
         <item quantity="one">Only %1$d day remaining! Consider prolonging or terminating immediately.</item>
         <item quantity="other">Only %1$d days remaining! Consider prolonging or terminating immediately.</item>
     </plurals>
+    <plurals name="notification_message_soon">
+        <item quantity="one">%1$s ends in %2$d day (%3$s).
+You have time to cancel or prolong.</item>
+        <item quantity="other">%1$s ends in %2$d days (%3$s).
+You have time to cancel or prolong.</item>
+    </plurals>
+    <string name="notification_message_ended">%1$s has already ended (%2$s).</string>
+    <string name="notification_message_periodic">Periodic reminder for %1$s.</string>
     <string name="notification_message_final">%1$s ends today (%2$s)!
 Renew it now or cancel to avoid unwanted charges.</string>
 

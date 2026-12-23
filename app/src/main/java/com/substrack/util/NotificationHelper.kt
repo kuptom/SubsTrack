@@ -1,6 +1,7 @@
 package com.substrack.util
 
 import android.app.NotificationChannel
+import androidx.annotation.VisibleForTesting
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -14,6 +15,7 @@ import com.substrack.data.PredefinedService
 import com.substrack.data.Subscription
 import com.substrack.data.daysUntilContractExpiry
 import com.substrack.data.formatContractExpiryDate
+import com.substrack.data.hasPeriodicReminders
 import com.substrack.data.isReminderActive
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
@@ -311,7 +313,31 @@ object NotificationHelper {
     /**
      * Build title and content text for the single-trigger reminder.
      * [label] is the localized content label shown in the title (e.g.
-     * "Reminder" / "Připomínka"); the body still adapts to the days left.
+     * "Reminder" / "Připomínka").
+     *
+     * The PERIODIC model takes precedence over the day-range branches: if the
+     * subscription is on the periodic path ([Subscription.hasPeriodicReminders]:
+     * INDEFINITE contract with a positive reminder interval), it never ends and
+     * the body is the fixed `notification_message_periodic` string (no date,
+     * no countdown). This branch MUST come first — INDEFINITE contracts report
+     * daysLeft == -1 from [daysUntilContractExpiry], which would otherwise hit
+     * the ENDED branch and claim the contract has already ended.
+     *
+     * For FINITE contracts the body adapts to the days left:
+     *
+     *  - [daysLeft] < 0  — contract already ended: `notification_message_ended`
+     *    (finite contracts only — see the periodic note above).
+     *  - [daysLeft] == 0 — contract ends TODAY (the only branch that says so):
+     *    `notification_message_final` ("ends today (%2$s)!").
+     *  - daysLeft 1..6   — `notification_message_soon` plural ("ends in N days (%3$s)").
+     *  - daysLeft 7..13  — `notification_message_7` plural.
+     *  - daysLeft 14..29 — `notification_message_14` plural.
+     *  - daysLeft >= 30  — `notification_message_general` plural.
+     *
+     * Title convention: "!" is appended for urgent branches (1..6, == 0, 7..13);
+     * >= 14, the ended branch, and the periodic branch use the plain label
+     * without "!" (the periodic reminder is a neutral recurring notice, not an
+     * expiry warning).
      */
     private fun buildReminderMessage(
         context: Context,
@@ -322,31 +348,86 @@ object NotificationHelper {
         val mapped = PredefinedService.notificationIcon(sub.icon)
         val icon = if (mapped.isNotBlank()) "$mapped " else ""
         val name = sub.name
-        val nextDate = sub.formatContractExpiryDate()
         val resources = context.resources
 
-        return when {
-            daysLeft >= 30 -> Pair(
+        // Periodic (INDEFINITE) subscriptions never end — never fall through to
+        // ENDED/FINAL. Their daysLeft is -1 by definition, so this must be
+        // checked before the day-range table.
+        if (sub.hasPeriodicReminders()) {
+            return Pair(
                 "$icon$name: $label",
-                resources.getQuantityString(R.plurals.notification_message_general, daysLeft, name, daysLeft, nextDate)
+                resources.getString(R.string.notification_message_periodic, name)
             )
-            daysLeft >= 14 -> Pair(
+        }
+
+        val nextDate = sub.formatContractExpiryDate()
+
+        return when (reminderTemplateFor(daysLeft)) {
+            ReminderTemplate.ENDED -> Pair(
                 "$icon$name: $label",
-                resources.getQuantityString(R.plurals.notification_message_14, daysLeft, name, daysLeft)
+                resources.getString(R.string.notification_message_ended, name, nextDate)
             )
-            daysLeft >= 7 -> Pair(
-                "$icon$name: $label!",
-                resources.getQuantityString(R.plurals.notification_message_7, daysLeft, name, daysLeft)
-            )
-            daysLeft >= 3 -> Pair(
-                "$icon$name: $label!",
-                resources.getQuantityString(R.plurals.notification_message_3, daysLeft, daysLeft)
-            )
-            else -> Pair(
+            ReminderTemplate.FINAL -> Pair(
                 "$icon$name: $label!",
                 resources.getString(R.string.notification_message_final, name, nextDate)
             )
+            ReminderTemplate.SOON -> Pair(
+                "$icon$name: $label!",
+                resources.getQuantityString(R.plurals.notification_message_soon, daysLeft, name, daysLeft, nextDate)
+            )
+            ReminderTemplate.WEEK_7 -> Pair(
+                "$icon$name: $label!",
+                resources.getQuantityString(R.plurals.notification_message_7, daysLeft, name, daysLeft)
+            )
+            ReminderTemplate.FORTNIGHT_14 -> Pair(
+                "$icon$name: $label",
+                resources.getQuantityString(R.plurals.notification_message_14, daysLeft, name, daysLeft)
+            )
+            ReminderTemplate.GENERAL -> Pair(
+                "$icon$name: $label",
+                resources.getQuantityString(R.plurals.notification_message_general, daysLeft, name, daysLeft, nextDate)
+            )
         }
+    }
+
+    /**
+     * Body template selected by [reminderTemplateFor] from the days left until
+     * the contract expires. See [buildReminderMessage] for the full branch table.
+     */
+    internal enum class ReminderTemplate {
+        /** Contract already ended (daysLeft < 0). */
+        ENDED,
+
+        /** Contract ends today (daysLeft == 0) — the only branch saying so. */
+        FINAL,
+
+        /** Contract ends in 1..6 days. */
+        SOON,
+
+        /** Contract ends in 7..13 days. */
+        WEEK_7,
+
+        /** Contract ends in 14..29 days. */
+        FORTNIGHT_14,
+
+        /** Contract ends in 30 or more days. */
+        GENERAL
+    }
+
+    /**
+     * Pure decision table of [buildReminderMessage]: maps [daysLeft] to the body
+     * template (and thus the string resource). Extracted so JVM unit tests can pin
+     * the day-range boundaries without an Android [Context]; the mapping itself
+     * (and therefore the notification behaviour) is unchanged.
+     */
+    @VisibleForTesting
+    internal fun reminderTemplateFor(daysLeft: Int): ReminderTemplate = when {
+        daysLeft < 0 -> ReminderTemplate.ENDED
+        daysLeft == 0 -> ReminderTemplate.FINAL
+        daysLeft <= 6 -> ReminderTemplate.SOON
+        daysLeft <= 13 -> ReminderTemplate.WEEK_7
+        daysLeft <= 29 -> ReminderTemplate.FORTNIGHT_14
+        else -> ReminderTemplate.GENERAL
     }
 
     /**

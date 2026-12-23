@@ -307,6 +307,12 @@
         <item quantity="one">Rimane solo %1$d giorno! Considera il prolungamento o la terminazione immediata.</item>
         <item quantity="other">Rimangono solo %1$d giorni! Considera il prolungamento o la terminazione immediata.</item>
     </plurals>
+    <plurals name="notification_message_soon">
+        <item quantity="one">%1$s termina tra %2$d giorno (%3$s).\nHai tempo per cancellare o prolungare.</item>
+        <item quantity="other">%1$s termina tra %2$d giorni (%3$s).\nHai tempo per cancellare o prolungare.</item>
+    </plurals>
+    <string name="notification_message_ended">%1$s è già terminato (%2$s).</string>
+    <string name="notification_message_periodic">Promemoria periodico per %1$s.</string>
     <string name="notification_message_final">%1$s termina oggi (%2$s)!\nRinnovalo ora o cancellalo per evitare addebiti indesiderati.</string>
 
     <!-- Action details -->

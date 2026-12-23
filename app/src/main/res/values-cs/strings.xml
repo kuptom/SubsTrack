@@ -325,6 +325,16 @@ Máte čas na zrušení nebo prodloužení.</item>
         <item quantity="few">Zbývají pouze %1$d dny! Okamžitě zvažte prodloužení nebo ukončení.</item>
         <item quantity="other">Zbývají pouze %1$d dní! Okamžitě zvažte prodloužení nebo ukončení.</item>
     </plurals>
+    <plurals name="notification_message_soon">
+        <item quantity="one">%1$s končí za %2$d den (%3$s).
+Máte čas na zrušení nebo prodloužení.</item>
+        <item quantity="few">%1$s končí za %2$d dny (%3$s).
+Máte čas na zrušení nebo prodloužení.</item>
+        <item quantity="other">%1$s končí za %2$d dní (%3$s).
+Máte čas na zrušení nebo prodloužení.</item>
+    </plurals>
+    <string name="notification_message_ended">%1$s již skončila (%2$s).</string>
+    <string name="notification_message_periodic">Pravidelná připomínka pro %1$s.</string>
     <string name="notification_message_final">%1$s končí dnes (%2$s)!
 Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
 

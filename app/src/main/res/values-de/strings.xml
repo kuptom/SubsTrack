@@ -312,6 +312,14 @@ Sie haben noch Zeit zu kündigen oder zu verlängern.</item>
         <item quantity="one">Nur noch %1$d Tag! Ziehen Sie eine sofortige Verlängerung oder Kündigung in Betracht.</item>
         <item quantity="other">Nur noch %1$d Tage! Ziehen Sie eine sofortige Verlängerung oder Kündigung in Betracht.</item>
     </plurals>
+    <plurals name="notification_message_soon">
+        <item quantity="one">%1$s endet in %2$d Tag (%3$s).
+Sie haben noch Zeit zu kündigen oder zu verlängern.</item>
+        <item quantity="other">%1$s endet in %2$d Tagen (%3$s).
+Sie haben noch Zeit zu kündigen oder zu verlängern.</item>
+    </plurals>
+    <string name="notification_message_ended">%1$s ist bereits abgelaufen (%2$s).</string>
+    <string name="notification_message_periodic">Regelmäßige Erinnerung für %1$s.</string>
     <string name="notification_message_final">%1$s endet heute (%2$s)!
 Verlängern Sie es jetzt oder kündigen Sie, um ungewollte Gebühren zu vermeiden.</string>
 

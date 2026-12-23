@@ -334,6 +334,18 @@ Masz czas, aby anulować lub przedłużyć.</item>
         <item quantity="many">Pozostały tylko %1$d dni! Rozważ przedłużenie lub natychmiastowe anulowanie.</item>
         <item quantity="other">Pozostały tylko %1$d dni! Rozważ przedłużenie lub natychmiastowe anulowanie.</item>
     </plurals>
+    <plurals name="notification_message_soon">
+        <item quantity="one">%1$s kończy się za %2$d dzień (%3$s).
+Masz czas, aby anulować lub przedłużyć.</item>
+        <item quantity="few">%1$s kończy się za %2$d dni (%3$s).
+Masz czas, aby anulować lub przedłużyć.</item>
+        <item quantity="many">%1$s kończy się za %2$d dni (%3$s).
+Masz czas, aby anulować lub przedłużyć.</item>
+        <item quantity="other">%1$s kończy się za %2$d dni (%3$s).
+Masz czas, aby anulować lub przedłużyć.</item>
+    </plurals>
+    <string name="notification_message_ended">%1$s już się zakończyła (%2$s).</string>
+    <string name="notification_message_periodic">Cykliczne przypomnienie dla %1$s.</string>
     <string name="notification_message_final">%1$s kończy się dziś (%2$s)!
 Odnow je teraz lub anuluj, aby uniknąć niechcianych opłat.</string>
 

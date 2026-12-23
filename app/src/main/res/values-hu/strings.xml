@@ -307,6 +307,12 @@
         <item quantity="one">Csak %1$d nap maradt! Fontolja meg az azonnali meghosszabbítást vagy lemondást.</item>
         <item quantity="other">Csak %1$d nap maradt! Fontolja meg az azonnali meghosszabbítást vagy lemondást.</item>
     </plurals>
+    <plurals name="notification_message_soon">
+        <item quantity="one">%1$s %2$d nap múlva jár le (%3$s).\nVan ideje lemondani vagy meghosszabbítani.</item>
+        <item quantity="other">%1$s %2$d nap múlva jár le (%3$s).\nVan ideje lemondani vagy meghosszabbítani.</item>
+    </plurals>
+    <string name="notification_message_ended">%1$s már lejárt (%2$s).</string>
+    <string name="notification_message_periodic">Ismételt emlékeztető ehhez: %1$s.</string>
     <string name="notification_message_final">%1$s ma jár le (%2$s)!\nHosszabbítsa meg most, vagy mondja le a nem kívánt terhelések elkerülésére.</string>
 
     <!-- Action details -->
