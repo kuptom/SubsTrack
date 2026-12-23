@@ -330,6 +330,8 @@ Máte čas na zrušení nebo prodloužení.</item>
 Máte čas na zrušení nebo prodloužení.</item>
         <item quantity="few">%1$s končí za %2$d dny (%3$s).
 Máte čas na zrušení nebo prodloužení.</item>
+        <item quantity="many">%1$s končí za %2$d dne (%3$s).
+Máte čas na zrušení nebo prodloužení.</item>
         <item quantity="other">%1$s končí za %2$d dní (%3$s).
 Máte čas na zrušení nebo prodloužení.</item>
     </plurals>
@@ -414,6 +416,7 @@ Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
     <plurals name="snackbar_snoozed_days">
         <item quantity="one">Upomínka odložena na %1$d den</item>
         <item quantity="few">Upomínka odložena na %1$d dny</item>
+        <item quantity="many">Upomínka odložena na %1$d dne</item>
         <item quantity="other">Upomínka odložena na %1$d dní</item>
     </plurals>
     <string name="snackbar_prolonged">Smlouva prodloužena o jedno platební období</string>
