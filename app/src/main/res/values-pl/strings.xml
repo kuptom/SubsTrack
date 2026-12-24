@@ -373,6 +373,9 @@ Odnow je teraz lub anuluj, aby uniknąć niechcianych opłat.</string>
     <!-- Event history screen (Historie událostí) -->
     <string name="event_history_title">Historia zdarzeń</string>
     <string name="event_history_empty">Brak zdarzeń</string>
+    <string name="event_history_clear">Wyczyść historię</string>
+    <string name="event_history_clear_confirm">Czy na pewno wyczyścić całą historię zdarzeń? Tej operacji nie można cofnąć.</string>
+    <string name="event_history_cleared">Historia zdarzeń została wyczyszczona</string>
     <string name="event_filter_all">Wszystko</string>
     <string name="event_filter_reminders">Przypomnienia</string>
     <string name="event_filter_subscriptions">Subskrypcje</string>
@@ -557,6 +560,9 @@ Ten plik zawiera dane osobowe. Przechowuj go bezpiecznie.</string>
     <string name="backup_version_unknown">nieznana</string>
     <string name="backup_error_could_not_read_file">Nie można odczytać pliku: %1$s</string>
     <string name="backup_error_validation_failed">walidacja kopii zapasowej nie powiodła się</string>
+    <string name="backup_error_encrypted_requires_password">Zaszyfrowana kopia zapasowa wymaga hasła</string>
+    <string name="backup_error_wrong_password">Nieprawidłowe hasło lub uszkodzony plik</string>
+    <string name="backup_error_invalid_encvelope">Nieprawidłowa kopia zapasowa SubsTrack</string>
     <string name="selection_cancel">Wyczyść zaznaczenie</string>
     <plurals name="selection_count">
         <item quantity="one">%1$d usługa zaznaczona</item>
@@ -663,4 +669,16 @@ Ten plik zawiera dane osobowe. Przechowuj go bezpiecznie.</string>
     <string name="notification_banner_title">Powiadomienia są wyłączone</string>
     <string name="notification_banner_message">Dopóki powiadomienia są wyłączone, przypomnienia o przedłużeniu nie dotrą.</string>
     <string name="notification_banner_open_settings">Otwórz ustawienia</string>
+    <string name="backup_encrypt_switch_title">Chroń kopię zapasową hasłem</string>
+    <string name="backup_encrypt_switch_warning">Jeśli zapomnisz hasła, tej kopii zapasowej nie da się odzyskać.</string>
+    <string name="backup_password_dialog_title">Ustaw hasło kopii zapasowej</string>
+    <string name="backup_password_dialog_desc">Wybierz hasło, którym zaszyfrujesz tę kopię zapasową.</string>
+    <string name="backup_password_label">Hasło</string>
+    <string name="backup_password_confirm_label">Powtórz hasło</string>
+    <string name="backup_password_mismatch">Hasła nie są zgodne</string>
+    <string name="backup_password_blank">Hasło nie może być puste</string>
+    <string name="backup_password_hint_short">Rozważ dłuższe hasło (zalecane min. 8 znaków)</string>
+    <string name="backup_password_import_title">Wprowadź hasło kopii zapasowej</string>
+    <string name="backup_password_import_desc">Ta kopia zapasowa jest zaszyfrowana. Wprowadź hasło, aby kontynuować.</string>
+    <string name="backup_info_4">Kopie zapasowe mogą być szyfrowane hasłem (AES-256-GCM). Zaszyfrowanej kopii zapasowej nie da się otworzyć bez hasła — nie ma opcji odzyskania.</string>
 </resources>

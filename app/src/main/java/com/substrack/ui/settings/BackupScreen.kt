@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,6 +36,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,10 +51,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.substrack.R
 import com.substrack.data.AppLanguage
 import com.substrack.data.BackupFile
+import com.substrack.data.BackupCrypto
 import com.substrack.data.BackupManager
 import com.substrack.data.BackupFormatException
 import com.substrack.data.CurrencyPreference
@@ -121,19 +128,30 @@ fun BackupScreen(
     var importFailedMessage by remember { mutableStateOf<String?>(null) }
     var importFailedWarnings by remember { mutableStateOf<List<String>>(emptyList()) }
 
+    // ── Password state (never persisted, cleared as soon as the operation ends) ──
+    var encryptEnabled by remember { mutableStateOf(false) }
+    var showExportPasswordDialog by remember { mutableStateOf(false) }
+    var pendingExportPassword by remember { mutableStateOf<String?>(null) }
+    var showImportPasswordDialog by remember { mutableStateOf(false) }
+    var encryptedImportUri by remember { mutableStateOf<Uri?>(null) }
+    var encryptedImportPassword by remember { mutableStateOf<String?>(null) }
+
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
+        val password = pendingExportPassword
         if (uri == null) {
-            // User cancelled the picker — nothing to do.
+            // User cancelled the picker — drop the staged password.
+            pendingExportPassword = null
             return@rememberLauncherForActivityResult
         }
         isExporting = true
         // Strings resolved in callback; recomposition-sensitivity not applicable.
         @Suppress("LocalContextGetResourceValueCall")
         scope.launch {
-            val result = BackupManager.exportBackup(context, uri)
+            val result = BackupManager.exportBackup(context, uri, password)
             isExporting = false
+            pendingExportPassword = null
             if (result.success) {
                 val ts = System.currentTimeMillis()
                 writeLastExportTs(context, ts)
@@ -167,19 +185,27 @@ fun BackupScreen(
         // Strings resolved in callback; recomposition-sensitivity not applicable.
         @Suppress("LocalContextGetResourceValueCall")
         scope.launch {
-            val json = withContext(Dispatchers.IO) {
+            val bytes = withContext(Dispatchers.IO) {
                 try {
-                    context.contentResolver.openInputStream(uri)
-                        ?.use { it.readBytes().toString(Charsets.UTF_8) }
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                 } catch (e: Exception) {
                     null
                 }
             }
-            if (json == null) {
+            if (bytes == null) {
                 isImporting = false
                 importFailedMessage = context.getString(R.string.backup_cannot_read)
                 return@launch
             }
+            if (BackupCrypto.isEncryptedEnvelope(bytes)) {
+                // Encrypted envelope: ask for the password first, then validate
+                // the decrypted JSON through the existing preview flow.
+                isImporting = false
+                encryptedImportUri = uri
+                showImportPasswordDialog = true
+                return@launch
+            }
+            val json = bytes.toString(Charsets.UTF_8)
             val backup = try {
                 withContext(Dispatchers.IO) { BackupManager.loadAndValidate(json) }
             } catch (e: BackupFormatException) {
@@ -188,6 +214,8 @@ fun BackupScreen(
                 return@launch
             }
             isImporting = false
+            encryptedImportUri = null
+            encryptedImportPassword = null
             importUri = uri
             importPreview = backup
         }
@@ -207,9 +235,17 @@ fun BackupScreen(
         // after the import wipes them (Replace mode).
         val previousSubscriptionIds = currentSubs.mapTo(mutableSetOf()) { it.id }
 
-        val result = BackupManager.importBackup(context, uri, mode)
+        // For encrypted backups BackupManager.importBackup decrypts the envelope
+        // internally with the password entered in the import dialog. The preview
+        // already decrypted+validated the same file; re-decrypting here keeps the
+        // BackupManager API untouched (files are small) — minimal diff, identical
+        // behavior. The password lives in memory only until the import finishes.
+        val password = encryptedImportPassword
+        val result = BackupManager.importBackup(context, uri, mode, password)
         isImporting = false
         importUri = null
+        encryptedImportPassword = null
+        encryptedImportUri = null
 
         if (!result.success) {
             importFailedMessage = result.error ?: context.getString(R.string.backup_import_error_title)
@@ -346,6 +382,29 @@ fun BackupScreen(
                     }
                 }
 
+                // Opt-in encryption
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.backup_encrypt_switch_title),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = stringResource(R.string.backup_encrypt_switch_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    Switch(
+                        checked = encryptEnabled,
+                        onCheckedChange = { encryptEnabled = it },
+                        enabled = !isExporting
+                    )
+                }
+
                 Text(
                     text = stringResource(R.string.backup_export_last),
                     style = MaterialTheme.typography.labelSmall,
@@ -375,7 +434,15 @@ fun BackupScreen(
                 }
 
                 Button(
-                    onClick = { showExportConfirm = true },
+                    onClick = {
+                        // When encryption is enabled, collect the password first;
+                        // the SAF picker launches only after successful validation.
+                        if (encryptEnabled) {
+                            showExportPasswordDialog = true
+                        } else {
+                            showExportConfirm = true
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isExporting
                 ) {
@@ -487,7 +554,8 @@ fun BackupScreen(
                 listOf(
                     R.string.backup_info_1,
                     R.string.backup_info_2,
-                    R.string.backup_info_3
+                    R.string.backup_info_3,
+                    R.string.backup_info_4
                 ).forEachIndexed { index, resId ->
                     Row(
                         verticalAlignment = Alignment.Top,
@@ -564,10 +632,233 @@ fun BackupScreen(
         )
     }
 
+    // ── Export password dialog (opt-in encryption) ─────────────────
+    if (showExportPasswordDialog) {
+        var password by remember { mutableStateOf("") }
+        var confirmPassword by remember { mutableStateOf("") }
+        var passwordVisible by remember { mutableStateOf(false) }
+        var dialogError by remember { mutableStateOf<String?>(null) }
+        val transformation: VisualTransformation =
+            if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation()
+        AlertDialog(
+            onDismissRequest = { showExportPasswordDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.backup_password_dialog_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.backup_password_dialog_desc),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it; dialogError = null },
+                        label = { Text(stringResource(R.string.backup_password_label)) },
+                        singleLine = true,
+                        visualTransformation = transformation,
+                        trailingIcon = {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = null
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = confirmPassword,
+                        onValueChange = { confirmPassword = it; dialogError = null },
+                        label = { Text(stringResource(R.string.backup_password_confirm_label)) },
+                        singleLine = true,
+                        visualTransformation = transformation,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    dialogError?.let { error ->
+                        Text(
+                            text = error,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    // Non-blocking hint for short passwords — still allowed to proceed.
+                    if (password.length in 1..7) {
+                        Text(
+                            text = stringResource(R.string.backup_password_hint_short),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        when {
+                            password.isBlank() || confirmPassword.isBlank() ->
+                                // Strings resolved in callback; recomposition-sensitivity not applicable.
+                                dialogError = @Suppress("LocalContextGetResourceValueCall")
+                                    context.getString(R.string.backup_password_blank)
+                            password != confirmPassword ->
+                                dialogError = @Suppress("LocalContextGetResourceValueCall")
+                                    context.getString(R.string.backup_password_mismatch)
+                            else -> {
+                                showExportPasswordDialog = false
+                                pendingExportPassword = password
+                                exportLauncher.launch(backupFileName())
+                            }
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.next_button))
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showExportPasswordDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    // ── Import password dialog (encrypted backups) ────────────────
+    if (showImportPasswordDialog) {
+        var password by remember { mutableStateOf("") }
+        var passwordVisible by remember { mutableStateOf(false) }
+        var dialogError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = {
+                showImportPasswordDialog = false
+                // Cancelled — drop the staged file/password (hygiene).
+                encryptedImportUri = null
+                encryptedImportPassword = null
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.backup_password_import_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.backup_password_import_desc),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text(stringResource(R.string.backup_password_label)) },
+                        singleLine = true,
+                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = null
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    dialogError?.let { error ->
+                        Text(
+                            text = error,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (password.isBlank()) {
+                            // Blank check — same inline-error style as the export dialog.
+                            // Strings resolved in callback; recomposition-sensitivity not applicable.
+                            dialogError = @Suppress("LocalContextGetResourceValueCall")
+                                context.getString(R.string.backup_password_blank)
+                            return@Button
+                        }
+                        val targetUri = encryptedImportUri ?: return@Button
+                        dialogError = null
+                        showImportPasswordDialog = false
+                        val entered = password
+                        isImporting = true
+                        // Strings resolved in callback; recomposition-sensitivity not applicable.
+                        @Suppress("LocalContextGetResourceValueCall")
+                        scope.launch {
+                            // Decrypt for preview only — performImport re-decrypts via
+                            // BackupManager (see the comment there).
+                            val bytes = withContext(Dispatchers.IO) {
+                                try {
+                                    context.contentResolver.openInputStream(targetUri)?.use { it.readBytes() }
+                                } catch (e: Exception) {
+                                    null
+                                }
+                            }
+                            if (bytes == null) {
+                                isImporting = false
+                                importFailedMessage = context.getString(R.string.backup_cannot_read)
+                                return@launch
+                            }
+                            val backup = try {
+                                val json = BackupCrypto.decrypt(bytes, entered)
+                                BackupManager.loadAndValidate(json, context)
+                            } catch (e: BackupCrypto.BackupCryptoException) {
+                                // Wrong password / malformed envelope: localized error; the Uri
+                                // stays staged so the error dialog can offer a retry, and the
+                                // password is never stored in state (hygiene).
+                                isImporting = false
+                                importFailedMessage = when (e.reason) {
+                                    BackupCrypto.FailureReason.WRONG_PASSWORD_OR_CORRUPT ->
+                                        context.getString(R.string.backup_error_wrong_password)
+                                    BackupCrypto.FailureReason.INVALID_ENVELOPE ->
+                                        context.getString(R.string.backup_error_invalid_encvelope)
+                                }
+                                return@launch
+                            } catch (e: BackupFormatException) {
+                                isImporting = false
+                                invalidBackupMessage = e.message ?: context.getString(R.string.backup_invalid_message)
+                                return@launch
+                            }
+                            isImporting = false
+                            // Only stage the password once decryption+validation succeeded —
+                            // performImport needs it to re-decrypt via BackupManager.
+                            encryptedImportPassword = entered
+                            importUri = targetUri
+                            importPreview = backup
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.backup_ok))
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = {
+                    showImportPasswordDialog = false
+                    encryptedImportUri = null
+                    encryptedImportPassword = null
+                }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
     // ── Import preview dialog ──────────────────────────────────────
     importPreview?.let { backup ->
         AlertDialog(
-            onDismissRequest = { importPreview = null },
+            onDismissRequest = {
+                importPreview = null
+                // Drop any staged encrypted-import state (password hygiene).
+                encryptedImportUri = null
+                encryptedImportPassword = null
+            },
             title = {
                 Text(
                     text = stringResource(R.string.backup_import_preview_title),
@@ -634,7 +925,12 @@ fun BackupScreen(
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = { importPreview = null }) {
+                OutlinedButton(onClick = {
+                    importPreview = null
+                    importUri = null
+                    encryptedImportUri = null
+                    encryptedImportPassword = null
+                }) {
                     Text(stringResource(R.string.cancel))
                 }
             }
@@ -720,7 +1016,15 @@ fun BackupScreen(
     // ── Invalid backup error dialog ────────────────────────────────
     invalidBackupMessage?.let { message ->
         AlertDialog(
-            onDismissRequest = { invalidBackupMessage = null },
+            onDismissRequest = {
+                invalidBackupMessage = null
+                // Hygiene: drop any staged encrypted-import state — this dialog has no
+                // retry affordance, so a lingering Uri/password would never be used.
+                importUri = null
+                importPreview = null
+                encryptedImportUri = null
+                encryptedImportPassword = null
+            },
             title = {
                 Text(
                     text = stringResource(R.string.backup_invalid_message),
@@ -741,7 +1045,15 @@ fun BackupScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = { invalidBackupMessage = null }) {
+                Button(onClick = {
+                    invalidBackupMessage = null
+                    // Same hygiene as onDismissRequest: this dialog has no retry
+                    // affordance, so drop any staged encrypted-import state.
+                    importUri = null
+                    importPreview = null
+                    encryptedImportUri = null
+                    encryptedImportPassword = null
+                }) {
                     Text(stringResource(R.string.backup_ok))
                 }
             }
@@ -751,13 +1063,24 @@ fun BackupScreen(
     // ── Import error dialog ────────────────────────────────────────
     importFailedMessage?.let { message ->
         AlertDialog(
-            onDismissRequest = { importFailedMessage = null },
+            onDismissRequest = {
+                importFailedMessage = null
+                importFailedWarnings = emptyList()
+                // Scrim/back dismissal (the OK button intentionally keeps the Uri staged
+                // for a password retry): drop any staged encrypted-import state instead.
+                importUri = null
+                importPreview = null
+                encryptedImportUri = null
+                encryptedImportPassword = null
+            },
             title = {
                 Text(
                     text = stringResource(R.string.backup_import_error_title),
                     style = MaterialTheme.typography.titleLarge
                 )
             },
+            // Encrypted-backup errors keep the Uri staged so the user can retry
+            // with a different password (see confirmButton below).
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -786,7 +1109,15 @@ fun BackupScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = { importFailedMessage = null }) {
+                Button(onClick = {
+                    importFailedMessage = null
+                    importFailedWarnings = emptyList()
+                    if (encryptedImportUri != null) {
+                        // Encrypted backup: offer a retry with a different password
+                        // instead of only dismissing.
+                        showImportPasswordDialog = true
+                    }
+                }) {
                     Text(stringResource(R.string.backup_ok))
                 }
             }

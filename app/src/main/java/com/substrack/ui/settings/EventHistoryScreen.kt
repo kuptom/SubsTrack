@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -25,6 +26,8 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -33,11 +36,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +55,9 @@ import androidx.compose.ui.unit.dp
 import com.substrack.R
 import com.substrack.data.SubscriptionEvent
 import com.substrack.data.SubscriptionEventType
+import android.widget.Toast
 import com.substrack.viewmodel.SubscriptionViewModel
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -75,6 +82,8 @@ fun EventHistoryScreen(
     val context = LocalContext.current
     val events by viewModel.allEvents.collectAsState(initial = emptyList())
     var selectedFilter by remember { mutableStateOf(EventFilter.ALL) }
+    var showClearDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     // System Back closes this screen instead of exiting the app.
     BackHandler(enabled = true) { onBack() }
@@ -127,6 +136,14 @@ fun EventHistoryScreen(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { showClearDialog = true }) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = stringResource(R.string.event_history_clear),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
 
         // Filter chips
@@ -177,6 +194,43 @@ fun EventHistoryScreen(
                 }
             }
         }
+    }
+
+    // Destructive — warning tone, confirmed before wiping the audit trail.
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text(stringResource(R.string.event_history_clear_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearDialog = false
+                    scope.launch {
+                        viewModel.clearEventHistory()
+                        Toast.makeText(
+                            context,
+                            // String resolved in callback; recomposition-sensitivity not applicable.
+                            @Suppress("LocalContextGetResourceValueCall")
+                            context.getString(R.string.event_history_cleared),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }) {
+                    Text(stringResource(R.string.yes))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 }
 

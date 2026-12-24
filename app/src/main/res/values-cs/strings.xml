@@ -363,6 +363,9 @@ Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
     <!-- Event history screen (Historie událostí) -->
     <string name="event_history_title">Historie událostí</string>
     <string name="event_history_empty">Zatím žádné události</string>
+    <string name="event_history_clear">Vymazat historii</string>
+    <string name="event_history_clear_confirm">Opravdu vymazat celou historii událostí? Tuto akci nelze vrátit.</string>
+    <string name="event_history_cleared">Historie událostí byla vymazána</string>
     <string name="event_filter_all">Vše</string>
     <string name="event_filter_reminders">Upomínky</string>
     <string name="event_filter_subscriptions">Předplatné</string>
@@ -579,6 +582,9 @@ Tento soubor obsahuje osobní údaje. Uchovávejte ho bezpečně.</string>
     <string name="backup_version_unknown">neznámá</string>
     <string name="backup_error_could_not_read_file">Nelze přečíst soubor: %1$s</string>
     <string name="backup_error_validation_failed">validace zálohy selhala</string>
+    <string name="backup_error_encrypted_requires_password">Zašifrovaná záloha vyžaduje heslo</string>
+    <string name="backup_error_wrong_password">Chybné heslo nebo poškozený soubor</string>
+    <string name="backup_error_invalid_encvelope">Neplatná záloha SubsTrack</string>
 
     <!-- Hromadný výběr -->
     <string name="selection_cancel">Zrušit výběr</string>
@@ -664,4 +670,16 @@ Tento soubor obsahuje osobní údaje. Uchovávejte ho bezpečně.</string>
     <string name="notification_banner_title">Notifikace jsou vypnuté</string>
     <string name="notification_banner_message">Dokud jsou notifikace vypnuté, upomínky na obnovu přicházet nebudou.</string>
     <string name="notification_banner_open_settings">Otevřít nastavení</string>
+    <string name="backup_encrypt_switch_title">Chrámit zálohu heslem</string>
+    <string name="backup_encrypt_switch_warning">Pokud zapomenete heslo, tato záloha bude nenávratně ztracena.</string>
+    <string name="backup_password_dialog_title">Nastavit heslo zálohy</string>
+    <string name="backup_password_dialog_desc">Zvolte heslo, kterým bude záloha zašifrována.</string>
+    <string name="backup_password_label">Heslo</string>
+    <string name="backup_password_confirm_label">Zopakujte heslo</string>
+    <string name="backup_password_mismatch">Hesla se neshodují</string>
+    <string name="backup_password_blank">Heslo nesmí být prázdné</string>
+    <string name="backup_password_hint_short">Zvažte delší heslo (doporučeno min. 8 znaků)</string>
+    <string name="backup_password_import_title">Zadejte heslo zálohy</string>
+    <string name="backup_password_import_desc">Tato záloha je zašifrována. Pro pokračování zadejte heslo.</string>
+    <string name="backup_info_4">Zálohy lze zašifrovat heslem (AES-256-GCM). Zašifrovanou zálohu nelze otevřít bez hesla — neexistuje žádná obnova.</string>
 </resources>

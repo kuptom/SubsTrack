@@ -374,6 +374,9 @@ Renew it now or cancel to avoid unwanted charges.</string>
     <!-- Event history screen (Historie událostí) -->
     <string name="event_history_title">Event history</string>
     <string name="event_history_empty">No events yet</string>
+    <string name="event_history_clear">Clear history</string>
+    <string name="event_history_clear_confirm">Really clear the entire event history? This action cannot be undone.</string>
+    <string name="event_history_cleared">Event history cleared</string>
     <string name="event_filter_all">All</string>
     <string name="event_filter_reminders">Reminders</string>
     <string name="event_filter_subscriptions">Subscriptions</string>
@@ -546,6 +549,9 @@ This file contains personal data. Keep it safe.</string>
     <string name="backup_version_unknown">unknown</string>
     <string name="backup_error_could_not_read_file">Could not read file: %1$s</string>
     <string name="backup_error_validation_failed">backup validation failed</string>
+    <string name="backup_error_encrypted_requires_password">Encrypted backup requires a password</string>
+    <string name="backup_error_wrong_password">Wrong password or corrupted file</string>
+    <string name="backup_error_invalid_encvelope">Not a valid SubsTrack backup</string>
 
     <!-- Bulk selection -->
     <string name="selection_cancel">Clear selection</string>
@@ -617,4 +623,16 @@ This file contains personal data. Keep it safe.</string>
     <string name="notification_banner_title">Notifications are turned off</string>
     <string name="notification_banner_message">Renewal reminders won\'t arrive while notifications are disabled.</string>
     <string name="notification_banner_open_settings">Open settings</string>
+    <string name="backup_encrypt_switch_title">Protect backup with password</string>
+    <string name="backup_encrypt_switch_warning">If you forget the password, this backup will be unrecoverable.</string>
+    <string name="backup_password_dialog_title">Set backup password</string>
+    <string name="backup_password_dialog_desc">Choose a password to encrypt this backup.</string>
+    <string name="backup_password_label">Password</string>
+    <string name="backup_password_confirm_label">Repeat password</string>
+    <string name="backup_password_mismatch">Passwords do not match</string>
+    <string name="backup_password_blank">Password must not be empty</string>
+    <string name="backup_password_hint_short">Consider a longer password (min. 8 recommended)</string>
+    <string name="backup_password_import_title">Enter backup password</string>
+    <string name="backup_password_import_desc">This backup is encrypted. Enter the password to continue.</string>
+    <string name="backup_info_4">Backups can be encrypted with a password (AES-256-GCM). An encrypted backup cannot be opened without the password — there is no recovery.</string>
 </resources>

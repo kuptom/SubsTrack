@@ -345,6 +345,9 @@ Verlängern Sie es jetzt oder kündigen Sie, um ungewollte Gebühren zu vermeide
     <!-- Event history screen (Historie událostí) -->
     <string name="event_history_title">Ereignisverlauf</string>
     <string name="event_history_empty">Noch keine Ereignisse</string>
+    <string name="event_history_clear">Verlauf löschen</string>
+    <string name="event_history_clear_confirm">Möchtest du den gesamten Ereignisverlauf wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.</string>
+    <string name="event_history_cleared">Ereignisverlauf gelöscht</string>
     <string name="event_filter_all">Alle</string>
     <string name="event_filter_reminders">Erinnerungen</string>
     <string name="event_filter_subscriptions">Abonnements</string>
@@ -517,6 +520,9 @@ Diese Datei enthält personenbezogene Daten. Bewahren Sie sie sicher auf.</strin
     <string name="backup_version_unknown">unbekannt</string>
     <string name="backup_error_could_not_read_file">Kann Datei nicht lesen: %1$s</string>
     <string name="backup_error_validation_failed">Sicherungsvalidierung fehlgeschlagen</string>
+    <string name="backup_error_encrypted_requires_password">Verschlüsselte Sicherung erfordert ein Passwort</string>
+    <string name="backup_error_wrong_password">Falsches Passwort oder beschädigte Datei</string>
+    <string name="backup_error_invalid_encvelope">Keine gültige SubsTrack-Sicherung</string>
     <string name="selection_cancel">Auswahl aufheben</string>
     <plurals name="selection_count">
         <item quantity="one">%1$d Dienst ausgewählt</item>
@@ -614,4 +620,16 @@ Diese Datei enthält personenbezogene Daten. Bewahren Sie sie sicher auf.</strin
     <string name="notification_banner_title">Benachrichtigungen sind deaktiviert</string>
     <string name="notification_banner_message">Solange Benachrichtigungen deaktiviert sind, können keine Verlängerungserinnerungen zugestellt werden.</string>
     <string name="notification_banner_open_settings">Einstellungen öffnen</string>
+    <string name="backup_encrypt_switch_title">Backup mit Passwort schützen</string>
+    <string name="backup_encrypt_switch_warning">Wenn Sie das Passwort vergessen, ist dieses Backup nicht wiederherzustellen.</string>
+    <string name="backup_password_dialog_title">Backup-Passwort festlegen</string>
+    <string name="backup_password_dialog_desc">Wählen Sie ein Passwort, um dieses Backup zu verschlüsseln.</string>
+    <string name="backup_password_label">Passwort</string>
+    <string name="backup_password_confirm_label">Passwort wiederholen</string>
+    <string name="backup_password_mismatch">Passwörter stimmen nicht überein</string>
+    <string name="backup_password_blank">Passwort darf nicht leer sein</string>
+    <string name="backup_password_hint_short">Längereres Passwort empfohlen (min. 8 Zeichen)</string>
+    <string name="backup_password_import_title">Backup-Passwort eingeben</string>
+    <string name="backup_password_import_desc">Dieses Backup ist verschlüsselt. Geben Sie zum Fortfahren das Passwort ein.</string>
+    <string name="backup_info_4">Backups können mit einem Passwort verschlüsselt werden (AES-256-GCM). Ein verschlüsseltes Backup kann ohne Passwort nicht geöffnet werden – eine Wiederherstellung ist nicht möglich.</string>
 </resources>

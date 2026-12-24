@@ -314,6 +314,19 @@ class SubscriptionViewModel(
         }
     }
 
+    /**
+     * Clear the entire event history ("Historie událostí"). The [allEvents] flow
+     * re-emits automatically after the delete — no manual refresh needed.
+     * No-op when no [eventDao] was supplied (unit tests construct the ViewModel
+     * without one).
+     */
+    suspend fun clearEventHistory() {
+        val dao = eventDao ?: return
+        withContext(Dispatchers.IO) {
+            runCatching { dao.deleteAll() }
+        }
+    }
+
     // ==================== Snooze / Dismiss ====================
 
     /**

@@ -337,6 +337,9 @@
     <!-- Event history screen (Historie událostí) -->
     <string name="event_history_title">Cronologia eventi</string>
     <string name="event_history_empty">Nessun evento</string>
+    <string name="event_history_clear">Cancella cronologia</string>
+    <string name="event_history_clear_confirm">Vuoi davvero cancellare l\'intera cronologia eventi? L\'azione non può essere annullata.</string>
+    <string name="event_history_cleared">Cronologia eventi cancellata</string>
     <string name="event_filter_all">Tutti</string>
     <string name="event_filter_reminders">Promemoria</string>
     <string name="event_filter_subscriptions">Abbonamenti</string>
@@ -507,6 +510,9 @@
     <string name="backup_version_unknown">sconosciuta</string>
     <string name="backup_error_could_not_read_file">Impossibile leggere il file: %1$s</string>
     <string name="backup_error_validation_failed">Validazione del backup fallita</string>
+    <string name="backup_error_encrypted_requires_password">Il backup crittografato richiede una password</string>
+    <string name="backup_error_wrong_password">Password errata o file corrotto</string>
+    <string name="backup_error_invalid_encvelope">Non un backup SubsTrack valido</string>
     <string name="selection_cancel">Annulla selezione</string>
     <plurals name="selection_count">
         <item quantity="one">%1$d servizio selezionato</item>
@@ -604,4 +610,16 @@
     <string name="notification_banner_title">Le notifiche sono disattivate</string>
     <string name="notification_banner_message">Finché le notifiche sono disattivate, i promemoria di rinnovo non arriveranno.</string>
     <string name="notification_banner_open_settings">Apri impostazioni</string>
+    <string name="backup_encrypt_switch_title">Proteggi il backup con una password</string>
+    <string name="backup_encrypt_switch_warning">Se dimentichi la password, questo backup sarà irrecuperabile.</string>
+    <string name="backup_password_dialog_title">Imposta la password del backup</string>
+    <string name="backup_password_dialog_desc">Scegli una password per crittografare questo backup.</string>
+    <string name="backup_password_label">Password</string>
+    <string name="backup_password_confirm_label">Conferma password</string>
+    <string name="backup_password_mismatch">Le password non corrispondono</string>
+    <string name="backup_password_blank">La password non può essere vuota</string>
+    <string name="backup_password_hint_short">Valuta una password più lunga (min. 8 consigliati)</string>
+    <string name="backup_password_import_title">Inserisci la password del backup</string>
+    <string name="backup_password_import_desc">Questo backup è cifrato. Inserisci la password per continuare.</string>
+    <string name="backup_info_4">I backup possono essere cifrati con una password (AES-256-GCM). Un backup cifrato non può essere aperto senza la password — non è previsto alcun recupero.</string>
 </resources>

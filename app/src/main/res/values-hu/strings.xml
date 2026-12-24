@@ -337,6 +337,9 @@
     <!-- Event history screen -->
     <string name="event_history_title">Esemény-előzmények</string>
     <string name="event_history_empty">Még nincs esemény</string>
+    <string name="event_history_clear">Előzmények törlése</string>
+    <string name="event_history_clear_confirm">Biztosan törlöd az összes esemény-előzményt? A művelet nem vonható vissza.</string>
+    <string name="event_history_cleared">Esemény-előzmények törölve</string>
     <string name="event_filter_all">Mind</string>
     <string name="event_filter_reminders">Emlékeztetők</string>
     <string name="event_filter_subscriptions">Előfizetések</string>
@@ -507,6 +510,9 @@
     <string name="backup_version_unknown">ismeretlen</string>
     <string name="backup_error_could_not_read_file">Nem olvasható a fájl: %1$s</string>
     <string name="backup_error_validation_failed">A mentés validációja sikertelen</string>
+    <string name="backup_error_encrypted_requires_password">A titkosított mentés jelszót igényel</string>
+    <string name="backup_error_wrong_password">Hibás jelszó vagy sérült fájl</string>
+    <string name="backup_error_invalid_encvelope">Érvénytelen SubsTrack mentés</string>
     <string name="selection_cancel">Kijelölés törlése</string>
     <plurals name="selection_count">
         <item quantity="one">%1$d szolgáltatás kijelölve</item>
@@ -604,4 +610,16 @@
     <string name="notification_banner_title">Az értesítések ki vannak kapcsolva</string>
     <string name="notification_banner_message">Amíg az értesítések ki vannak kapcsolva, a SubsTrack nem tud hosszabbítási emlékeztetőt küldeni.</string>
     <string name="notification_banner_open_settings">Beállítások megnyitása</string>
+    <string name="backup_encrypt_switch_title">Védd meg a biztonsági mentést jelszóval</string>
+    <string name="backup_encrypt_switch_warning">Ha elfelejti a jelszót, ez a biztonsági mentés helyrehozhatatlanul elveszik.</string>
+    <string name="backup_password_dialog_title">Biztonsági mentés jelszó beállítása</string>
+    <string name="backup_password_dialog_desc">Válasszon jelszót a biztonsági mentés titkosításához.</string>
+    <string name="backup_password_label">Jelszó</string>
+    <string name="backup_password_confirm_label">Jelszó megerősítése</string>
+    <string name="backup_password_mismatch">A jelszavak nem egyeznek</string>
+    <string name="backup_password_blank">A jelszó nem lehet üres</string>
+    <string name="backup_password_hint_short">Gondoljon hosszabb jelszóra (min. 8 karakter ajánlott)</string>
+    <string name="backup_password_import_title">Adja meg a biztonsági mentés jelszavát</string>
+    <string name="backup_password_import_desc">Ez a biztonsági mentés titkosított. Adja meg a jelszót a folytatáshoz.</string>
+    <string name="backup_info_4">A biztonsági mentések jelszóval titkosíthatók (AES-256-GCM). A titkosított biztonsági mentés jelszó nélkül nem nyitható meg — nincs helyreállítási lehetőség.</string>
 </resources>

@@ -150,7 +150,11 @@ object BackupManager {
      * Writes a full backup (subscriptions + preferences snapshot)
      * to [outputUri]. IO-safe. Never throws — returns [ExportResult].
      */
-    suspend fun exportBackup(context: Context, outputUri: Uri): ExportResult = withContext(Dispatchers.IO) {
+    suspend fun exportBackup(
+        context: Context,
+        outputUri: Uri,
+        password: String? = null
+    ): ExportResult = withContext(Dispatchers.IO) {
         try {
             val db = SubscriptionDatabase.getDatabase(context)
             val subs = db.subscriptionDao().getAllSubscriptions().first()
@@ -180,7 +184,11 @@ object BackupManager {
             val finalTree = gson.toJsonTree(backup) as JsonObject
             finalTree.remove("warnings")
             val json = gson.toJson(finalTree)
-            writeTextToUri(context, outputUri, json)
+            if (password.isNullOrBlank()) {
+                writeBytesToUri(context, outputUri, json.toByteArray(Charsets.UTF_8))
+            } else {
+                writeBytesToUri(context, outputUri, BackupCrypto.encrypt(json, password))
+            }
 
             ExportResult(
                 success = true,
@@ -206,10 +214,15 @@ object BackupManager {
      * entering the transaction — the transaction itself never skips.
      * Never throws — returns [ImportResult].
      */
-    suspend fun importBackup(context: Context, inputUri: Uri, mode: ImportMode): ImportResult =
+    suspend fun importBackup(
+        context: Context,
+        inputUri: Uri,
+        mode: ImportMode,
+        password: String? = null
+    ): ImportResult =
         withContext(Dispatchers.IO) {
-            val raw: String = try {
-                readTextFromUri(context, inputUri)
+            val bytes: ByteArray = try {
+                readBytesFromUri(context, inputUri)
             } catch (e: Exception) {
                 return@withContext ImportResult(
                     success = false,
@@ -217,6 +230,37 @@ object BackupManager {
                     error = localized(context, R.string.backup_error_could_not_read_file,
                         "Could not read file: ${e.message}", e.message ?: "")
                 )
+            }
+
+            // Encrypted-envelope path: detect via BackupCrypto; decrypt or fail politely.
+            val raw: String = if (BackupCrypto.isEncryptedEnvelope(bytes)) {
+                if (password.isNullOrBlank()) {
+                    return@withContext ImportResult(
+                        success = false,
+                        mode = mode,
+                        error = localized(context, R.string.backup_error_encrypted_requires_password,
+                            "Encrypted backup requires a password")
+                    )
+                }
+                try {
+                    BackupCrypto.decrypt(bytes, password)
+                } catch (e: BackupCrypto.BackupCryptoException) {
+                    return@withContext ImportResult(
+                        success = false,
+                        mode = mode,
+                        error = when (e.reason) {
+                            BackupCrypto.FailureReason.WRONG_PASSWORD_OR_CORRUPT ->
+                                localized(context, R.string.backup_error_wrong_password,
+                                    "Wrong password or corrupted file")
+                            BackupCrypto.FailureReason.INVALID_ENVELOPE ->
+                                localized(context, R.string.backup_error_invalid_encvelope,
+                                    "Not a valid SubsTrack backup")
+                        }
+                    )
+                }
+            } else {
+                // Plaintext path — identical to previous behavior.
+                bytes.toString(Charsets.UTF_8)
             }
 
             val backup = try {
@@ -604,15 +648,15 @@ object BackupManager {
 
     // ── URI helpers ────────────────────────────────────────────────
 
-    private fun writeTextToUri(context: Context, uri: Uri, text: String) {
+    private fun writeBytesToUri(context: Context, uri: Uri, bytes: ByteArray) {
         context.contentResolver.openOutputStream(uri)?.use {
-            it.write(text.toByteArray(Charsets.UTF_8))
+            it.write(bytes)
         } ?: throw BackupFormatException("could not write backup to $uri")
     }
 
-    private fun readTextFromUri(context: Context, uri: Uri): String {
+    private fun readBytesFromUri(context: Context, uri: Uri): ByteArray {
         context.contentResolver.openInputStream(uri)?.use {
-            return it.readBytes().toString(Charsets.UTF_8)
+            return it.readBytes()
         } ?: throw BackupFormatException("could not read backup from $uri")
     }
 }
