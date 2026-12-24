@@ -177,6 +177,9 @@ Re-schedules reminder alarms after device reboot.
 - `ExchangeRatePreference` / `ExchangeRateCalculator` — user-selected base currency and
   fixed rates for dashboard conversion.
 - `BackupManager` / `BackupDto` — atomic export/import of subscriptions and events.
+- `BackupCrypto` — optional AES-256-GCM encryption of the export file (PBKDF2-HMAC-SHA256,
+  210 000 iterations, random salt + IV); self-describing envelope, wrong password
+  indistinguishable from corruption (AEAD).
 - `SortPreference`, `FilterPreference`, `DashboardPreference`, `ThemePreference`,
   `LanguagePreference`, `CurrencyPreference` — SharedPreferences-backed preferences exposed
   as StateFlows.

@@ -1,0 +1,1 @@
+Added: optional password-encrypted backup export (AES-256-GCM, PBKDF2 210000 iterations) and a clear-history action in Event history. Fixed: missing German, Italian, Polish and Hungarian translations for event history strings.

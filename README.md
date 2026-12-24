@@ -10,7 +10,7 @@ Private, offline-first Android app for managing subscriptions, recurring
 costs and contract renewals. Everything stays on your device —
 **no cloud, no account, no tracking, no ads.**
 
-[![Version](https://img.shields.io/badge/version-1.0.3-4CAF50?logo=git&logoColor=white)](https://github.com/kuptom/SubsTrack/releases)
+[![Version](https://img.shields.io/badge/version-1.1.0-4CAF50?logo=git&logoColor=white)](https://github.com/kuptom/SubsTrack/releases)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%2B)-3DDC84?logo=android&logoColor=white)](docs/ARCHITECTURE.md)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.3-7F52FF?logo=kotlin&logoColor=white)](docs/REPRODUCIBLE_BUILD.md)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -50,7 +50,7 @@ costs and contract renewals. Everything stays on your device —
 - **Periodic reminders** — indefinite contracts can get recurring reminders every N days/weeks/months/years, anchored on the start-date anniversary
 - **Reliable delivery** — 12-hour WorkManager fallback re-checks alarms lost to reboot or Doze
 - **Prolongate-until flow** — extend a contract by a chosen period directly from a subscription or its notification
-- **Event history** — unified log of subscription events (changes, reminders, notifications) with a dedicated history screen
+- **Event history** — unified log of subscription events (changes, reminders, notifications) with a dedicated history screen and a clear-history action
 
 ### 🌍 Language & appearance
 - **6 languages** — English, Czech, German, Hungarian, Italian and Polish; preference persisted and applied at startup
@@ -59,7 +59,7 @@ costs and contract renewals. Everything stays on your device —
 ### 🔒 Privacy & backup
 - **Fully offline** — all data stored locally in Room (SQLite); no network calls, no analytics, no account
 - **Cloud backup disabled** — explicit backup rules keep app data out of Google Drive; device-to-device transfer still works
-- **JSON export/import** — with SHA-256 checksum, replace or merge modes
+- **JSON export/import** — optional AES-256-GCM encrypted export (PBKDF2, 210 000 iterations), SHA-256 checksum, replace or merge modes
 
 ---
 
@@ -205,8 +205,10 @@ Notes on backups:
 - **Android cloud backup is disabled** by explicit backup rules, so app data is
   never uploaded to Google Drive or any other cloud service. Device-to-device
   transfer (local phone migration) remains available.
-- The in-app **JSON export is not encrypted** — plain JSON with a SHA-256
-  checksum used only for integrity verification on import.
+- The in-app **JSON export can be optionally encrypted** with a password
+  (AES-256-GCM, PBKDF2-HMAC-SHA256 with 210 000 iterations). Without a
+  password the export is plain JSON with a SHA-256 checksum used only for
+  integrity verification on import.
   Full details in the [Privacy Policy](docs/PRIVACY.md).
 
 ---

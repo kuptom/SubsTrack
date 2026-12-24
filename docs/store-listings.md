@@ -20,7 +20,7 @@ Subscription services are everywhere — streaming, music, cloud storage, softwa
 - **🔒 Privacy first** — All data stored locally on your device. No cloud, no account, no tracking, no analytics, no network calls.
 - **🌙 Light & dark theme** — Automatic or manual theme switching.
 - **🌍 Localization** — English, Czech, German, Hungarian, Italian and Polish UI.
-- **💾 Backup & restore** — JSON export/import with SHA-256 checksum for data safety.
+- **💾 Backup & restore** — JSON export/import, optionally encrypted (AES-256-GCM), with SHA-256 checksum for data safety.
 - **📦 Wide compatibility** — Works on Android 7.0 (API 24) and above.
 
 ### Built with open technology
@@ -62,7 +62,7 @@ SubsTrack by Tomáš Kupec is your personal subscription manager. Track all your
 
 🌍 **Multi-Language** — English, Czech, German, Hungarian, Italian and Polish.
 
-💾 **Backup & Restore** — Export your data as JSON with checksum verification. Import in replace or merge mode. Your data, your control.
+💾 **Backup & Restore** — Export your data as JSON, optionally encrypted with a password (AES-256-GCM), with checksum verification. Import in replace or merge mode. Your data, your control.
 
 **📱 Works everywhere** — Compatible with Android 7.0 and above.
 

@@ -13,9 +13,9 @@ RepoType: git
 Repo: https://github.com/kuptom/SubsTrack
 
 Builds:
-  - versionName: 1.0.0
-    versionCode: 1000000
-    commit: 6583f3faaba176d5eb9862f59311b1d12963e163
+  - versionName: 1.1.0
+    versionCode: 1010000
+    commit: 73862c9e5b423989b3f22e1482b51e6753aef739
     subdir: app
     gradle:
       - yes

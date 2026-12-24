@@ -39,10 +39,17 @@ The optional JSON backup/export feature creates a file that **you choose to
 save** (e.g. to local storage or your own cloud drive). SubsTrack itself never
 transmits or uploads this file anywhere.
 
-- The export file is **not encrypted** — it is readable plain JSON.
-- It contains a **SHA-256 checksum** used only for integrity verification on
-  import (it is not a security feature and provides no confidentiality).
-- Treat the export file the same way you would treat the data on the device.
+- The export file is **plain JSON by default**. You can optionally enable
+  password encryption on export: the file is then encrypted with
+  **AES-256-GCM**, with the key derived via **PBKDF2-HMAC-SHA256
+  (210 000 iterations)** from a random salt. The password is never stored by
+  the app and cannot recover the file if forgotten — a wrong password is
+  indistinguishable from a corrupted file.
+- Without encryption, the file contains a **SHA-256 checksum** used only for
+  integrity verification on import (it is not a security feature and provides
+  no confidentiality).
+- Treat the export file the same way you would treat the data on the device —
+  or use the encryption option if you store it in a cloud drive.
 
 ### Android system backups (automatic, OS-level)
 

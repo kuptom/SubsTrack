@@ -1,0 +1,1 @@
+Přidáno: volitelné šifrování zálohy heslem (AES-256-GCM, PBKDF2 210000 iterací) a akce vymazání historie v Historii událostí. Opraveno: chybějící německé, italské, polské a maďarské překlady stringů historie událostí.

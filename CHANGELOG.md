@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-24
+
+### Added
+- Optional password encryption for JSON backup export: AES-256-GCM with
+  PBKDF2-HMAC-SHA256 key derivation (210 000 iterations, random 16-byte salt
+  and 12-byte IV per export). Self-describing envelope; a wrong password is
+  indistinguishable from a corrupted file (AEAD). The password is never
+  persisted or logged. Plaintext export remains the default.
+- Clear event history action (Settings > Event history) with confirmation
+  dialog; localized in all 6 locales.
+- Tests: BackupCryptoTest (11), BackupCryptoKatTest (6 — PBKDF2/Base64 known
+  answer vectors, iteration bounds), ClearEventHistoryTest.
+
+### Fixed
+- Lint: LocalContextGetResourceValueCall suppressed in event callbacks
+  (BackupScreen, EventHistoryScreen) per project convention.
+- Missing event_history_clear/clear_confirm/cleared translations added for
+  German, Italian, Polish and Hungarian.
+
+### Changed
+- Documentation (README, PRIVACY, store listings, ARCHITECTURE) updated to
+  describe optional backup encryption and the event history clear action.
+
 ## [1.0.3] - 2026-12-24
 
 ### Fixed
