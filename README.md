@@ -10,7 +10,7 @@ Private, offline-first Android app for managing subscriptions, recurring
 costs and contract renewals. Everything stays on your device —
 **no cloud, no account, no tracking, no ads.**
 
-[![Version](https://img.shields.io/badge/version-1.1.0-4CAF50?logo=git&logoColor=white)](https://github.com/kuptom/SubsTrack/releases)
+[![Version](https://img.shields.io/badge/version-1.2.0-4CAF50?logo=git&logoColor=white)](https://github.com/kuptom/SubsTrack/releases)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%2B)-3DDC84?logo=android&logoColor=white)](docs/ARCHITECTURE.md)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.3-7F52FF?logo=kotlin&logoColor=white)](docs/REPRODUCIBLE_BUILD.md)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

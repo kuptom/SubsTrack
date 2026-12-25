@@ -764,11 +764,14 @@ fun ReminderSettingsCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // (d) "ČAS UPOZORNĚNÍ" row (hour picker).
+                // (d) "ČAS UPOZORNĚNÍ" row (analog 12h dial, 30-min snap).
                 ReminderTimeRow(
                     timeHour = reminderState.timeHour,
-                    onTimeChange = { hour ->
-                        onReminderStateChange(reminderState.copy(timeHour = hour))
+                    timeMinutes = reminderState.timeMinutes,
+                    onTimeChange = { hour, minutes ->
+                        onReminderStateChange(
+                            reminderState.copy(timeHour = hour, timeMinutes = minutes)
+                        )
                     }
                 )
 

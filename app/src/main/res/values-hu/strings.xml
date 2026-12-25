@@ -119,6 +119,11 @@
 
     <!-- Settings -->
     <string name="settings_appearance">Megjelenés</string>
+    <string name="settings_title">Beállítások</string>
+    <string name="settings_section_appearance_language">Megjelenés és nyelv</string>
+    <string name="settings_section_currencies">Valuták és árfolyamok</string>
+    <string name="settings_section_data">Adatok</string>
+    <string name="settings_section_about">Névjegy</string>
     <string name="settings_theme_label">Alkalmazás téma</string>
     <string name="settings_theme_system">Rendszer</string>
     <string name="settings_theme_system_desc">Eszköz beállításainak használata</string>
@@ -151,7 +156,19 @@
     <string name="settings_rates_relative_note">%1$s arányú árfolyamok</string>
     <string name="settings_reset_rates">Visszaállítás az alapértelmezett árfolyamokra</string>
     <string name="settings_rates_auto_save">A változtatások automatikusan mentődnek</string>
+    <string name="settings_rates_invalid_hint">Javítsa ki az érvénytelen árfolyamokat a mentéshez</string>
     <string name="settings_rates_toggle_description">Az árfolyamok kibontása vagy összecsukása</string>
+    <string name="settings_theme_current">Jelenlegi: %1$s</string>
+    <string name="settings_currencies_base_summary">Alap: %1$s</string>
+    <string name="settings_rates_reset_dialog_title">Visszaállítja az árfolyamokat?</string>
+    <string name="settings_rates_reset_dialog_message">Az egyedi árfolyamok eltávolítódnak, és visszaállnak az alapértelmezett tájékoztató árfolyamok.</string>
+    <string name="settings_rates_reset_confirm">Visszaállítás</string>
+    <string name="settings_rates_saved_toast">Árfolyamok mentve</string>
+    <string name="settings_about_more_info">További információk</string>
+    <string name="settings_about_more_toggle">További információk kibontása vagy összecsukása</string>
+    <string name="settings_theme_toggle_description">Témaopciók kibontása vagy összecsukása</string>
+    <string name="settings_base_currency_hint">A műszerfal összegzését ebből a devizába váltjuk</string>
+    <string name="settings_language_toggle_description">Nyelvlista átváltása</string>
     <string name="settings_rates_indicative_note">irányadó, felhasználó által karbantartott árfolyamok – nem valós idejű piaci adatok. A műszerfal összegzésének átváltására szolgálnak.</string>
     <string name="settings_rates_last_changed">Utoljára módosítva: %1$s</string>
     <string name="settings_rates_default_note">Alapértelmezett irányadó árfolyamok használata.</string>
@@ -452,6 +469,9 @@
     <string name="backup_import_title">Importálás</string>
     <string name="backup_export_desc">Előfizetések, előzmények és beállítások JSON biztonsági mentésének létrehozása.</string>
     <string name="backup_export_button">Biztonsági mentés</string>
+    <string name="backup_export_action">Exportálás</string>
+    <string name="backup_password_show">Jelszó megjelenítése</string>
+    <string name="backup_password_hide">Jelszó elrejtése</string>
     <string name="backup_export_confirm_title">Biztonsági mentést készít?</string>
     <string name="backup_export_confirm_message">Az előfizetések, az emlékeztető-előzmények és a beállítások JSON fájlba lesznek mentve.\n\nEz a fájl személyes adatokat tartalmaz.\n\nŐrizze meg biztonságosan.</string>
     <string name="backup_export_saved">Biztonsági mentés mentve: %1$d előfizetés</string>

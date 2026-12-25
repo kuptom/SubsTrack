@@ -122,6 +122,11 @@ Tippen Sie auf die Schaltfläche unten, um Ihr erstes hinzuzufügen.</string>
 
     <!-- Settings -->
     <string name="settings_appearance">Darstellung</string>
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_section_appearance_language">Erscheinungsbild &amp; Sprache</string>
+    <string name="settings_section_currencies">Währungen &amp; Kurse</string>
+    <string name="settings_section_data">Daten</string>
+    <string name="settings_section_about">Über die App</string>
     <string name="settings_theme_label">App-Design</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_system_desc">Die Geräteeinstellungen verwenden</string>
@@ -154,7 +159,19 @@ Tippen Sie auf die Schaltfläche unten, um Ihr erstes hinzuzufügen.</string>
     <string name="settings_rates_relative_note">Kurse relativ zu %1$s</string>
     <string name="settings_reset_rates">Auf Standardkurse zurücksetzen</string>
     <string name="settings_rates_auto_save">Änderungen werden automatisch gespeichert</string>
+    <string name="settings_rates_invalid_hint">Korrigieren Sie ungültige Kurse, um zu speichern</string>
     <string name="settings_rates_toggle_description">Wechselkurse ausklappen oder einklappen</string>
+    <string name="settings_theme_current">Aktuell: %1$s</string>
+    <string name="settings_currencies_base_summary">Basis: %1$s</string>
+    <string name="settings_rates_reset_dialog_title">Wechselkurse zurücksetzen?</string>
+    <string name="settings_rates_reset_dialog_message">Eigene Kurse werden entfernt und die standardmäßigen Orientierungskurse werden wiederhergestellt.</string>
+    <string name="settings_rates_reset_confirm">Zurücksetzen</string>
+    <string name="settings_rates_saved_toast">Kurse gespeichert</string>
+    <string name="settings_about_more_info">Weitere Informationen</string>
+    <string name="settings_about_more_toggle">Weitere Informationen ausklappen oder einklappen</string>
+    <string name="settings_theme_toggle_description">Theme-Optionen ausklappen oder einklappen</string>
+    <string name="settings_base_currency_hint">Dashboard-Gesamtwerte werden in diese Währung umgerechnet</string>
+    <string name="settings_language_toggle_description">Sprachliste umschalten</string>
     <string name="settings_rates_indicative_note">Orientierungswerte, manuell gepflegt – keine Live-Marktdaten. Dient zur Umrechnung der Dashboard-Gesamtwerte.</string>
     <string name="settings_rates_last_changed">Zuletzt geändert: %1$s</string>
     <string name="settings_rates_default_note">Es werden Standard-orientierungswerte verwendet.</string>
@@ -460,6 +477,9 @@ Verlängern Sie es jetzt oder kündigen Sie, um ungewollte Gebühren zu vermeide
     <string name="backup_import_title">Importieren</string>
     <string name="backup_export_desc">Erstellen Sie eine JSON-Sicherung Ihrer Abonnements, des Verlaufs und der Einstellungen.</string>
     <string name="backup_export_button">Sichern</string>
+    <string name="backup_export_action">Exportieren</string>
+    <string name="backup_password_show">Passwort anzeigen</string>
+    <string name="backup_password_hide">Passwort ausblenden</string>
     <string name="backup_export_confirm_title">Daten sichern?</string>
     <string name="backup_export_confirm_message">Abonnements, Benachrichtigungsverlauf und Einstellungen werden in einer JSON-Datei gespeichert.
 

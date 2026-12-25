@@ -33,7 +33,9 @@ object ReminderGate {
 
     /**
      * The moment today's reminder should fire: local start-of-day of [now]
-     * shifted to [Subscription.reminderTimeHour] (clamped 0..23). DST-safe via
+     * shifted to the subscription's reminder time
+     * ([Subscription.reminderTimeOfDayMinutes] — hour + 30-minute-step
+     * minutes, each component clamped safely). DST-safe via
      * [DateUtils.startOfDay] + Calendar component setting — never raw millis
      * arithmetic.
      *
@@ -41,10 +43,11 @@ object ReminderGate {
      * receiver's SEND gate, and the worker's time-of-day gate.
      */
     fun reminderMomentToday(subscription: Subscription, now: Long): Long {
+        val totalMinutes = subscription.reminderTimeOfDayMinutes
         return Calendar.getInstance().apply {
             timeInMillis = DateUtils.startOfDay(now)
-            set(Calendar.HOUR_OF_DAY, subscription.reminderTimeHour.coerceIn(0, 23))
-            set(Calendar.MINUTE, 0)
+            set(Calendar.HOUR_OF_DAY, totalMinutes / 60)
+            set(Calendar.MINUTE, totalMinutes % 60)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis

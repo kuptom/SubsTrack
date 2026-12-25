@@ -410,3 +410,5 @@ TestWorkManager.initialize(context, configuration)
 | 1.0 | Initial | Base subscription tracking with Room database |
 | 1.0+ | Ongoing | Multi-migration evolution (v1 → v13) |
 | 1.3 | Current | Added reminder/notification system with history tracking |
+| 1.1.0 | 2026-12 | Encrypted backups (AES-256-GCM), event history clear, notification fixes |
+| 1.2.0 | 2026-12-25 | Reminder time-of-day (DB migration 21→22), dashboard/card UX optimization batch (amount clipping, compact cards, locale-aware dates, VM-centralized sorting/currency, loading state), reminder status glyphs with TalkBack support |

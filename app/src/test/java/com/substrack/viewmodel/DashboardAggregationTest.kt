@@ -517,9 +517,9 @@ class DashboardAggregationTest {
         val now = cal(2026, Calendar.JANUARY, 11)
         val periodEnd = cal(2026, Calendar.JANUARY, 31)
 
-        // ACTIVE INDEFINITE DAILY 100: Jan 11..Jan 31 = 20 days -> 2000
+        // ACTIVE INDEFINITE DAILY 100: Jan 11..Jan 31 = 21 days INCLUSIVE -> 2100
         val active = fixedSub("a", 100.0, frequency = PaymentFrequency.DAILY, startDate = dateAt(2026, Calendar.JANUARY, 1))
-        assertEquals(2000.0, DashboardAggregation.predictedRemaining(active, now, periodEnd), 0.001)
+        assertEquals(2100.0, DashboardAggregation.predictedRemaining(active, now, periodEnd), 0.001)
 
         // SUSPENDED / TERMINATED -> 0.0 regardless of the window
         val suspended = fixedSub("s", 100.0, frequency = PaymentFrequency.DAILY, status = SubscriptionStatus.SUSPENDED, startDate = dateAt(2026, Calendar.JANUARY, 1))
@@ -527,7 +527,7 @@ class DashboardAggregationTest {
         assertEquals(0.0, DashboardAggregation.predictedRemaining(suspended, now, periodEnd), 0.001)
         assertEquals(0.0, DashboardAggregation.predictedRemaining(terminated, now, periodEnd), 0.001)
 
-        // Contract expiring Jan 20 (start + 19 days): Jan 11..Jan 20 = 9 days -> 900
+        // Contract expiring Jan 20 (start + 19 days): Jan 11..Jan 20 = 10 days INCLUSIVE -> 1000
         val ending = fixedSub(
             "e", 100.0,
             frequency = PaymentFrequency.DAILY,
@@ -535,7 +535,7 @@ class DashboardAggregationTest {
             contractValue = 19,
             startDate = dateAt(2026, Calendar.JANUARY, 1)
         )
-        assertEquals(900.0, DashboardAggregation.predictedRemaining(ending, now, periodEnd), 0.001)
+        assertEquals(1000.0, DashboardAggregation.predictedRemaining(ending, now, periodEnd), 0.001)
 
         // Future startDate -> window empty -> 0.0
         val future = fixedSub("f", 100.0, frequency = PaymentFrequency.DAILY, startDate = dateAt(2026, Calendar.JUNE, 1))
@@ -549,23 +549,24 @@ class DashboardAggregationTest {
         val s = fixedSub("s", 100.0, frequency = PaymentFrequency.DAILY, startDate = dateAt(2026, Calendar.JANUARY, 1))
         val result = DashboardAggregation.compute(listOf(s), now = now)
 
-        // Week (Jan 5..Jan 11): accrued = 6 days -> 600; period already ended at
-        // `now` -> predicted 0; total 600.
+        // Week (Jan 5..Jan 11): accrued = 6 days -> 600; the period ends at
+        // `now`, so the inclusive window [Jan 11..Jan 11] projects 1 day -> 100;
+        // total 700.
         assertEquals(600.0, result.weekAccruedInBaseCurrency, 0.001)
-        assertEquals(0.0, result.weekPredictedRemainingInBaseCurrency, 0.001)
-        assertEquals(600.0, result.weekPredictedTotalInBaseCurrency, 0.001)
+        assertEquals(100.0, result.weekPredictedRemainingInBaseCurrency, 0.001)
+        assertEquals(700.0, result.weekPredictedTotalInBaseCurrency, 0.001)
 
         // Month (Jan 1..Jan 31): accrued = 10 days -> 1000; predicted Jan 11..Jan 31
-        // = 20 days -> 2000; total 3000.
+        // = 21 days INCLUSIVE -> 2100; total 3100.
         assertEquals(1000.0, result.monthAccruedInBaseCurrency, 0.001)
-        assertEquals(2000.0, result.monthPredictedRemainingInBaseCurrency, 0.001)
-        assertEquals(3000.0, result.monthPredictedTotalInBaseCurrency, 0.001)
+        assertEquals(2100.0, result.monthPredictedRemainingInBaseCurrency, 0.001)
+        assertEquals(3100.0, result.monthPredictedTotalInBaseCurrency, 0.001)
 
-        // Year (Jan 1..Dec 31): accrued 1000; predicted Jan 11..Dec 31 = 354 days
-        // -> 35400; total 36400.
+        // Year (Jan 1..Dec 31): accrued 1000; predicted Jan 11..Dec 31 = 355 days
+        // INCLUSIVE -> 35500; total 36500.
         assertEquals(1000.0, result.yearAccruedInBaseCurrency, 0.001)
-        assertEquals(35400.0, result.yearPredictedRemainingInBaseCurrency, 0.001)
-        assertEquals(36400.0, result.yearPredictedTotalInBaseCurrency, 0.001)
+        assertEquals(35500.0, result.yearPredictedRemainingInBaseCurrency, 0.001)
+        assertEquals(36500.0, result.yearPredictedTotalInBaseCurrency, 0.001)
 
         // Lifetime (ALL statuses, no prediction): Jan 1..Jan 11 = 10 days -> 1000.
         assertEquals(1000.0, result.lifetimeAccruedInBaseCurrency, 0.001)
@@ -584,10 +585,11 @@ class DashboardAggregationTest {
         val result = DashboardAggregation.compute(subs, now = now, baseCurrency = Currency.CZK, ratesToCzk = rates)
 
         // Month accrued: 100*10 + (10*10*30) + 500*10 = 1000 + 3000 + 5000 = 9000 CZK;
-        // predicted excludes the suspended sub: 100*20 + 10*20*30 = 2000 + 6000 = 8000.
+        // predicted excludes the suspended sub, 21 days INCLUSIVE:
+        // 100*21 + 10*21*30 = 2100 + 6300 = 8400.
         assertEquals(9000.0, result.monthAccruedInBaseCurrency, 0.001)
-        assertEquals(8000.0, result.monthPredictedRemainingInBaseCurrency, 0.001)
-        assertEquals(17000.0, result.monthPredictedTotalInBaseCurrency, 0.001)
+        assertEquals(8400.0, result.monthPredictedRemainingInBaseCurrency, 0.001)
+        assertEquals(17400.0, result.monthPredictedTotalInBaseCurrency, 0.001)
         // Lifetime includes ALL statuses: 9000.
         assertEquals(9000.0, result.lifetimeAccruedInBaseCurrency, 0.001)
     }
@@ -633,17 +635,17 @@ class DashboardAggregationTest {
     @Test
     fun `predictedRemaining and accruedUntil use the rate of the period end month`() {
         // MONTHLY 100, period ends Jan 31 (31-day month):
-        // Jan 11 .. Jan 31 = 20 days -> 20 * (100 / 31)
+        // Jan 11 .. Jan 31 = 21 days INCLUSIVE -> 21 * (100 / 31)
         val monthly = fixedSub("m", 100.0, startDate = dateAt(2026, Calendar.JANUARY, 1))
         assertEquals(
-            20 * (100.0 / 31),
+            21 * (100.0 / 31),
             DashboardAggregation.predictedRemaining(monthly, cal(2026, Calendar.JANUARY, 11), cal(2026, Calendar.JANUARY, 31)),
             0.001
         )
         // Same sub, period ends Feb 28 (28-day month):
-        // Jan 11 .. Feb 28 = 48 days -> 48 * (100 / 28)
+        // Jan 11 .. Feb 28 = 49 days INCLUSIVE -> 49 * (100 / 28)
         assertEquals(
-            48 * (100.0 / 28),
+            49 * (100.0 / 28),
             DashboardAggregation.predictedRemaining(monthly, cal(2026, Calendar.JANUARY, 11), cal(2026, Calendar.FEBRUARY, 28)),
             0.001
         )
@@ -696,13 +698,14 @@ class DashboardAggregationTest {
         )
         // now (Feb 20) past periodEnd: effectiveEnd = periodEnd -> Jan 1..Jan 31 = 30 days
         assertEquals(3000.0, DashboardAggregation.accruedUntil(endingOnBoundary, cal(2026, Calendar.FEBRUARY, 20), periodStart, periodEnd), 0.001)
-        // Predicted: Jan 11 .. Jan 31 = 20 days -> 2000 (expiry == periodEnd, no extra clamp)
-        assertEquals(2000.0, DashboardAggregation.predictedRemaining(endingOnBoundary, now, periodEnd), 0.001)
+        // Predicted: Jan 11 .. Jan 31 = 21 days INCLUSIVE -> 2100 (expiry == periodEnd, no extra clamp)
+        assertEquals(2100.0, DashboardAggregation.predictedRemaining(endingOnBoundary, now, periodEnd), 0.001)
 
-        // Subscription starting EXACTLY on periodEnd: window is empty -> 0.0
+        // Subscription starting EXACTLY on periodEnd: nothing accrued yet, but the
+        // inclusive prediction window [Jan 31..Jan 31] projects exactly 1 day.
         val startingOnBoundary = fixedSub("s", 100.0, frequency = PaymentFrequency.DAILY, startDate = dateAt(2026, Calendar.JANUARY, 31))
         assertEquals(0.0, DashboardAggregation.accruedUntil(startingOnBoundary, now, periodStart, periodEnd), 0.001)
-        assertEquals(0.0, DashboardAggregation.predictedRemaining(startingOnBoundary, now, periodEnd), 0.001)
+        assertEquals(100.0, DashboardAggregation.predictedRemaining(startingOnBoundary, now, periodEnd), 0.001)
     }
 
     @Test
@@ -738,8 +741,8 @@ class DashboardAggregationTest {
         val s = fixedSub("inf", 100.0, frequency = PaymentFrequency.DAILY, startDate = dateAt(2026, Calendar.JANUARY, 1))
         // Accrued: Jan 1 .. Mar 20 = 78 days -> 7800 (INDEFINITE expiry = Long.MAX_VALUE)
         assertEquals(7800.0, DashboardAggregation.accruedUntil(s, now, cal(2026, Calendar.JANUARY, 1), yearEnd), 0.001)
-        // Predicted: Mar 20 .. Dec 31 = 286 days -> 28600
-        assertEquals(28600.0, DashboardAggregation.predictedRemaining(s, now, yearEnd), 0.001)
+        // Predicted: Mar 20 .. Dec 31 = 287 days INCLUSIVE -> 28700
+        assertEquals(28700.0, DashboardAggregation.predictedRemaining(s, now, yearEnd), 0.001)
     }
 
     @Test
@@ -757,13 +760,14 @@ class DashboardAggregationTest {
         //   = 5000 CZK -> 250 USD. Currencies are summed per-currency first, never mixed.
         val result = DashboardAggregation.compute(subs, now = now, baseCurrency = Currency.USD, ratesToCzk = rates)
         assertEquals(250.0, result.monthAccruedInBaseCurrency, 0.001)
-        // Predicted (Jan 11..Jan 31 = 20 days): 2000 + 6000 + 2000 = 10000 CZK -> 500 USD
-        assertEquals(500.0, result.monthPredictedRemainingInBaseCurrency, 0.001)
-        assertEquals(750.0, result.monthPredictedTotalInBaseCurrency, 0.001)
-        // Week (Sun Jan 11 -> Monday-start week Jan 5..Jan 11): 6 days
-        //   -> 600 + 1800 + 600 = 3000 CZK -> 150 USD; period ends at `now` -> predicted 0.
+        // Predicted (Jan 11..Jan 31 = 21 days INCLUSIVE): 2100 + 6300 + 2100 = 10500 CZK -> 525 USD
+        assertEquals(525.0, result.monthPredictedRemainingInBaseCurrency, 0.001)
+        assertEquals(775.0, result.monthPredictedTotalInBaseCurrency, 0.001)
+        // Week (Sun Jan 11 -> Monday-start week Jan 5..Jan 11): 6 days accrued
+        //   -> 600 + 1800 + 600 = 3000 CZK -> 150 USD; the period ends at `now`, so the
+        //   inclusive window [Jan 11..Jan 11] projects 1 day -> 100 + 300 + 100 = 500 CZK -> 25 USD.
         assertEquals(150.0, result.weekAccruedInBaseCurrency, 0.001)
-        assertEquals(0.0, result.weekPredictedRemainingInBaseCurrency, 0.001)
+        assertEquals(25.0, result.weekPredictedRemainingInBaseCurrency, 0.001)
         // Lifetime (all statuses, no prediction): same window as month -> 250 USD.
         assertEquals(250.0, result.lifetimeAccruedInBaseCurrency, 0.001)
     }
@@ -862,26 +866,27 @@ class DashboardAggregationTest {
         )
         val result = DashboardAggregation.compute(subs, now = now)
 
-        // Month totals: accrued Jan 1..11 = 10 days, predicted Jan 11..31 = 20 days.
-        // c (300/day): 3000 + 6000 = 9000; d: 2000 + 4000 = 6000; a: 1000 + 2000 = 3000.
-        // Top 3 by total: c, d, a (b excluded).
+        // Month totals: accrued Jan 1..11 = 10 days, predicted Jan 11..31 = 21 days
+        // INCLUSIVE. c (300/day): 3000 + 6300 = 9300; d: 2000 + 4200 = 6200;
+        // a: 1000 + 2100 = 3100. Top 3 by total: c, d, a (b excluded).
         assertEquals(listOf("c", "d", "a"), result.monthTopCosts.map { it.subscription.name })
         val c = result.monthTopCosts[0]
         assertEquals(3000.0, c.accruedInBaseCurrency, 0.001)
-        assertEquals(6000.0, c.predictedRemainingInBaseCurrency, 0.001)
-        assertEquals(9000.0, c.totalInBaseCurrency, 0.001)
+        assertEquals(6300.0, c.predictedRemainingInBaseCurrency, 0.001)
+        assertEquals(9300.0, c.totalInBaseCurrency, 0.001)
 
-        // Week window (Jan 5..11 = 6 days accrued, period ends at `now` -> predicted 0):
-        // c: 1800, d: 1200, a: 600 -> top 3 c, d, a.
+        // Week window (Jan 5..11 = 6 days accrued; the period ends at `now`, so the
+        // inclusive window [Jan 11..Jan 11] projects 1 day):
+        // c: 1800 + 300, d: 1200 + 200, a: 600 + 100 -> top 3 c, d, a.
         assertEquals(listOf("c", "d", "a"), result.weekTopCosts.map { it.subscription.name })
         assertEquals(1800.0, result.weekTopCosts[0].accruedInBaseCurrency, 0.001)
-        assertEquals(0.0, result.weekTopCosts[0].predictedRemainingInBaseCurrency, 0.001)
+        assertEquals(300.0, result.weekTopCosts[0].predictedRemainingInBaseCurrency, 0.001)
 
-        // Year: accrued Jan 1..11 = 10 days, predicted Jan 11..Dec 31 = 354 days.
-        // c (300/day): 3000 + 106200 = 109200; d: 2000 + 70800 = 72800;
-        // a: 1000 + 35400 = 36400 -> top 3 c, d, a.
+        // Year: accrued Jan 1..11 = 10 days, predicted Jan 11..Dec 31 = 355 days
+        // INCLUSIVE. c (300/day): 3000 + 106500 = 109500; d: 2000 + 71000 = 73000;
+        // a: 1000 + 35500 = 36500 -> top 3 c, d, a.
         assertEquals(listOf("c", "d", "a"), result.yearTopCosts.map { it.subscription.name })
-        assertEquals(109200.0, result.yearTopCosts[0].totalInBaseCurrency, 0.001)
+        assertEquals(109500.0, result.yearTopCosts[0].totalInBaseCurrency, 0.001)
     }
 
     @Test
@@ -945,14 +950,15 @@ class DashboardAggregationTest {
         val rates = mapOf(Currency.CZK.code to 1.0, Currency.EUR.code to 30.0)
         val result = DashboardAggregation.compute(subs, now = now, baseCurrency = Currency.CZK, ratesToCzk = rates)
 
-        // EUR sub: month accrued 100 EUR -> 3000 CZK; predicted 200 EUR -> 6000 CZK.
+        // EUR sub: month accrued 100 EUR -> 3000 CZK; predicted 21 days INCLUSIVE
+        // = 210 EUR -> 6300 CZK.
         val eur = result.monthTopCosts.first { it.subscription.name == "eur" }
         assertEquals(3000.0, eur.accruedInBaseCurrency, 0.001)
-        assertEquals(6000.0, eur.predictedRemainingInBaseCurrency, 0.001)
-        assertEquals(9000.0, eur.totalInBaseCurrency, 0.001)
-        // CZK sub: 1000 + 2000 = 3000 CZK. EUR (9000) outranks CZK (3000).
+        assertEquals(6300.0, eur.predictedRemainingInBaseCurrency, 0.001)
+        assertEquals(9300.0, eur.totalInBaseCurrency, 0.001)
+        // CZK sub: 1000 + 2100 = 3100 CZK. EUR (9300) outranks CZK (3100).
         assertEquals(listOf("eur", "czk"), result.monthTopCosts.map { it.subscription.name })
-        assertEquals(3000.0, result.monthTopCosts[1].totalInBaseCurrency, 0.001)
+        assertEquals(3100.0, result.monthTopCosts[1].totalInBaseCurrency, 0.001)
     }
 
     @Test
@@ -1053,5 +1059,127 @@ class DashboardAggregationTest {
         // The terminated sub has the largest daily rate, so it tops the
         // lifetime list regardless of where `now` falls in the calendar.
         assertEquals("term", result.lifetimeTopCosts.first().subscription.name)
+    }
+
+    // ==================== 11. Inclusive predictedRemaining regression tests ====================
+
+    @Test
+    fun `predictedRemaining counts the period end day inclusively - full month tiles exactly`() {
+        // MONTHLY 1000 CZK across December 2026 (31 days), now = Dec 24,
+        // startDate well before the period.
+        val now = cal(2026, Calendar.DECEMBER, 24)
+        val periodStart = cal(2026, Calendar.DECEMBER, 1)
+        val periodEnd = cal(2026, Calendar.DECEMBER, 31)
+        val s = fixedSub("m", 1000.0, startDate = dateAt(2026, Calendar.NOVEMBER, 1))
+
+        // Accrued (EXCLUSIVE end, unchanged): Dec 1..Dec 24 = 23 days
+        // -> 23 * (1000 / 31).
+        val accrued = DashboardAggregation.accruedUntil(s, now, periodStart, periodEnd)
+        assertEquals(23 * (1000.0 / 31), accrued, 0.001)
+        // Predicted (INCLUSIVE end): Dec 24..Dec 31 = 8 days
+        // -> 8 * (1000 / 31).
+        val predicted = DashboardAggregation.predictedRemaining(s, now, periodEnd)
+        assertEquals(8 * (1000.0 / 31), predicted, 0.001)
+        // The two windows tile the full 31-day month exactly: 23 + 8 = 31 days.
+        assertEquals(1000.0, accrued + predicted, 0.001)
+    }
+
+    @Test
+    fun `predictedRemaining is zero when startDate falls after the period`() {
+        val now = cal(2026, Calendar.JANUARY, 11)
+        val periodEnd = cal(2026, Calendar.JANUARY, 31)
+        // startDate Feb 1 is after periodEnd -> start > end -> empty window -> 0.0.
+        val s = fixedSub("f", 100.0, frequency = PaymentFrequency.DAILY, startDate = dateAt(2026, Calendar.FEBRUARY, 1))
+        assertEquals(0.0, DashboardAggregation.predictedRemaining(s, now, periodEnd), 0.001)
+    }
+
+    @Test
+    fun `predictedRemaining is zero when the contract expired before now`() {
+        val now = cal(2026, Calendar.JANUARY, 11)
+        val periodEnd = cal(2026, Calendar.JANUARY, 31)
+        // DAYS 4 from Jan 1 -> expiry Jan 5, before now -> start > end -> 0.0.
+        val s = fixedSub(
+            "e", 100.0,
+            frequency = PaymentFrequency.DAILY,
+            contractType = ContractDurationType.DAYS,
+            contractValue = 4,
+            startDate = dateAt(2026, Calendar.JANUARY, 1)
+        )
+        assertEquals(0.0, DashboardAggregation.predictedRemaining(s, now, periodEnd), 0.001)
+    }
+
+    @Test
+    fun `predictedRemaining projects exactly one day when start equals end`() {
+        val periodEnd = cal(2026, Calendar.JANUARY, 31)
+
+        // (a) today == periodEnd: INDEFINITE sub, now = Jan 31 ->
+        // window [Jan 31..Jan 31] = 1 day -> 100.
+        val todayIsPeriodEnd = fixedSub("p", 100.0, frequency = PaymentFrequency.DAILY, startDate = dateAt(2026, Calendar.JANUARY, 1))
+        assertEquals(100.0, DashboardAggregation.predictedRemaining(todayIsPeriodEnd, periodEnd, periodEnd), 0.001)
+
+        // (b) today == expiry day, ACTIVE: DAYS 30 from Jan 1 -> expiry Jan 31 ->
+        // window [Jan 31..Jan 31] = 1 day -> 100.
+        val todayIsExpiry = fixedSub(
+            "x", 100.0,
+            frequency = PaymentFrequency.DAILY,
+            contractType = ContractDurationType.DAYS,
+            contractValue = 30,
+            startDate = dateAt(2026, Calendar.JANUARY, 1)
+        )
+        assertEquals(100.0, DashboardAggregation.predictedRemaining(todayIsExpiry, periodEnd, periodEnd), 0.001)
+    }
+
+    @Test
+    fun `predictedRemaining counts the last day inclusively even when now is mid-day`() {
+        // Regression for the day-normalized guard: `now` at 15:00 on the last
+        // day of the period must still project exactly that one day, even
+        // though periodEnd is start-of-day (midnight) and now > periodEnd in
+        // raw millis. daysBetween normalizes both to start-of-day, so
+        // days == 0 -> 1 day, not 0.
+        val periodEnd = cal(2026, Calendar.DECEMBER, 31) // midnight, last day of a 31-day month
+        val now = Calendar.getInstance().apply {
+            timeInMillis = periodEnd.timeInMillis
+            set(Calendar.HOUR_OF_DAY, 15) // 15:00 on the last day
+        }
+        // MONTHLY 1000 CZK, started well before the period.
+        val s = fixedSub("m", 1000.0, startDate = dateAt(2026, Calendar.NOVEMBER, 1))
+
+        // Window [Dec 31 15:00 .. Dec 31 00:00] normalizes to [Dec 31..Dec 31]
+        // -> exactly 1 day at the periodEnd rate.
+        val expected = 1 * DashboardAggregation.dailyRate(s, periodEnd)
+        assertEquals(expected, DashboardAggregation.predictedRemaining(s, now, periodEnd), 0.001)
+
+        // The exclusive accrued window (Dec 1..Dec 31 = 30 days) plus the
+        // inclusive 1-day prediction still tile the full 31-day month.
+        val periodStart = cal(2026, Calendar.DECEMBER, 1)
+        val accrued = DashboardAggregation.accruedUntil(s, now, periodStart, periodEnd)
+        assertEquals(30 * (1000.0 / 31), accrued, 0.001)
+        assertEquals(1000.0, accrued + DashboardAggregation.predictedRemaining(s, now, periodEnd), 0.001)
+
+        // Same mid-day offset a few days earlier: now = Jan 29 15:00 ->
+        // daysBetween(Jan 29, Jan 31) = 2 -> 3 days INCLUSIVE, time-of-day
+        // never shifts the day count.
+        val earlierNow = Calendar.getInstance().apply {
+            timeInMillis = cal(2026, Calendar.JANUARY, 29).timeInMillis
+            set(Calendar.HOUR_OF_DAY, 15)
+        }
+        val janEnd = cal(2026, Calendar.JANUARY, 31)
+        val sJan = fixedSub("j", 1000.0, startDate = dateAt(2025, Calendar.NOVEMBER, 1))
+        assertEquals(
+            3 * DashboardAggregation.dailyRate(sJan, janEnd),
+            DashboardAggregation.predictedRemaining(sJan, earlierNow, janEnd),
+            0.001
+        )
+    }
+
+    @Test
+    fun `predictedRemaining is zero for suspended and terminated subscriptions`() {
+        val now = cal(2026, Calendar.JANUARY, 11)
+        val periodEnd = cal(2026, Calendar.JANUARY, 31)
+        val start = dateAt(2026, Calendar.JANUARY, 1)
+        val suspended = fixedSub("s", 100.0, status = SubscriptionStatus.SUSPENDED, frequency = PaymentFrequency.DAILY, startDate = start)
+        val terminated = fixedSub("t", 100.0, status = SubscriptionStatus.TERMINATED, frequency = PaymentFrequency.DAILY, startDate = start)
+        assertEquals(0.0, DashboardAggregation.predictedRemaining(suspended, now, periodEnd), 0.001)
+        assertEquals(0.0, DashboardAggregation.predictedRemaining(terminated, now, periodEnd), 0.001)
     }
 }

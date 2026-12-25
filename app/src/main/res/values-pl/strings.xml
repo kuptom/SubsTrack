@@ -124,6 +124,11 @@ Dodaj pierwszą, dotykając przycisku poniżej.</string>
 
     <!-- Settings -->
     <string name="settings_appearance">Wygląd</string>
+    <string name="settings_title">Ustawienia</string>
+    <string name="settings_section_appearance_language">Wygląd i język</string>
+    <string name="settings_section_currencies">Waluty i kursy</string>
+    <string name="settings_section_data">Dane</string>
+    <string name="settings_section_about">O aplikacji</string>
     <string name="settings_theme_label">Motyw aplikacji</string>
     <string name="settings_theme_system">Systemowy</string>
     <string name="settings_theme_system_desc">Użyj ustawień urządzenia</string>
@@ -156,7 +161,19 @@ Dodaj pierwszą, dotykając przycisku poniżej.</string>
     <string name="settings_rates_relative_note">Kursy względem %1$s</string>
     <string name="settings_reset_rates">Przywróć domyślne kursy</string>
     <string name="settings_rates_auto_save">Zmiany zapisują się automatycznie</string>
+    <string name="settings_rates_invalid_hint">Popraw nieprawidłowe kursy, aby zapisać</string>
     <string name="settings_rates_toggle_description">Rozwiń lub zwiń kursy walut</string>
+    <string name="settings_theme_current">Aktualnie: %1$s</string>
+    <string name="settings_currencies_base_summary">Podstawa: %1$s</string>
+    <string name="settings_rates_reset_dialog_title">Przywrócić kursy walut?</string>
+    <string name="settings_rates_reset_dialog_message">Własne kursy zostaną usunięte, a przywrócone zostaną domyślne kursy orientacyjne.</string>
+    <string name="settings_rates_reset_confirm">Przywróć</string>
+    <string name="settings_rates_saved_toast">Kursy zapisane</string>
+    <string name="settings_about_more_info">Więcej informacji</string>
+    <string name="settings_about_more_toggle">Rozwiń lub zwiń więcej informacji</string>
+    <string name="settings_theme_toggle_description">Rozwiń lub zwiń opcje motywu</string>
+    <string name="settings_base_currency_hint">Sumy na dashboardzie są przeliczane na tę walutę</string>
+    <string name="settings_language_toggle_description">Przełącz listę języków</string>
     <string name="settings_rates_indicative_note">Orientacyjne kursy utrzymywane przez użytkownika — nie są to dane rynkowe w czasie rzeczywistym. Używane do przeliczania sum na dashboardzie.</string>
     <string name="settings_rates_last_changed">Ostatnio zmieniono: %1$s</string>
     <string name="settings_rates_default_note">Używane są domyślne orientacyjne kursy.</string>
@@ -500,6 +517,9 @@ Odnow je teraz lub anuluj, aby uniknąć niechcianych opłat.</string>
     <string name="backup_import_title">Import</string>
     <string name="backup_export_desc">Utwórz kopię zapasową JSON subskrypcji, historii i preferencji.</string>
     <string name="backup_export_button">Kopia zapasowa</string>
+    <string name="backup_export_action">Eksportuj</string>
+    <string name="backup_password_show">Pokaż hasło</string>
+    <string name="backup_password_hide">Ukryj hasło</string>
     <string name="backup_export_confirm_title">Zapisać kopię zapasową danych?</string>
     <string name="backup_export_confirm_message">Subskrypcje, historia powiadomień i preferencje zostaną zapisane do pliku JSON.
 

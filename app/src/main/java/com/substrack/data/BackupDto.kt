@@ -93,6 +93,12 @@ data class SubscriptionBackupDto(
     /** Hour of day (0–23) at which the reminder fires. Old backups default to 12. */
     val reminderTimeHour: Int = 12,
     /**
+     * Minute component (0 or 30 — the analog dial snaps to 30-minute steps) of
+     * the reminder time. Old backups without this field default to 0 via Gson,
+     * matching the previous hour-only behavior.
+     */
+    val reminderTimeMinutes: Int = 0,
+    /**
      * DEPRECATED — superseded by [reminderIntervalValue] + [reminderIntervalUnit].
      * Periodic reminder interval in months for INDEFINITE contracts (3, 6, 12).
      * Kept for backward compatibility with old backups/app versions; new exports

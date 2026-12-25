@@ -69,6 +69,14 @@ data class Subscription(
     @ColumnInfo(name = "reminder_time_hour")
     val reminderTimeHour: Int = 12,
     /**
+     * Minute component of the reminder time. Valid values are 0 or 30 (the
+     * analog dial snaps to 30-minute steps); combined with [reminderTimeHour]
+     * this forms the exact reminder moment. Default 0 keeps every pre-existing
+     * row on whole hours.
+     */
+    @ColumnInfo(name = "reminder_time_minutes")
+    val reminderTimeMinutes: Int = 0,
+    /**
      * Periodic reminder interval magnitude for INDEFINITE contracts, expressed
      * in [reminderIntervalUnit] units (e.g. 3 MONTHS, 2 WEEKS, 1 YEARS).
      *
@@ -112,6 +120,18 @@ data class Subscription(
      */
     @get:Ignore
     val isActive: Boolean get() = status == SubscriptionStatus.ACTIVE
+
+    /**
+     * Total minutes-of-day of the reminder time:
+     * [reminderTimeHour] × 60 + [reminderTimeMinutes], each component clamped
+     * safely (hour 0..23, minutes 0..59). Single source of truth for every
+     * "that day at the reminder time" Calendar computation (scheduler, worker
+     * gate, receiver snooze, UI preview) — callers split it back into
+     * HOUR_OF_DAY = total / 60 and MINUTE = total % 60.
+     */
+    @get:Ignore
+    val reminderTimeOfDayMinutes: Int
+        get() = reminderTimeHour.coerceIn(0, 23) * 60 + reminderTimeMinutes.coerceIn(0, 59)
 }
 
 // ==================== Enums ====================
@@ -354,7 +374,11 @@ fun Subscription.isWithinCancellationWindow(): Boolean {
  */
 fun Subscription.formatNextPaymentDate(): String {
     val nextPayment = getNextPaymentDate()
-    val dateFormat = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault())
+    // Locale-aware short date (e.g. "12/31/27" en-US, "31. 12. 2027" cs) —
+    // never a hardcoded dd.MM.yyyy pattern.
+    val dateFormat = java.text.DateFormat.getDateInstance(
+        java.text.DateFormat.SHORT, java.util.Locale.getDefault()
+    )
     return dateFormat.format(java.util.Date(nextPayment))
 }
 
@@ -363,7 +387,10 @@ fun Subscription.formatNextPaymentDate(): String {
  */
 fun Subscription.formatContractExpiryDate(): String {
     val expiry = getContractExpirationDate()
-    val dateFormat = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault())
+    // Locale-aware short date — consistent with formatNextPaymentDate.
+    val dateFormat = java.text.DateFormat.getDateInstance(
+        java.text.DateFormat.SHORT, java.util.Locale.getDefault()
+    )
     return dateFormat.format(java.util.Date(expiry))
 }
 

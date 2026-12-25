@@ -471,7 +471,7 @@ class MigrationExecutionTest {
     // ------------------------------------------------------------------
 
     @Test
-    fun `migrations 15-16 16-17 17-18 18-19 19-20 20-21 are exposed on the companion object`() {
+    fun `migrations 15-16 16-17 17-18 18-19 19-20 20-21 21-22 are exposed on the companion object`() {
         val versions = companionMigrations().map { it.startVersion to it.endVersion }.toSet()
         assertTrue("MIGRATION_15_16 missing", 15 to 16 in versions)
         assertTrue("MIGRATION_16_17 missing", 16 to 17 in versions)
@@ -479,6 +479,7 @@ class MigrationExecutionTest {
         assertTrue("MIGRATION_18_19 missing", 18 to 19 in versions)
         assertTrue("MIGRATION_19_20 missing", 19 to 20 in versions)
         assertTrue("MIGRATION_20_21 missing", 20 to 21 in versions)
+        assertTrue("MIGRATION_21_22 missing", 21 to 22 in versions)
     }
 
     /**
@@ -512,7 +513,7 @@ class MigrationExecutionTest {
     }
 
     @Test
-    fun `MIGRATIONS array registered with the database builder contains migrations 15-21`() {
+    fun `MIGRATIONS array registered with the database builder contains migrations 15-22`() {
         val array = readMigrationsArray()
         assertNotNull(
             "The private MIGRATIONS array must be readable via reflection " +
@@ -537,16 +538,17 @@ class MigrationExecutionTest {
         assertTrue("MIGRATION_18_19 must be registered in MIGRATIONS", 18 to 19 in versions)
         assertTrue("MIGRATION_19_20 must be registered in MIGRATIONS", 19 to 20 in versions)
         assertTrue("MIGRATION_20_21 must be registered in MIGRATIONS", 20 to 21 in versions)
+        assertTrue("MIGRATION_21_22 must be registered in MIGRATIONS", 21 to 22 in versions)
 
-        // 2. The array covers versions 15..21 contiguously as its last entries:
-        //    15→16, 16→17, 17→18, 18→19, 19→20, 20→21 in order, each exactly once.
-        val tail = registered.takeLast(6).map { it.startVersion to it.endVersion }
+        // 2. The array covers versions 15..22 contiguously as its last entries:
+        //    15→16, 16→17, 17→18, 18→19, 19→20, 20→21, 21→22 in order, each exactly once.
+        val tail = registered.takeLast(7).map { it.startVersion to it.endVersion }
         assertEquals(
-            "The last six entries of MIGRATIONS must be 15→16, 16→17, 17→18, 18→19, 19→20, 20→21 in order",
-            listOf(15 to 16, 16 to 17, 17 to 18, 18 to 19, 19 to 20, 20 to 21),
+            "The last seven entries of MIGRATIONS must be 15→16, 16→17, 17→18, 18→19, 19→20, 20→21, 21→22 in order",
+            listOf(15 to 16, 16 to 17, 17 to 18, 18 to 19, 19 to 20, 20 to 21, 21 to 22),
             tail
         )
-        for (v in 15 until 21) {
+        for (v in 15 until 22) {
             assertEquals(
                 "Version step $v→${v + 1} must appear exactly once in MIGRATIONS",
                 1, registered.count { it.startVersion == v && it.endVersion == v + 1 }
@@ -1000,6 +1002,118 @@ class MigrationExecutionTest {
                 val a = afterSubs[i]
                 for (column in b.keys) {
                     assertEquals("Column '$column' of row ${b["id"]} must survive 20→21", b[column], a[column])
+                }
+            }
+
+            assertEquals(emptyList<String>(), foreignKeyCheckViolations(conn))
+            integrityOk(conn)
+        } finally {
+            conn.close()
+        }
+    }
+
+    /**
+     * v21 fixtures for the 21→22 migration: rows carrying the v19-era NOT NULL
+     * reminder columns (reminder_days_before, reminder_time_hour) plus the
+     * v20/v21 interval columns, so the pre-migration table is fully populated
+     * and the ADD COLUMN can be verified not to disturb anything.
+     */
+    private fun insertV21HourFixtures(conn: Connection) {
+        val sql = "INSERT INTO subscriptions (id, name, payment_amount, status, start_date, " +
+            "payment_frequency, contract_duration_type, contract_duration_value, contract_end_date, " +
+            "icon, currency, dismissed_until, last_notified_date, reminders_enabled, " +
+            "reminder_type, custom_reminder_days, reminder_days_before, reminder_time_hour, " +
+            "reminder_interval_months, reminder_interval_value, reminder_interval_unit) " +
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        // id → reminder_time_hour (boundary hours incl. 0 and 23)
+        val rows = listOf(
+            Triple(1L, "Služba poledne", 12L),
+            Triple(2L, "Služba ráno", 9L),
+            Triple(3L, "Služba půlnoc", 0L),
+            Triple(4L, "Služba večer", 23L)
+        )
+        conn.prepareStatement(sql).use { st ->
+            for ((id, name, hour) in rows) {
+                st.setLong(1, id)
+                st.setString(2, name)
+                st.setDouble(3, 100.0)
+                st.setString(4, "ACTIVE")
+                st.setLong(5, 1700000000000L)
+                st.setString(6, "MONTHLY")
+                st.setString(7, "MONTHS")
+                st.setLong(8, 1L)
+                st.setNull(9, Types.INTEGER)
+                st.setString(10, "")
+                st.setString(11, "CZK")
+                st.setNull(12, Types.INTEGER)
+                st.setNull(13, Types.INTEGER)
+                st.setLong(14, 1L)
+                st.setString(15, "TWO_WEEKS")
+                st.setNull(16, Types.INTEGER)
+                st.setLong(17, 14L)
+                st.setLong(18, hour)
+                st.setNull(19, Types.INTEGER)
+                st.setLong(20, 3L)
+                st.setString(21, "MONTHS")
+                st.executeUpdate()
+            }
+        }
+    }
+
+    @Test
+    fun `MIGRATION_21_22 adds reminder_time_minutes NOT NULL DEFAULT 0 without touching existing rows`() {
+        val conn = buildDbFromSchema(21)
+        try {
+            insertV21HourFixtures(conn)
+            val beforeSubs = rowsAsMaps(conn, "subscriptions", "id")
+            assertEquals(4, beforeSubs.size)
+            assertFalse(
+                "21 schema must not have reminder_time_minutes yet",
+                tableInfo(conn, "subscriptions").any { it.name == "reminder_time_minutes" }
+            )
+
+            runMigration(conn, migration(21, 22))
+
+            // 1. Column set matches 22.json (per-column comparison — the migration
+            //    ADDs the column at the end, while 22.json lists entity fields in
+            //    declaration order; Room binds by column NAME, so ordering is cosmetic).
+            val schema22 = loadSchema(22)
+            val entity22 = schema22.database.entities.first { it.tableName == "subscriptions" }
+            val actualCols = tableInfo(conn, "subscriptions")
+            assertEquals(
+                "Column set of 'subscriptions' must match 22.json",
+                entity22.fields.map { it.columnName }.toSet(), actualCols.map { it.name }.toSet()
+            )
+            entity22.fields.forEach { f ->
+                val a = actualCols.first { it.name == f.columnName }
+                assertEquals("Column '${f.columnName}' declared type", f.affinity, a.type)
+                assertEquals("Column '${f.columnName}' NOT NULL", f.notNull, a.notNull)
+            }
+
+            val minutesCol = actualCols.first { it.name == "reminder_time_minutes" }
+            assertTrue("reminder_time_minutes must be NOT NULL", minutesCol.notNull)
+
+            // 2. Every pre-existing row defaults to :00 (the old hour-only behavior).
+            conn.createStatement().use { st ->
+                val rs = st.executeQuery(
+                    "SELECT id, reminder_time_hour, reminder_time_minutes FROM subscriptions ORDER BY id"
+                )
+                while (rs.next()) {
+                    assertEquals(
+                        "reminder_time_minutes for id=${rs.getLong(1)} must default to 0",
+                        0L, (rs.getObject(3) as Number).toLong()
+                    )
+                }
+            }
+
+            // 3. Existing data untouched apart from the new column.
+            val afterSubs = rowsAsMaps(conn, "subscriptions", "id")
+            assertEquals(4, afterSubs.size)
+            for (i in beforeSubs.indices) {
+                val b = beforeSubs[i]
+                val a = afterSubs[i]
+                for (column in b.keys) {
+                    assertEquals("Column '$column' of row ${b["id"]} must survive 21→22", b[column], a[column])
                 }
             }
 

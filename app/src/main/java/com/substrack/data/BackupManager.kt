@@ -448,6 +448,7 @@ object BackupManager {
         // Single source of truth for reminder lead time (single-trigger model).
         reminderDaysBefore = reminderDaysBefore,
         reminderTimeHour = reminderTimeHour,
+        reminderTimeMinutes = reminderTimeMinutes,
         // Periodic reminder interval (INDEFINITE contracts); null = legacy behavior.
         // The deprecated months alias is mirrored for old app versions; the new
         // generalized value/unit pair is the source of truth.
@@ -509,6 +510,9 @@ object BackupManager {
         customReminderDays = customReminderDays,
         reminderDaysBefore = reminderDaysBefore.coerceAtLeast(0),
         reminderTimeHour = reminderTimeHour.coerceIn(0, 23),
+        // The dial snaps to 30-minute steps: anything >= 30 means the :30 slot,
+        // anything below (including old backups without the field) means :00.
+        reminderTimeMinutes = if (reminderTimeMinutes >= 30) 30 else 0,
         // Non-positive or absent interval → null (no periodic reminders).
         // The new value/unit pair is the source of truth; when absent (old
         // backups), the deprecated months alias is mirrored into it. Unknown

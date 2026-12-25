@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SubsTrack — Návrh: UX/UI polish upomínek</title>
+<style>
+  :root{
+    --md-primary:#6750A4; --md-on-primary:#fff;
+    --md-secondary-container:#E8DEF8; --md-on-secondary-container:#1D192B;
+    --md-surface:#FEF7FF; --md-surface-variant:#E7E0EC; --md-on-surface:#1D1B20;
+    --md-on-surface-variant:#49454F; --md-outline:#79747E; --md-outline-variant:#CAC4D0;
+    --md-error:#B3261E; --md-green:#1b7f3a; --bg:#f4f0fa;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--md-on-surface); padding:32px 16px;}
+  h1{text-align:center; color:var(--md-primary); margin-bottom:4px;}
+  .subtitle{text-align:center; color:var(--md-on-surface-variant); margin-bottom:24px;}
+  .principles{max-width:1240px; margin:0 auto 32px; display:flex; gap:14px; flex-wrap:wrap; justify-content:center;}
+  .pr{background:#fff; border-radius:14px; padding:12px 16px; font-size:13px; line-height:1.5;
+      border:1px solid var(--md-outline-variant); max-width:235px; box-shadow:0 2px 8px rgba(0,0,0,.06);}
+  .pr b{color:var(--md-primary); display:block; margin-bottom:4px;}
+  .row{display:flex; gap:28px; justify-content:center; flex-wrap:wrap; align-items:flex-start;}
+  .col{display:flex; flex-direction:column; align-items:center; gap:12px;}
+  .col h2{font-size:16px; color:var(--md-primary); text-align:center; max-width:420px;}
+  .phone{width:400px; background:var(--md-surface); border-radius:28px; border:8px solid #2b2b33;
+         box-shadow:0 12px 40px rgba(0,0,0,.25); overflow:hidden; display:flex; flex-direction:column;}
+  .screen{padding:16px 14px 20px; flex:1;}
+  .lbl{font-size:12px; color:var(--md-on-surface-variant); margin:14px 2px 6px;}
+  .badge-new{background:var(--md-primary); color:#fff; font-size:10px; border-radius:8px; padding:2px 7px; font-weight:600; white-space:nowrap;}
+  .badge-old{background:var(--md-outline-variant); color:var(--md-on-surface-variant); font-size:10px; border-radius:8px; padding:2px 7px; font-weight:600; white-space:nowrap;}
+  .rem{border:1.5px solid var(--md-primary); border-radius:16px; padding:14px; margin-top:6px; background:#faf7ff;}
+  .rrow{margin-top:12px;}
+  .rrow .rl{font-size:11.5px; font-weight:600; color:var(--md-on-surface-variant); margin-bottom:6px;}
+  .hint{font-size:11px; color:var(--md-on-surface-variant); margin-top:6px; line-height:1.4;}
+  .live{margin-top:12px; background:#e9f5ec; border:1px solid #bfe0c8; border-radius:12px; padding:9px 12px;
+        font-size:12px; color:#14532d; line-height:1.45;}
+  .live b{color:var(--md-green);}
+
+  /* Slider s bubble */
+  .sliderwrap{background:#fff; border:1px solid var(--md-outline-variant); border-radius:14px; padding:26px 14px 12px;}
+  .track{position:relative; height:28px;}
+  .track .bar{position:absolute; top:12px; left:0; right:0; height:4px; background:var(--md-outline-variant); border-radius:2px;}
+  .track .fill{position:absolute; top:12px; left:0; width:40%; height:4px; background:var(--md-primary); border-radius:2px;}
+  .track .thumb{position:absolute; top:4px; left:40%; width:20px; height:20px; margin-left:-10px;
+                border-radius:50%; background:var(--md-primary); box-shadow:0 1px 4px rgba(0,0,0,.3);}
+  .bubble{position:absolute; top:-24px; left:40%; transform:translateX(-50%); background:var(--md-primary); color:#fff;
+          font-size:11px; font-weight:700; border-radius:10px; padding:3px 9px; white-space:nowrap;}
+  .bubble:after{content:""; position:absolute; left:50%; bottom:-4px; transform:translateX(-50%);
+          border:5px solid transparent; border-top-color:var(--md-primary); border-bottom:none;}
+  .ends{display:flex; justify-content:space-between; font-size:10.5px; color:var(--md-on-surface-variant); margin-top:2px;}
+
+  /* Slouceny dateline */
+  .dateline{display:flex; align-items:center; justify-content:space-between; margin-top:10px;
+            background:var(--md-secondary-container); border-radius:12px; padding:9px 12px; cursor:pointer;}
+  .dateline .d{font-weight:600; font-size:13.5px; color:var(--md-on-secondary-container);}
+  .dateline .d small{font-weight:400; color:var(--md-on-surface-variant);}
+  .dateline .c{font-size:12px; color:var(--md-primary); font-weight:600;}
+
+  /* Cifernik */
+  .clockwrap{background:#fff; border:1px solid var(--md-outline-variant); border-radius:14px; padding:14px; text-align:center;}
+  .clocklbl{font-size:11.5px; font-weight:600; color:var(--md-on-surface-variant); margin-bottom:8px; text-align:left;}
+  svg text{font-family:'Segoe UI',Roboto,sans-serif;}
+  .seg{display:flex; justify-content:center; gap:0; margin-top:10px;}
+  .seg .s{padding:7px 26px; font-size:13px; font-weight:700; border:1.5px solid var(--md-outline-variant); cursor:pointer;}
+  .seg .s:first-child{border-radius:20px 0 0 20px;}
+  .seg .s:last-child{border-radius:0 20px 20px 0;}
+  .seg .s.on{background:var(--md-primary); border-color:var(--md-primary); color:#fff;}
+  .chips{display:flex; gap:6px; justify-content:center; margin-top:10px; flex-wrap:wrap;}
+  .chip{border:1px solid var(--md-outline-variant); border-radius:16px; padding:5px 12px; font-size:11.5px; background:#fff; cursor:pointer;}
+  .chip.sel{background:var(--md-secondary-container); border-color:var(--md-secondary-container); font-weight:600;}
+  .timeval{font-size:19px; font-weight:700; color:var(--md-primary); margin-top:8px;}
+
+  /* Kalendár bez weekend highlight */
+  .dialog{background:#fff; border-radius:24px; padding:20px; box-shadow:0 8px 30px rgba(0,0,0,.18);
+          border:1px solid var(--md-outline-variant);}
+  .dialog h3{font-size:17px; margin-bottom:2px;}
+  .dialog .sel{font-size:15px; color:var(--md-primary); font-weight:600; margin-bottom:12px;}
+  .cal{display:grid; grid-template-columns:repeat(7,1fr); gap:2px; font-size:11px; text-align:center;}
+  .cal .wd{color:var(--md-on-surface-variant); font-weight:600; padding:6px 0;}
+  .cal .day{padding:8px 0; border-radius:50%; cursor:pointer;}
+  .cal .day.dis{color:var(--md-outline-variant); cursor:default;}
+  .cal .day.sel{background:var(--md-primary); color:#fff; font-weight:700;}
+  .dlgbtns{display:flex; justify-content:flex-end; gap:8px; margin-top:14px;}
+  .dlgbtns .ok{background:var(--md-primary); color:#fff; border-radius:18px; padding:8px 22px; font-size:13px; font-weight:600;}
+  .dlgbtns .cn{border-radius:18px; padding:8px 18px; font-size:13px; color:var(--md-primary);}
+
+  /* Sticky preview */
+  .sticky{margin:12px -14px -20px; background:#e9f5ec; border-top:1px solid #bfe0c8; padding:12px 16px;
+          font-size:12.5px; color:#14532d; display:flex; align-items:center; gap:8px;}
+  .sticky b{color:var(--md-green);}
+
+  /* Dashboard radek */
+  .card{background:#fff; border-radius:16px; border:1px solid var(--md-outline-variant); padding:14px; margin-top:10px;}
+  .card .top{display:flex; justify-content:space-between; align-items:center;}
+  .card .t{font-weight:700; font-size:15px;}
+  .card .sub{font-size:12px; color:var(--md-on-surface-variant); margin-top:3px;}
+  .pill{font-size:11px; font-weight:700; border-radius:12px; padding:4px 10px;}
+  .pill.red{background:#fdecea; color:var(--md-error);}
+  .pill.amber{background:#fff4e0; color:#8a5a00;}
+  .sentline{display:flex; align-items:center; gap:7px; margin-top:10px; font-size:12px; color:var(--md-on-surface-variant);}
+  .sentline .bell{color:var(--md-primary); font-size:14px;}
+  .dot{width:8px; height:8px; border-radius:50%; background:var(--md-error); display:inline-block;}
+
+  .section{max-width:1240px; margin:40px auto 0;}
+  .section h2{color:var(--md-primary); margin-bottom:12px; text-align:center;}
+  table{border-collapse:collapse; width:100%; background:#fff; border-radius:12px; overflow:hidden;
+        box-shadow:0 2px 10px rgba(0,0,0,.08); font-size:13.5px;}
+  th{background:var(--md-primary); color:#fff; text-align:left; padding:10px 14px;}
+  td{padding:9px 14px; border-bottom:1px solid var(--md-outline-variant); vertical-align:top;}
+  tr:last-child td{border-bottom:none;}
+  code{background:var(--md-surface-variant); border-radius:6px; padding:1px 6px; font-size:12.5px;}
+  .note{max-width:1240px; margin:16px auto 0; font-size:13px; color:var(--md-on-surface-variant);
+        text-align:center; line-height:1.55; background:#fff; border-radius:12px; padding:12px 18px;
+        border:1px solid var(--md-outline-variant);}
+</style>
+</head>
+<body>
+
+<h1>SubsTrack — Návrh: UX/UI polish upomínek</h1>
+<p class="subtitle">Pět vylepšení odvozených z reálných screenshotů · P1–P2 hlavní, P3–P5 drobnosti</p>
+
+<div class="principles">
+  <div class="pr"><b>P1 · Čistý ciferník</b>AM/PM přesunuté z centra (kde kříží ručičku) pod ciferník jako segmentovaný přepínač. Center tap zůstává jako zkratečka. + haptika pri snapu na :00/:30.</div>
+  <div class="pr"><b>P2 · Jedný dateline</b>Místo dvou řádků (date-row + „Reminder: … 14 days before expiry") jeden: <b>📅 10. 1. 2027 (14 dní do konce) · Změnit ›</b>. Slider dostane kruhový thumb + bubble s hodnotou.</div>
+  <div class="pr"><b>P3 · Kalendár bez kruhů</b>V reminder kontextu vypnout šedé kruhy víkendů (působí jako deaktivované, ale jsou vybratelné). Deaktivované dny po konci smlouvy zůstávají bledé.</div>
+  <div class="pr"><b>P4 · Sticky preview</b>Zelený live-preview řádek připnutý ke spodní hraně dialogu — vždy vidět, i při dlouhém obsahu.</div>
+  <div class="pr"><b>P5 · Klidný dashboard</b>„REMINDER SENT" kapitaliky → malá ikona 🔔 + normální text („Reminder sent · 24. 12."). Méně křiku, víc informací.</div>
+</div>
+
+<div class="row">
+
+  <!-- ═══════════ 1) CIFERNIK ═══════════ -->
+  <div class="col">
+    <h2>1) Ciferník — AM/PM dole, čistá ručička <span class="badge-new">P1</span></h2>
+    <div class="phone"><div class="screen">
+      <div class="rrow"><div class="rl">REMINDER TIME</div></div>
+      <div class="clockwrap">
+        <svg width="240" height="240" viewBox="0 0 240 240">
+          <circle cx="120" cy="120" r="112" fill="#fff" stroke="#CAC4D0" stroke-width="2"/>
+          <!-- ticks -->
+          <g stroke="#79747E">
+            <line x1="120" y1="10" x2="120" y2="22" stroke-width="3"/>
+            <line x1="175" y1="24.7" x2="169" y2="35" stroke-width="1.5"/>
+            <line x1="215.3" y1="65" x2="205" y2="71" stroke-width="1.5"/>
+            <line x1="230" y1="120" x2="218" y2="120" stroke-width="3"/>
+            <line x1="215.3" y1="175" x2="205" y2="169" stroke-width="1.5"/>
+            <line x1="175" y1="215.3" x2="169" y2="205" stroke-width="1.5"/>
+            <line x1="120" y1="230" x2="120" y2="218" stroke-width="3"/>
+            <line x1="65" y1="215.3" x2="71" y2="205" stroke-width="1.5"/>
+            <line x1="24.7" y1="175" x2="35" y2="169" stroke-width="1.5"/>
+            <line x1="10" y1="120" x2="22" y2="120" stroke-width="3"/>
+            <line x1="24.7" y1="65" x2="35" y2="71" stroke-width="1.5"/>
+            <line x1="65" y1="24.7" x2="71" y2="35" stroke-width="1.5"/>
+          </g>
+          <!-- labels -->
+          <g font-size="17" fill="#1D1B20" text-anchor="middle">
+            <text x="120" y="46">12</text><text x="163" y="58">1</text><text x="194" y="89">2</text>
+            <text x="205" y="126">3</text><text x="194" y="163">4</text><text x="163" y="192">5</text>
+            <text x="120" y="203">6</text><text x="77" y="192">7</text><text x="46" y="163">8</text>
+            <text x="35" y="126">9</text><text x="46" y="89">10</text><text x="77" y="58">11</text>
+          </g>
+          <!-- hand: 12:00 -->
+          <line x1="120" y1="120" x2="120" y2="52" stroke="#6750A4" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="120" cy="52" r="7" fill="#6750A4"/>
+        </svg>
+        <div class="seg">
+          <div class="s">AM</div>
+          <div class="s on">PM</div>
+        </div>
+        <div class="chips">
+          <div class="chip">6:00 AM</div>
+          <div class="chip sel">12:00 PM</div>
+          <div class="chip">6:00 PM</div>
+        </div>
+        <div class="timeval">12:00 PM</div>
+        <div class="hint">Přetáhni ručičku (sklopní na :00/:30 + vibrace). Klepnutí na AM/PM přepne půlden.</div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- ═══════════ 2) SLIDER + JEDNY DATELINE ═══════════ -->
+  <div class="col">
+    <h2>2) Slider s bubble + jeden date-row <span class="badge-new">P2</span></h2>
+    <div class="phone"><div class="screen">
+      <div class="rrow"><div class="rl">WHEN TO REMIND</div></div>
+      <div class="sliderwrap">
+        <div class="track">
+          <div class="bubble">−14 dní</div>
+          <div class="bar"></div><div class="fill"></div><div class="thumb"></div>
+        </div>
+        <div class="ends"><span>24. 12. 2026</span><span>24. 1. 2027</span></div>
+      </div>
+      <div class="dateline">
+        <span class="d">📅 10. 1. 2027 <small>(14 dní do konce)</small></span>
+        <span class="c">Změnit ›</span>
+      </div>
+      <div class="hint">Slider = rychlé posouvání, kalendář = přesný výběr. Hodnota v bubble sleduje thumb.</div>
+    </div></div>
+  </div>
+
+  <!-- ═══════════ 3) KALENDAR ═══════════ -->
+  <div class="col">
+    <h2>3) Kalendář — víkendy bez kruhů <span class="badge-new">P3</span></h2>
+    <div class="phone"><div class="screen">
+      <div class="dialog">
+        <h3>Select date</h3>
+        <div class="sel">Sunday 10. January 2027</div>
+        <div class="cal">
+          <div class="wd">Mon</div><div class="wd">Tue</div><div class="wd">Wed</div><div class="wd">Thu</div><div class="wd">Fri</div><div class="wd">Sat</div><div class="wd">Sun</div>
+          <div></div><div></div><div></div><div></div><div>1</div><div>2</div><div>3</div>
+          <div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div class="sel">10</div>
+          <div>11</div><div>12</div><div>13</div><div>14</div><div>15</div><div>16</div><div>17</div>
+          <div>18</div><div>19</div><div>20</div><div>21</div><div>22</div><div>23</div><div>24</div>
+          <div class="dis">25</div><div class="dis">26</div><div class="dis">27</div><div class="dis">28</div><div class="dis">29</div><div class="dis">30</div><div class="dis">31</div>
+        </div>
+        <div class="dlgbtns"><div class="cn">Cancel</div><div class="ok">OK</div></div>
+      </div>
+      <div class="hint">Všechny dny v rozsahu mají stejný vzhled; bledé = mimo konec smlouvy. Žádné falešné „deaktivované" kruhy.</div>
+    </div></div>
+  </div>
+
+  <!-- ═══════════ 4) STICKY PREVIEW ═══════════ -->
+  <div class="col">
+    <h2>4) Sticky live-preview dole <span class="badge-new">P4</span></h2>
+    <div class="phone"><div class="screen" style="padding-bottom:0;">
+      <div class="rrow"><div class="rl">…obsah dialogu (slider, ciferník)…</div></div>
+      <div class="live" style="margin-top:40px;">…</div>
+      <div class="sticky">🕐 <span><b>Připomínka přijde 10. 1. 2027 v 12:00 PM</b></span></div>
+    </div></div>
+  </div>
+
+  <!-- ═══════════ 5) DASHBOARD ═══════════ -->
+  <div class="col">
+    <h2>5) Dashboard — klidnější řádek <span class="badge-new">P5</span></h2>
+    <div class="phone"><div class="screen">
+      <div class="card">
+        <div class="top"><span class="t">Netflix</span><span class="pill red">Urgent</span></div>
+        <div class="sub">100.00 CZK / Monthly · 1 200.00 CZK/year</div>
+        <div class="sentline"><span class="dot"></span> <span class="bell">🔔</span> Reminder sent · 24. 12.</div>
+      </div>
+      <div class="card">
+        <div class="top"><span class="t">Spotify</span><span class="pill amber">Renewal window</span></div>
+        <div class="sub">249.00 CZK / Monthly · 2 988.00 CZK/year</div>
+        <div class="sentline"><span class="dot" style="background:#8a5a00;"></span> <span class="bell">🔔</span> Reminder sent · 27. 12.</div>
+      </div>
+      <div class="hint">Kapitaliky → normální text s ikonou; barva tečky nese stav, text jen informuje.</div>
+    </div></div>
+  </div>
+
+</div>
+
+<div class="section">
+  <h2>Dopady na kód</h2>
+  <table>
+    <tr><th style="width:70px;">Priorita</th><th>Změna</th><th>Kde</th></tr>
+    <tr><td><b>P1</b></td><td>AM/PM segment pod ciferníkem (nahradí center Text); center tap zůstává; haptika (<code>HapticFeedback.performHapticFeedback</code>) pri snapu; volitelné quick-chips</td><td><code>ReminderTimeDial</code> / <code>ReminderTimeRow</code> (ReminderFormComponents.kt)</td></tr>
+    <tr><td><b>P2</b></td><td>Sloučit date-row + label do jednoho řádku; slider: kruhový thumb + value bubble při tažení</td><td><code>ReminderFiniteLeadTimeSlider</code></td></tr>
+    <tr><td><b>P3</b></td><td>Flag <code>highlightWeekends=false</code> pro reminder kontext (kontrakty si ho nechají)</td><td><code>MonthGridCalendar</code> / <code>SimpleDatePickerDialog</code></td></tr>
+    <tr><td><b>P4</b></td><td>Live-preview jako sticky spodní lišta dialogu; obsah <code>verticalScroll</code></td><td><code>ReminderSettingsDialog</code> + wizard karta</td></tr>
+    <tr><td><b>P5</b></td><td>Řádek „REMINDER SENT" → ikona + normální text</td><td>DashboardSection.kt / MainActivity card</td></tr>
+  </table>
+</div>
+
+<div class="note">
+  Všechny změny jsou UI-only kromě P3 (flag v komponentě) — žádná změna datové vrstvy, scheduleru ani WorkManageru.
+  Obě reminder UI (wizard + dialog) sdílejí komponenty, takže P1/P2/P4 se implementují jednou.
+</div>
+
+</body>
+</html>

@@ -17,6 +17,17 @@ enum class Currency(val symbol: String, val code: String, val flag: String) {
      */
     fun format(amount: Double): String = Money(amount, this).format()
 
+    /**
+     * Format an amount WITHOUT the currency symbol (locale-aware, 2 decimals).
+     * For contexts where the currency is stated once elsewhere in the same line
+     * (e.g. "32 054 Kč / 32 631" — second figure omits the symbol).
+     */
+    fun formatNumber(amount: Double): String =
+        java.text.NumberFormat.getInstance(java.util.Locale.getDefault()).apply {
+            minimumFractionDigits = 2
+            maximumFractionDigits = 2
+        }.format(amount)
+
     companion object {
         fun fromCode(code: String): Currency = values().find { it.code == code } ?: CZK
 

@@ -303,4 +303,21 @@ class BackupManagerTest {
         assertEquals(0, entity.reminderDaysBefore)
         assertEquals(23, entity.reminderTimeHour)
     }
+
+    @Test
+    fun reminderTimeMinutesRoundTripAndOldBackupsDefaultToZero() {
+        // :30 slot survives export → import.
+        val dto30 = SubscriptionBackupDto(reminderTimeHour = 14, reminderTimeMinutes = 30)
+        val entity30 = with(BackupManager) { dto30.toEntity() }
+        assertEquals(30, entity30.reminderTimeMinutes)
+        assertEquals(30, with(BackupManager) { entity30.toBackupDto() }.reminderTimeMinutes)
+
+        // Any value >= 30 normalizes to the :30 slot; anything below means :00.
+        assertEquals(30, with(BackupManager) { SubscriptionBackupDto(reminderTimeMinutes = 45).toEntity() }.reminderTimeMinutes)
+        assertEquals(0, with(BackupManager) { SubscriptionBackupDto(reminderTimeMinutes = 29).toEntity() }.reminderTimeMinutes)
+
+        // Old backups without the field default to 0 (Gson default) — the old
+        // hour-only behavior.
+        assertEquals(0, SubscriptionBackupDto().reminderTimeMinutes)
+    }
 }

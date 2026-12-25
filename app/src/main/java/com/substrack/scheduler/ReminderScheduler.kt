@@ -192,17 +192,19 @@ object ReminderScheduler {
         // (DateUtils.shiftDays uses Calendar arithmetic — DST-safe). Null for
         // INDEFINITE contracts (also filtered by isRemindersEnabled above).
         val triggerDay = subscription.getReminderTriggerDayMillis() ?: return null
-        val hour = subscription.reminderTimeHour.coerceIn(0, 23)
+        // Reminder time as total minutes-of-day (hour + 30-minute-step minutes,
+        // clamped safely) — the single source of truth shared with ReminderGate.
+        val totalMinutes = subscription.reminderTimeOfDayMinutes
         // Dismissed check: a dismissal suppresses the reminder only if it extends
         // STRICTLY PAST today's reminder moment (shared ReminderGate boundary —
         // a snooze exactly at the reminder moment must NOT suppress).
         if (ReminderGate.isDismissedPastTodayReminder(subscription, System.currentTimeMillis())) return null
-        // Add the reminder hour via Calendar (not raw millis arithmetic) so a DST
+        // Add the reminder time via Calendar (not raw millis arithmetic) so a DST
         // transition on the trigger day is handled correctly.
         val trigger = Calendar.getInstance().apply {
             timeInMillis = triggerDay
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, 0)
+            set(Calendar.HOUR_OF_DAY, totalMinutes / 60)
+            set(Calendar.MINUTE, totalMinutes % 60)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
@@ -232,7 +234,9 @@ object ReminderScheduler {
     private fun getPeriodicReminderTriggerMillis(subscription: Subscription): Long? {
         val value = subscription.reminderIntervalValue ?: return null
         val unit = subscription.reminderIntervalUnit
-        val hour = subscription.reminderTimeHour.coerceIn(0, 23)
+        // Reminder time as total minutes-of-day (hour + 30-minute-step minutes,
+        // clamped safely) — same source of truth as the legacy path and ReminderGate.
+        val totalMinutes = subscription.reminderTimeOfDayMinutes
         // Dismissed check — shared ReminderGate boundary: a dismissal suppresses
         // only if it extends STRICTLY PAST today's reminder moment (a snooze
         // exactly at it is the snooze-day case and does NOT suppress).
@@ -240,12 +244,12 @@ object ReminderScheduler {
 
         var triggerDay = subscription.getPeriodicReminderTriggerDayMillis() ?: return null
         while (true) {
-            // Add the reminder hour via Calendar (not raw millis arithmetic) so a
+            // Add the reminder time via Calendar (not raw millis arithmetic) so a
             // DST transition on the trigger day is handled correctly.
             val trigger = Calendar.getInstance().apply {
                 timeInMillis = triggerDay
-                set(Calendar.HOUR_OF_DAY, hour)
-                set(Calendar.MINUTE, 0)
+                set(Calendar.HOUR_OF_DAY, totalMinutes / 60)
+                set(Calendar.MINUTE, totalMinutes % 60)
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
             }.timeInMillis

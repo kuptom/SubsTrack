@@ -23,6 +23,7 @@ import com.substrack.data.getReminderConfig
 import com.substrack.data.isRemindersEnabled
 import com.substrack.data.isWithinCancellationWindow
 import com.substrack.data.markAsNotified
+import com.substrack.data.sortSubscriptions
 import com.substrack.data.prolongedByContractPeriod
 import com.substrack.data.FilterPreference
 import com.substrack.data.SortKey
@@ -58,13 +59,37 @@ class SubscriptionViewModel(
 
     private val _subscriptions = MutableStateFlow<List<Subscription>>(emptyList())
 
+    // True until the first DAO emission arrives — lets the UI suppress the
+    // "no subscriptions" empty-state flash on cold start.
+    private val _isLoading = MutableStateFlow(true)
+
     init {
         viewModelScope.launch {
             dao.getAllSubscriptions().collect { list ->
                 _subscriptions.value = list
+                if (_isLoading.value) {
+                    // Race-free loading gate: clear isLoading only once the UI can
+                    // no longer render stale/pre-data state. sortedSubscriptions
+                    // (stateIn + combine) recomputes asynchronously, so flipping the
+                    // flag here could expose isLoading=false while the derived flow
+                    // still held its empty initialValue — one frame of EmptyState.
+                    if (list.isEmpty()) {
+                        // Empty database: the derived flow starts empty and Room's
+                        // first emission reflects the real (empty) contents, so
+                        // showing the empty state immediately is correct.
+                        _isLoading.value = false
+                    } else {
+                        // Wait until the derived sorted/converted flow has emitted
+                        // this data before dropping the gate.
+                        sortedSubscriptions.first { it.isNotEmpty() }
+                        _isLoading.value = false
+                    }
+                }
             }
         }
     }
+
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     val subscriptions: Flow<List<Subscription>> = _subscriptions.asStateFlow()
     
@@ -81,6 +106,26 @@ class SubscriptionViewModel(
     // Sort state is persisted via SortPreference (SharedPreferences + StateFlow),
     // lazily loaded on first access — same pattern as FilterPreference.
     val sortOption: StateFlow<SortOption> = SortPreference.getSortFlow(context)
+
+    /**
+     * Subscriptions sorted by the active [sortOption], with PRICE comparisons
+     * converted into the user's base currency (same source of truth the
+     * dashboard uses). The UI layer only renders this list — conversion and
+     * sorting live here (MVVM consistency).
+     */
+    val sortedSubscriptions: StateFlow<List<Subscription>> = combine(
+        _subscriptions,
+        sortOption,
+        ExchangeRatePreference.getBaseCurrencyFlow(context),
+        ExchangeRatePreference.getRatesFlow(context)
+    ) { list, option, baseCurrency, ratesToCzk ->
+        sortSubscriptions(list, option, baseCurrency, ratesToCzk)
+    }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
 
     /**
      * Set the active sort key. Tapping the already-active key toggles its direction.
@@ -399,19 +444,20 @@ class SubscriptionViewModel(
      */
     suspend fun snoozeUntilTomorrow(subscriptionId: Long): Long? {
         val sub = dao.getSubscriptionById(subscriptionId) ?: return null
-        return snoozeUntil(subscriptionId, tomorrowAtReminderHour(sub.reminderTimeHour))
+        return snoozeUntil(subscriptionId, tomorrowAtReminderTime(sub.reminderTimeHour, sub.reminderTimeMinutes))
     }
 
     /**
-     * Tomorrow at [hour] local time — the target of the new snooze semantics
-     * ("remind again tomorrow at reminderTimeHour"). DST-safe: shifts by whole
-     * calendar days, then sets the hour components.
+     * Tomorrow at [hour]:[minutes] local time — the target of the new snooze
+     * semantics ("remind again tomorrow at the configured reminder time").
+     * DST-safe: shifts by whole calendar days, then sets the time components
+     * (each clamped safely).
      */
-    private fun tomorrowAtReminderHour(hour: Int): Long {
+    private fun tomorrowAtReminderTime(hour: Int, minutes: Int): Long {
         val calendar = java.util.Calendar.getInstance().apply {
             timeInMillis = DateUtils.shiftDays(System.currentTimeMillis(), 1)
             set(java.util.Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
-            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.MINUTE, minutes.coerceIn(0, 59))
             set(java.util.Calendar.SECOND, 0)
             set(java.util.Calendar.MILLISECOND, 0)
         }
@@ -751,17 +797,20 @@ class SubscriptionViewModel(
 
     /**
      * Update the single-trigger reminder settings for a subscription:
-     * how many days before contract expiry the reminder fires and the hour of
-     * day (0–23) it is sent. Persistence only — scheduling wiring is added in a
-     * later phase.
+     * how many days before contract expiry the reminder fires and the time of
+     * day (hour 0–23 + minute component, valid values 0 or 30) it is sent.
+     * Persistence only — scheduling wiring is added in a later phase.
      */
-    suspend fun updateReminderSettings(subscriptionId: Long, daysBefore: Int, timeHour: Int) {
+    suspend fun updateReminderSettings(subscriptionId: Long, daysBefore: Int, timeHour: Int, timeMinutes: Int = 0) {
         withContext(Dispatchers.IO) {
             val sub = dao.getSubscriptionById(subscriptionId) ?: return@withContext
             dao.update(
                 sub.copy(
                     reminderDaysBefore = daysBefore,
-                    reminderTimeHour = timeHour
+                    reminderTimeHour = timeHour.coerceIn(0, 23),
+                    // The dial snaps to 30-minute steps: anything >= 30 means
+                    // the :30 slot, anything below means :00.
+                    reminderTimeMinutes = if (timeMinutes >= 30) 30 else 0
                 )
             )
             recordEvent(

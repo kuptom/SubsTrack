@@ -279,6 +279,9 @@ fun SubsTrackApp(
     val dashboardAggregates by viewModel.dashboardAggregates.collectAsState()
     val sortOption by viewModel.sortOption.collectAsState()
     val filterOption by viewModel.filterOption.collectAsState()
+    // Sorted/converted list is produced by the ViewModel; the UI only filters + renders.
+    val sortedSubscriptions by viewModel.sortedSubscriptions.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
 
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     // Saveable identity (not the entity) so the edit dialog survives process death
@@ -469,7 +472,8 @@ fun SubsTrackApp(
                 daysBefore = sub.reminderDaysBefore,
                 intervalValue = sub.reminderIntervalValue,
                 intervalUnit = sub.reminderIntervalUnit,
-                timeHour = sub.reminderTimeHour
+                timeHour = sub.reminderTimeHour,
+                timeMinutes = sub.reminderTimeMinutes
             ),
             startDate = sub.startDate,
             endDate = com.substrack.ui.contract.contractParamsToEndDate(
@@ -487,7 +491,7 @@ fun SubsTrackApp(
                     // Persist the reminder settings and reschedule the alarm so
                     // the new timing takes effect (same pattern as prolong).
                     val clamped = state.clampForPersistence()
-                    viewModel.updateReminderSettings(sub.id, clamped.daysBefore, clamped.timeHour)
+                    viewModel.updateReminderSettings(sub.id, clamped.daysBefore, clamped.timeHour, clamped.timeMinutes)
                     // INDEFINITE contracts: persist the generalized periodic
                     // interval (value + unit); null clears it (no reminder).
                     if (sub.contractDurationType == ContractDurationType.INDEFINITE) {
@@ -534,6 +538,8 @@ fun SubsTrackApp(
                 totalsByCurrency = totalsByCurrency,
                 dashboardAggregates = dashboardAggregates,
                 sortOption = sortOption,
+                sortedSubscriptions = sortedSubscriptions,
+                isLoading = isLoading,
                 onSortKeyClick = { viewModel.setSortKey(it) },
                 onSortDirectionChange = { viewModel.setSortDirection(it) },
                 filterOption = filterOption,
@@ -620,6 +626,7 @@ fun SubsTrackApp(
                                 // the dialog and the scheduler all agree on the values.
                                 reminderDaysBefore = reminderState.clampForPersistence().daysBefore,
                                 reminderTimeHour = reminderState.timeHour.coerceIn(0, 23),
+                                reminderTimeMinutes = if (reminderState.timeMinutes >= 30) 30 else 0,
                                 // Generalized periodic interval (value + unit) — only
                                 // INDEFINITE contracts use it (finite contracts get null).
                                 reminderIntervalValue = if (contractDurationType == ContractDurationType.INDEFINITE) reminderState.clampForPersistence().intervalValue else null,
@@ -665,6 +672,7 @@ fun SubsTrackApp(
                                 // the dialog and the scheduler all agree on the values.
                                 reminderDaysBefore = reminderState.clampForPersistence().daysBefore,
                                 reminderTimeHour = reminderState.timeHour.coerceIn(0, 23),
+                                reminderTimeMinutes = if (reminderState.timeMinutes >= 30) 30 else 0,
                                 // Generalized periodic interval (value + unit) — only
                                 // INDEFINITE contracts use it; switching a finite
                                 // contract to INDEFINITE (or vice versa) clears/sets
@@ -697,6 +705,10 @@ fun SubsTrackScreen(
     totalsByCurrency: Map<String, Double>,
     dashboardAggregates: DashboardAggregates,
     sortOption: SortOption,
+    /** ViewModel-sorted (currency-converted) list — what the list renders. */
+    sortedSubscriptions: List<Subscription>,
+    /** True until the first data emission; suppresses the empty-state flash. */
+    isLoading: Boolean,
     onSortKeyClick: (SortKey) -> Unit,
     onSortDirectionChange: (SortDirection) -> Unit,
     filterOption: SubscriptionFilter,
@@ -726,11 +738,12 @@ fun SubsTrackScreen(
     }
 
 
-    // Apply the list filter before sorting/rendering. The raw list drives the
-    // dashboard and the "filtered-empty" empty state; the filtered list feeds
-    // the subscription list itself.
-    val filteredSubscriptions = remember(subscriptions, filterOption) {
-        filterSubscriptions(subscriptions, filterOption)
+    // Apply the list filter to the ViewModel-sorted list. The raw list drives
+    // the dashboard and the "filtered-empty" empty state; the filtered list
+    // feeds the subscription list itself. Sorting/conversion happen in the
+    // ViewModel (sortedSubscriptions), so filtering preserves the sort order.
+    val filteredSubscriptions = remember(sortedSubscriptions, filterOption) {
+        filterSubscriptions(sortedSubscriptions, filterOption)
     }
 
     // Distinct currency codes present in the list — the currency filter chips
@@ -837,10 +850,10 @@ fun SubsTrackScreen(
 
                         SubscriptionList(
                             subscriptions = filteredSubscriptions,
-                            sortOption = sortOption,
                             // The "filtered-empty" state only applies when the raw list
                             // is non-empty; a truly empty list keeps the generic EmptyState.
                             filterActive = filterOption.isActive && subscriptions.isNotEmpty(),
+                            isLoading = isLoading,
                             onResetFilters = onResetFilters,
                             onSubscriptionClick = onSubscriptionClick,
                             onSubscriptionLongClick = onSubscriptionLongClick,
@@ -876,10 +889,10 @@ fun SubsTrackScreen(
                         // Subscription list
                         SubscriptionList(
                             subscriptions = filteredSubscriptions,
-                            sortOption = sortOption,
                             // The "filtered-empty" state only applies when the raw list
                             // is non-empty; a truly empty list keeps the generic EmptyState.
                             filterActive = filterOption.isActive && subscriptions.isNotEmpty(),
+                            isLoading = isLoading,
                             onResetFilters = onResetFilters,
                             onSubscriptionClick = onSubscriptionClick,
                             onSubscriptionLongClick = onSubscriptionLongClick,

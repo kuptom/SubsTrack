@@ -197,10 +197,13 @@ fun ReminderSettingsDialog(
                         )
                     }
 
-                    // (d) "ČAS UPOZORNĚNÍ" row (hour picker).
+                    // (d) "ČAS UPOZORNĚNÍ" row (analog 12h dial, 30-min snap).
                     ReminderTimeRow(
                         timeHour = state.timeHour,
-                        onTimeChange = { hour -> state = state.copy(timeHour = hour) }
+                        timeMinutes = state.timeMinutes,
+                        onTimeChange = { hour, minutes ->
+                            state = state.copy(timeHour = hour, timeMinutes = minutes)
+                        }
                     )
 
                     // (e) Live preview — computed from the same day-resolution
@@ -217,14 +220,10 @@ fun ReminderSettingsDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    // Clamp the periodic interval into the valid per-unit range;
-                    // the lead time is floored at 0 — 0 = remind ON the contract
-                    // end date itself (the finite slider's right edge). Negatives
-                    // are corrected, never persisted.
-                    val resolved = state.copy(
-                        daysBefore = state.daysBefore.coerceAtLeast(0),
-                        intervalValue = state.clampedInterval()
-                    )
+                    // Same clamping as the wizard path (MainActivity): lead time
+                    // floored at 0 (0 = remind ON the contract end date), interval
+                    // clamped into the valid per-unit range, time normalized.
+                    val resolved = state.clampForPersistence()
                     // Report all values; persistence/rescheduling is done by the caller.
                     onConfirm(config, resolved)
                 }

@@ -35,8 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -50,6 +48,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -60,16 +59,13 @@ import androidx.compose.ui.unit.sp
 import com.substrack.LocalStatusPalette
 import com.substrack.R
 import com.substrack.data.ContractDurationType
-import com.substrack.data.ExchangeRatePreference
 import com.substrack.data.PaymentFrequency
-import com.substrack.data.SortOption
 import com.substrack.data.Subscription
 import com.substrack.data.SubscriptionStatus
 import com.substrack.data.daysUntilContractExpiry
 import com.substrack.data.formatContractExpiryDate
 import com.substrack.data.getAnnualizedCost
 import com.substrack.data.isWithinCancellationWindow
-import com.substrack.data.sortSubscriptions
 import com.substrack.ui.theme.resolveIconResId
 import com.substrack.util.DateUtils
 
@@ -77,15 +73,20 @@ import com.substrack.util.DateUtils
 @Composable
 fun SubscriptionList(
     subscriptions: List<Subscription>,
-    sortOption: SortOption,
     filterActive: Boolean = false,
     onResetFilters: () -> Unit = {},
     onSubscriptionClick: (Subscription) -> Unit,
     onSubscriptionLongClick: (Subscription) -> Unit = {},
     selectionMode: Boolean = false,
     selectedIds: Set<Long> = emptySet(),
-    modifier: Modifier = Modifier.fillMaxSize()
+    modifier: Modifier = Modifier.fillMaxSize(),
+    /** True until the ViewModel has emitted data — suppresses the empty-state flash. */
+    isLoading: Boolean = false
 ) {
+    // While loading, render nothing instead of the "no subscriptions" empty
+    // state (cold-start would otherwise flash it before the first DAO emission).
+    if (isLoading) return
+
     if (subscriptions.isEmpty()) {
         if (filterActive) {
             // Raw list is non-empty but the filter removed everything —
@@ -95,16 +96,8 @@ fun SubscriptionList(
             EmptyState()
         }
     } else {
-        // PRICE sorting must compare costs converted into the user's base currency
-        // (same source of truth the dashboard uses), not raw amounts.
-        val context = LocalContext.current
-        val baseCurrency by ExchangeRatePreference.getBaseCurrencyFlow(context).collectAsState(
-            initial = ExchangeRatePreference.getBaseCurrency(context)
-        )
-        val ratesToCzk by ExchangeRatePreference.getRatesFlow(context).collectAsState(
-            initial = ExchangeRatePreference.getRatesToCzk(context)
-        )
-        val sortedSubscriptions = sortSubscriptions(subscriptions, sortOption, baseCurrency, ratesToCzk)
+        // Sorting and currency conversion happen in SubscriptionViewModel
+        // (sortedSubscriptions) — the UI layer only renders the list as given.
         val hapticFeedback = LocalHapticFeedback.current
         LazyColumn(
             modifier = modifier,
@@ -113,7 +106,7 @@ fun SubscriptionList(
             contentPadding = PaddingValues(top = 8.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(sortedSubscriptions, key = { it.id }) { subscription ->
+            items(subscriptions, key = { it.id }) { subscription ->
                 SubscriptionItem(
                     subscription = subscription,
                     selectionMode = selectionMode,
@@ -263,7 +256,7 @@ fun SubscriptionItem(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     // Selection checkbox — only rendered in bulk-selection mode.
                     if (selectionMode) {
@@ -353,7 +346,7 @@ fun SubscriptionItem(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
                     ) {
                         Box(
                             modifier = Modifier
@@ -385,16 +378,28 @@ fun SubscriptionItem(
                             } else {
                                 pluralStringResource(R.plurals.prolongation_upcoming, daysLeft, daysLeft)
                             }
+                            // Compact reminder suffix: the full sentences
+                            // ("Prodloužení dnes! · Připomenutí ODESLÁNO") ellipsize
+                            // mid-word on narrow cards, so use short language-neutral
+                            // markers when inside the reminder window and keep the
+                            // explicit date only for the snoozed case.
                             val reminderPart = if (snoozedUntil != null) {
                                 stringResource(R.string.reminder_snoozed_until, DateUtils.formatDateTime(snoozedUntil))
                             } else if (daysLeft <= reminderDays) {
-                                if (subscription.lastNotifiedDate != null) {
-                                    stringResource(R.string.reminder_sent)
-                                } else {
-                                    stringResource(R.string.reminder_active)
-                                }
+                                if (subscription.lastNotifiedDate != null) "✓" else "⏰"
                             } else {
                                 pluralStringResource(R.plurals.reminder_in_days, daysLeft - reminderDays, daysLeft - reminderDays)
+                            }
+                            // TalkBack reads "✓"/"⏰" literally; when a glyph marker is
+                            // shown, override the announced text with the spoken form.
+                            val spokenMarker: String? = if (snoozedUntil == null && daysLeft <= reminderDays) {
+                                if (subscription.lastNotifiedDate != null) {
+                                    stringResource(R.string.reminder_marker_sent)
+                                } else {
+                                    stringResource(R.string.reminder_marker_active)
+                                }
+                            } else {
+                                null
                             }
                             Text(
                                 text = "$prolongationPart · $reminderPart",
@@ -403,7 +408,17 @@ fun SubscriptionItem(
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .then(
+                                        if (spokenMarker != null) {
+                                            Modifier.semantics {
+                                                contentDescription = "$prolongationPart · $spokenMarker"
+                                            }
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(

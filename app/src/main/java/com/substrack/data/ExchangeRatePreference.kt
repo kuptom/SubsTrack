@@ -85,15 +85,17 @@ object ExchangeRatePreference {
     /**
      * Persists custom rates if valid: every [Currency] code must be present
      * and every value must be finite and > 0. Invalid input is ignored entirely.
+     *
+     * @return true if the rates were valid and persisted, false otherwise.
      */
-    fun saveRatesToCzk(context: Context, rates: Map<String, Double>) {
+    fun saveRatesToCzk(context: Context, rates: Map<String, Double>): Boolean {
         ensureLoaded(context)
 
         val valid = Currency.values().all { currency ->
             val rate = rates[currency.code]
             rate != null && rate > 0.0 && !rate.isNaN() && !rate.isInfinite()
         }
-        if (!valid) return
+        if (!valid) return false
 
         _ratesToCzk.value = rates.toMap()
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -101,6 +103,7 @@ object ExchangeRatePreference {
             .putString(KEY_RATES_TO_CZK, GSON.toJson(rates))
             .putString(KEY_RATES_LAST_MODIFIED, System.currentTimeMillis().toString())
             .apply()
+        return true
     }
 
     /**

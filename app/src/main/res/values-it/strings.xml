@@ -119,6 +119,11 @@
 
     <!-- Settings -->
     <string name="settings_appearance">Aspetto</string>
+    <string name="settings_title">Impostazioni</string>
+    <string name="settings_section_appearance_language">Aspetto e lingua</string>
+    <string name="settings_section_currencies">Valute e tassi di cambio</string>
+    <string name="settings_section_data">Dati</string>
+    <string name="settings_section_about">Informazioni sull\'app</string>
     <string name="settings_theme_label">Tema dell\'app</string>
     <string name="settings_theme_system">Sistema</string>
     <string name="settings_theme_system_desc">Usa le impostazioni del dispositivo</string>
@@ -151,7 +156,19 @@
     <string name="settings_rates_relative_note">Tassi relativi a %1$s</string>
     <string name="settings_reset_rates">Ripristina i tassi predefiniti</string>
     <string name="settings_rates_auto_save">Le modifiche vengono salvate automaticamente</string>
+    <string name="settings_rates_invalid_hint">Correggi i tassi non validi per salvare</string>
     <string name="settings_rates_toggle_description">Espandi o riduci i tassi di cambio</string>
+    <string name="settings_theme_current">Attuale: %1$s</string>
+    <string name="settings_currencies_base_summary">Base: %1$s</string>
+    <string name="settings_rates_reset_dialog_title">Ripristinare i tassi di cambio?</string>
+    <string name="settings_rates_reset_dialog_message">I tassi personalizzati verranno rimossi e verranno ripristinati quelli predefiniti indicativi.</string>
+    <string name="settings_rates_reset_confirm">Ripristina</string>
+    <string name="settings_rates_saved_toast">Tassi salvati</string>
+    <string name="settings_about_more_info">Maggiori informazioni</string>
+    <string name="settings_about_more_toggle">Espandi o riduci le maggiori informazioni</string>
+    <string name="settings_theme_toggle_description">Espandi o riduci le opzioni del tema</string>
+    <string name="settings_base_currency_hint">I totali della dashboard vengono convertiti in questa valuta</string>
+    <string name="settings_language_toggle_description">Mostra o nascondi l\'elenco delle lingue</string>
     <string name="settings_rates_indicative_note">Tassi indicativi, mantenuti dall\'utente — non dati di mercato in tempo reale. Usati per convertire i totali della dashboard.</string>
     <string name="settings_rates_last_changed">Ultima modifica: %1$s</string>
     <string name="settings_rates_default_note">Vengono utilizzati i tassi indicativi predefiniti.</string>
@@ -452,6 +469,9 @@
     <string name="backup_import_title">Importa</string>
     <string name="backup_export_desc">Crea un backup JSON dei tuoi abbonamenti, cronologia e preferenze.</string>
     <string name="backup_export_button">Backup</string>
+    <string name="backup_export_action">Esporta</string>
+    <string name="backup_password_show">Mostra password</string>
+    <string name="backup_password_hide">Nascondi password</string>
     <string name="backup_export_confirm_title">Fare il backup dei dati?</string>
     <string name="backup_export_confirm_message">Abbonamenti, cronologia delle notifiche e preferenze verranno salvati in un file JSON.\n\nQuesto file contiene dati personali. Conservalo in modo sicuro.</string>
     <string name="backup_export_saved">Backup salvato: %1$d abbonamenti</string>

@@ -71,25 +71,25 @@ data class DashboardAggregates(
     // Per calendar period (week = Monday..Sunday, month, year) the dashboard
     // shows three numbers, converted into [baseCurrency]:
     //  - accrued: costs actually incurred so far in the period
-    //  - predictedRemaining: projected costs from now until the period end
+    //  - predictedRemaining: projected costs from today (inclusive) until the period end
     //  - predictedTotal: accrued + predictedRemaining
     // "All time" uses lifetimeAccruedInBaseCurrency only (no prediction).
 
     /** Costs incurred so far this week (Monday..Sunday), in [baseCurrency]. */
     val weekAccruedInBaseCurrency: Double = 0.0,
-    /** Projected costs from now until the end of this week, in [baseCurrency]. */
+    /** Projected costs from today (inclusive) until the end of this week, in [baseCurrency]. */
     val weekPredictedRemainingInBaseCurrency: Double = 0.0,
     /** [weekAccruedInBaseCurrency] + [weekPredictedRemainingInBaseCurrency]. */
     val weekPredictedTotalInBaseCurrency: Double = 0.0,
     /** Costs incurred so far this calendar month, in [baseCurrency]. */
     val monthAccruedInBaseCurrency: Double = 0.0,
-    /** Projected costs from now until the end of this calendar month, in [baseCurrency]. */
+    /** Projected costs from today (inclusive) until the end of this calendar month, in [baseCurrency]. */
     val monthPredictedRemainingInBaseCurrency: Double = 0.0,
     /** [monthAccruedInBaseCurrency] + [monthPredictedRemainingInBaseCurrency]. */
     val monthPredictedTotalInBaseCurrency: Double = 0.0,
     /** Costs incurred so far this calendar year, in [baseCurrency]. */
     val yearAccruedInBaseCurrency: Double = 0.0,
-    /** Projected costs from now until the end of this calendar year, in [baseCurrency]. */
+    /** Projected costs from today (inclusive) until the end of this calendar year, in [baseCurrency]. */
     val yearPredictedRemainingInBaseCurrency: Double = 0.0,
     /** [yearAccruedInBaseCurrency] + [yearPredictedRemainingInBaseCurrency]. */
     val yearPredictedTotalInBaseCurrency: Double = 0.0,
@@ -137,8 +137,9 @@ data class WeeklyExpiry(
  *
  * For period views the three fields are:
  *  - [accruedInBaseCurrency]: costs incurred so far in the period;
- *  - [predictedRemainingInBaseCurrency]: projected costs from now until the
- *    period end (ACTIVE subscriptions only — 0.0 otherwise);
+ *  - [predictedRemainingInBaseCurrency]: projected costs from today
+ *    (inclusive) until the period end (ACTIVE subscriptions only — 0.0
+ *    otherwise);
  *  - [totalInBaseCurrency]: accrued + predicted, the ranking key for the
  *    week/month/year top lists.
  *
@@ -266,24 +267,32 @@ object DashboardAggregation {
     }
 
     /**
-     * Projected costs of [sub] from now until the end of [periodEnd].
+     * Projected costs of [sub] from today (inclusive) until the end of
+     * [periodEnd].
      *
      * Only ACTIVE subscriptions are projected — SUSPENDED / TERMINATED ones
-     * return 0.0. The projection window runs from max(now, startDate)
-     * (clamped to [periodEnd]) until min(periodEnd, contract expiry), so a
-     * contract ending mid-period stops its prediction at expiry and
-     * INDEFINITE contracts project all the way to [periodEnd]. Uses the daily
-     * rate at [periodEnd] (the month/year the period ends in).
+     * return 0.0. The projection window runs from max(now, startDate) until
+     * min(periodEnd, contract expiry), counting today INCLUSIVELY, so a
+     * contract ending mid-period stops its prediction at expiry, INDEFINITE
+     * contracts project all the way to [periodEnd], and a contract whose last
+     * day is today (or today is the last projected day) projects exactly
+     * 1 day. An empty window (start after end, e.g. a future startDate beyond
+     * the period or expiry before now) yields 0.0. Uses the daily rate at
+     * [periodEnd] (the month/year the period ends in).
+     *
+     * The inclusive semantics are over start-of-day normalization (see
+     * [DateUtils.daysBetween]), so this is DST-safe: a raw timestamp of
+     * 15:00 on the last projected day still counts as that full day.
      *
      * Pure function: no Android framework APIs beyond [Calendar].
      */
     fun predictedRemaining(sub: Subscription, now: Calendar, periodEnd: Calendar): Double {
         if (!sub.isActive) return 0.0
-        val start = minOf(maxOf(now.timeInMillis, sub.startDate), periodEnd.timeInMillis)
+        val start = maxOf(now.timeInMillis, sub.startDate)
         val end = minOf(periodEnd.timeInMillis, sub.getContractExpirationDate())
         val days = DateUtils.daysBetween(start, end)
-        if (days <= 0) return 0.0
-        return dailyRate(sub, periodEnd) * days
+        if (days < 0) return 0.0
+        return dailyRate(sub, periodEnd) * (days + 1)
     }
 
     // ==================== Period helpers (pure, Calendar-only) ====================

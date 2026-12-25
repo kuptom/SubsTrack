@@ -187,7 +187,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         // the contract expiry and records the REMINDER_ACTION
                         // history; the returned (clamped) timestamp re-arms the
                         // alarm so the reminder re-fires when the snooze ends.
-                        val target = tomorrowAtReminderHour(subscription.reminderTimeHour)
+                        val target = tomorrowAtReminderTime(subscription.reminderTimeHour, subscription.reminderTimeMinutes)
                         val snoozedUntil = app.viewModel.snoozeUntil(subscriptionId, target)
                         ReminderScheduler.cancelReminder(context, subscriptionId)
                         if (snoozedUntil != null) {
@@ -248,15 +248,16 @@ class NotificationActionReceiver : BroadcastReceiver() {
     }
 
     /**
-     * Tomorrow at [hour] local time — the target of the new snooze semantics
-     * ("remind again tomorrow at reminderTimeHour"). DST-safe: shifts by whole
-     * calendar days via [DateUtils.shiftDays], then sets the hour components.
+     * Tomorrow at [hour]:[minutes] local time — the target of the new snooze
+     * semantics ("remind again tomorrow at the configured reminder time").
+     * DST-safe: shifts by whole calendar days via [DateUtils.shiftDays], then
+     * sets the time components (each clamped safely).
      */
-    private fun tomorrowAtReminderHour(hour: Int): Long {
+    private fun tomorrowAtReminderTime(hour: Int, minutes: Int): Long {
         val calendar = Calendar.getInstance().apply {
             timeInMillis = DateUtils.shiftDays(System.currentTimeMillis(), 1)
             set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
-            set(Calendar.MINUTE, 0)
+            set(Calendar.MINUTE, minutes.coerceIn(0, 59))
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }

@@ -148,6 +148,70 @@ class ReminderFormComponentsTest {
         // Hour coercion unchanged.
         assertEquals(23, ReminderFormState(timeHour = 25).clampForPersistence().timeHour)
         assertEquals(0, ReminderFormState(timeHour = -1).clampForPersistence().timeHour)
+        // Minutes snap to the dial's {0, 30} slots.
+        assertEquals(0, ReminderFormState(timeMinutes = -5).clampForPersistence().timeMinutes)
+        assertEquals(0, ReminderFormState(timeMinutes = 0).clampForPersistence().timeMinutes)
+        assertEquals(0, ReminderFormState(timeMinutes = 29).clampForPersistence().timeMinutes)
+        assertEquals(30, ReminderFormState(timeMinutes = 30).clampForPersistence().timeMinutes)
+        assertEquals(30, ReminderFormState(timeMinutes = 45).clampForPersistence().timeMinutes)
+    }
+
+    // ==================== 30-minute dial helpers ====================
+
+    @Test
+    fun `dialAngleToMinutesOfDay snaps to 30-minute slots`() {
+        // 0° = 12 o'clock = midnight/noon slot (:00).
+        assertEquals(0, dialAngleToMinutesOfDay(0.0))
+        // 90° = 3 o'clock = 3:00 => 180 minutes.
+        assertEquals(180, dialAngleToMinutesOfDay(90.0))
+        // 180° = 6 o'clock => 360 minutes.
+        assertEquals(360, dialAngleToMinutesOfDay(180.0))
+        // 270° = 9 o'clock => 540 minutes.
+        assertEquals(540, dialAngleToMinutesOfDay(270.0))
+        // Half-hour slots: 15° per 30 minutes => 15° = 30 (:30), 105° = 210 (3:30).
+        assertEquals(30, dialAngleToMinutesOfDay(15.0))
+        assertEquals(210, dialAngleToMinutesOfDay(105.0))
+        // Just past 360° wraps back to 0 (round(23.93) = 24 => slot 0).
+        assertEquals(0, dialAngleToMinutesOfDay(359.0))
+        // Negative angles normalize clockwise.
+        assertEquals(540, dialAngleToMinutesOfDay(-90.0))
+        // All 24 slots are multiples of 30 within 0..690.
+        for (slot in 0 until 24) {
+            val minutes = dialAngleToMinutesOfDay(slot * 15.0)
+            assertEquals(slot * 30, minutes)
+        }
+    }
+
+    @Test
+    fun `time12Components and formatTime12 produce locale-independent 12h output`() {
+        // Midnight => 12 AM; noon => 12 PM.
+        assertEquals(12 to false, time12Components(0, 0))
+        assertEquals(12 to true, time12Components(12, 30))
+        // Afternoon hours.
+        assertEquals(2 to true, time12Components(14, 30))
+        assertEquals(9 to false, time12Components(9, 0))
+        assertEquals(11 to false, time12Components(11, 30))
+        assertEquals(1 to true, time12Components(13, 0))
+        // Formatting with supplied labels.
+        assertEquals("2:30 PM", formatTime12(14, 30, "AM", "PM"))
+        assertEquals("12:00 AM", formatTime12(0, 0, "AM", "PM"))
+        assertEquals("12:00 PM", formatTime12(12, 0, "AM", "PM"))
+        assertEquals("9:00 AM", formatTime12(9, 0, "AM", "PM"))
+    }
+
+    @Test
+    fun `finite preview applies the 30-minute component`() {
+        val endDate = dayFromToday(40)
+        val state = ReminderFormState(daysBefore = 14, timeHour = 14, timeMinutes = 30)
+        val preview = computeReminderPreviewMillis(dayFromToday(-90), endDate, isIndefinite = false, state = state)
+        val expected = Calendar.getInstance().apply {
+            timeInMillis = DateUtils.startOfDay(DateUtils.shiftDays(DateUtils.startOfDay(endDate), -14))
+            set(Calendar.HOUR_OF_DAY, 14)
+            set(Calendar.MINUTE, 30)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        assertEquals(expected, preview)
     }
 
     // ==================== hour handling ====================

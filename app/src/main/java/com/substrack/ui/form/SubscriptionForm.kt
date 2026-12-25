@@ -498,7 +498,8 @@ fun EditSubscriptionDialog(
             daysBefore = subscription.reminderDaysBefore,
             intervalValue = subscription.reminderIntervalValue,
             intervalUnit = subscription.reminderIntervalUnit,
-            timeHour = subscription.reminderTimeHour
+            timeHour = subscription.reminderTimeHour,
+            timeMinutes = subscription.reminderTimeMinutes
         ),
         // Prefill the enable/disable toggle from the existing subscription.
         startRemindersEnabled = subscription.remindersEnabled,

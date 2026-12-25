@@ -143,6 +143,11 @@ Přidejte první klepnutím na tlačítko níže.</string>
 
     <!-- Settings -->
     <string name="settings_appearance">Vzhled</string>
+    <string name="settings_title">Nastavení</string>
+    <string name="settings_section_appearance_language">Vzhled a jazyk</string>
+    <string name="settings_section_currencies">Měny a kurzy</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_section_about">O aplikaci</string>
     <string name="settings_theme_label">Téma aplikace</string>
     <string name="settings_theme_system">Systém</string>
     <string name="settings_theme_system_desc">Použít nastavení systému</string>
@@ -175,10 +180,22 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="settings_rates_relative_note">Kurzy vzhledem k %1$s</string>
     <string name="settings_reset_rates">Obnovit výchozí kurzy</string>
     <string name="settings_rates_auto_save">Změny se ukládají automaticky</string>
+    <string name="settings_rates_invalid_hint">Opravte neplatné kurzy pro uložení</string>
     <string name="settings_rates_indicative_note">Orientační kurzy, které si udržujete vy — nejde o živé tržní kurzy. Slouží k převodu součtů na dashboardu.</string>
     <string name="settings_rates_last_changed">Naposledy změněno: %1$s</string>
     <string name="settings_rates_default_note">Používají se výchozí orientační kurzy.</string>
     <string name="settings_rates_toggle_description">Rozbalit nebo sbalit kurzy</string>
+    <string name="settings_theme_current">Aktuální: %1$s</string>
+    <string name="settings_currencies_base_summary">Základ: %1$s</string>
+    <string name="settings_rates_reset_dialog_title">Obnovit výchozí kurzy?</string>
+    <string name="settings_rates_reset_dialog_message">Vlastní kurzy budou odstraněny a obnoví se výchozí orientční kurzy.</string>
+    <string name="settings_rates_reset_confirm">Obnovit</string>
+    <string name="settings_rates_saved_toast">Kurzy uloženy</string>
+    <string name="settings_about_more_info">Více informací</string>
+    <string name="settings_about_more_toggle">Rozbalit nebo sbalit další informace</string>
+    <string name="settings_theme_toggle_description">Rozbalit nebo sbalit možnosti tématu</string>
+    <string name="settings_base_currency_hint">Součty na dashboardu se převádějí na tuto měnu</string>
+    <string name="settings_language_toggle_description">Přepnout seznam jazyků</string>
 
     <!-- Reminder Settings Dialog -->
     <string name="reminder_settings_title">Nastavení připomínek</string>
@@ -417,6 +434,9 @@ Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
     <string name="status_expired">Vypršelo</string>
     <string name="actions_cancel_snooze">Zrušit odložení</string>
     <string name="reminder_snoozed_until">Upomínka odložena do %1$s</string>
+    <!-- Spoken (TalkBack) alternatives for the compact ✓/⏰ card markers -->
+    <string name="reminder_marker_active">Připomínka zapnuta</string>
+    <string name="reminder_marker_sent">Připomínka odeslána</string>
     <string name="snackbar_undo">Vrátit zpět</string>
     <string name="snackbar_snoozed_tomorrow">Upomínka odložena do zítra v 12:00</string>
     <string name="snackbar_snoozed_tomorrow_time">Upomínka odložena do zítra v čas připomenutí</string>
@@ -493,6 +513,9 @@ Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
     <string name="backup_import_title">Import</string>
     <string name="backup_export_desc">Vytvořte JSON zálohu svých předplatných, historie a nastavení.</string>
     <string name="backup_export_button">Zálohovat</string>
+    <string name="backup_export_action">Exportovat</string>
+    <string name="backup_password_show">Zobrazit heslo</string>
+    <string name="backup_password_hide">Skrýt heslo</string>
     <string name="backup_export_confirm_title">Zálohovat data?</string>
     <string name="backup_export_confirm_message">Vaše předplatná, historie notifikací a nastavení se uloží do souboru JSON.
 

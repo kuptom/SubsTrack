@@ -60,8 +60,11 @@ internal fun CompactSummaryRow(
     onExpand: () -> Unit
 ) {
     val palette = LocalStatusPalette.current
-    val label = when (selectedPage) {
-        0 -> {
+    // Map via the enum itself (not raw indices) so reordering/adding
+    // DashboardPage entries can't desync this row from the pager.
+    val page = DashboardPage.entries.getOrElse(selectedPage) { DashboardPage.ALL }
+    val label = when (page) {
+        DashboardPage.YEAR -> {
             val year = remember { java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) }
             stringResource(
                 R.string.dashboard_year_header,
@@ -69,28 +72,28 @@ internal fun CompactSummaryRow(
                 year
             )
         }
-        1 -> {
+        DashboardPage.MONTH -> {
             val pattern = stringResource(R.string.dashboard_month_header_pattern)
             remember(pattern) { SimpleDateFormat(pattern, Locale.getDefault()).format(Date()) }
         }
-        2 -> stringResource(R.string.dashboard_week_title)
-        else -> stringResource(R.string.dashboard_all_title)
+        DashboardPage.WEEK -> stringResource(R.string.dashboard_week_title)
+        DashboardPage.ALL -> stringResource(R.string.dashboard_all_title)
     }
     // Accrual model: period pages show the combined "paid so far / projected
     // total" figure; "All time" shows lifetime accrued only (no prediction).
     // All amounts are pre-converted into the base currency by
     // DashboardAggregation.compute — no currency mixing here.
-    val paid = when (selectedPage) {
-        0 -> aggregates.yearAccruedInBaseCurrency
-        1 -> aggregates.monthAccruedInBaseCurrency
-        2 -> aggregates.weekAccruedInBaseCurrency
-        else -> aggregates.lifetimeAccruedInBaseCurrency
+    val paid = when (page) {
+        DashboardPage.YEAR -> aggregates.yearAccruedInBaseCurrency
+        DashboardPage.MONTH -> aggregates.monthAccruedInBaseCurrency
+        DashboardPage.WEEK -> aggregates.weekAccruedInBaseCurrency
+        DashboardPage.ALL -> aggregates.lifetimeAccruedInBaseCurrency
     }
-    val predicted = when (selectedPage) {
-        0 -> aggregates.yearPredictedTotalInBaseCurrency
-        1 -> aggregates.monthPredictedTotalInBaseCurrency
-        2 -> aggregates.weekPredictedTotalInBaseCurrency
-        else -> null
+    val predicted = when (page) {
+        DashboardPage.YEAR -> aggregates.yearPredictedTotalInBaseCurrency
+        DashboardPage.MONTH -> aggregates.monthPredictedTotalInBaseCurrency
+        DashboardPage.WEEK -> aggregates.weekPredictedTotalInBaseCurrency
+        DashboardPage.ALL -> null
     }
     // Figure is rendered as two separately colored Texts (see below); no
     // pre-concatenated string here.
@@ -127,6 +130,7 @@ internal fun CompactSummaryRow(
                     color = palette.paid,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
                 )
                 if (predicted != null) {
@@ -137,12 +141,16 @@ internal fun CompactSummaryRow(
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
                     )
+                    // Currency is stated once (on the paid figure); the
+                    // predicted figure shows the plain number to avoid
+                    // clipping on narrow screens ("32 054,19 CZK / 32 630,54").
                     Text(
-                        text = aggregates.baseCurrency.format(predicted),
+                        text = aggregates.baseCurrency.formatNumber(predicted),
                         style = MaterialTheme.typography.bodyLarge,
                         color = palette.predicted,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -186,7 +194,8 @@ internal fun PeriodHeaderFigure(
                 style = MaterialTheme.typography.headlineSmall,
                 color = palette.paid,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = stringResource(R.string.dashboard_chart_paid_so_far),
@@ -202,12 +211,16 @@ internal fun PeriodHeaderFigure(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Currency is stated once (on the accrued figure); the
+                // predicted figure shows the plain number so both fit on a
+                // single line ("32 054,19 Kč / 32 630,54").
                 Text(
-                    text = baseCurrency.format(predicted),
+                    text = baseCurrency.formatNumber(predicted),
                     style = MaterialTheme.typography.headlineSmall,
                     color = palette.predicted,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = stringResource(R.string.dashboard_chart_projected_total),
@@ -331,13 +344,18 @@ private fun TopCostsRow(
             // Show the paid split only when a predicted remainder exists;
             // otherwise the total alone is shown (avoids "317.11 €  317.11 €").
             if (cost.predictedRemainingInBaseCurrency > 0.005) {
+                // Weighted + end-aligned so it can't starve the name column;
+                // plain number only (no "dosud"/currency — the green bar encodes
+                // paid-vs-projected and the total column states the currency),
+                // e.g. "3 568,81".
                 Text(
-                    text = stringResource(
-                        R.string.dashboard_row_paid_label,
-                        baseCurrency.format(cost.accruedInBaseCurrency)
-                    ),
+                    text = baseCurrency.formatNumber(cost.accruedInBaseCurrency),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }

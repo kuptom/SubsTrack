@@ -86,6 +86,7 @@ class StubSubscriptionDao(
         customReminderDays: Int?,
         reminderDaysBefore: Int,
         reminderTimeHour: Int,
+        reminderTimeMinutes: Int,
         reminderIntervalMonths: Int?,
         reminderIntervalValue: Int?,
         reminderIntervalUnit: String

@@ -25,6 +25,16 @@ class ContractDateRoundTripTest {
         }.timeInMillis
     }
 
+    /**
+     * Locale-aware short date of [millis] — mirrors the convention of
+     * Subscription.formatContractExpiryDate (DateFormat.SHORT, default locale),
+     * so assertions don't pin a hardcoded dd.MM.yyyy pattern.
+     */
+    private fun shortDate(millis: Long): String =
+        java.text.DateFormat.getDateInstance(
+            java.text.DateFormat.SHORT, java.util.Locale.getDefault()
+        ).format(java.util.Date(millis))
+
     /** Local start-of-day of the day [daysFromToday] days after today. */
     private fun localMidnightTodayPlus(days: Int): Long {
         return DateUtils.startOfDay(
@@ -72,7 +82,7 @@ class ContractDateRoundTripTest {
         // Same round-trip through the Subscription entity API.
         val sub = subscription(start, type, value, contractEndDate)
         assertEquals(end, sub.getContractExpirationDate())
-        assertEquals("11.12.2026", sub.formatContractExpiryDate())
+        assertEquals(shortDate(end), sub.formatContractExpiryDate())
     }
 
     // ------------------------------------------------------------------
@@ -95,7 +105,7 @@ class ContractDateRoundTripTest {
 
         val sub = subscription(start, type, value, contractEndDate)
         assertEquals(end, sub.getContractExpirationDate())
-        assertEquals("06.03.2026", sub.formatContractExpiryDate())
+        assertEquals(shortDate(end), sub.formatContractExpiryDate())
     }
 
     @Test
@@ -115,7 +125,7 @@ class ContractDateRoundTripTest {
 
         val sub = subscription(start, type, value, contractEndDate)
         assertEquals(end, sub.getContractExpirationDate())
-        assertEquals("06.01.2027", sub.formatContractExpiryDate())
+        assertEquals(shortDate(end), sub.formatContractExpiryDate())
     }
 
     // ------------------------------------------------------------------
@@ -130,7 +140,7 @@ class ContractDateRoundTripTest {
         val sub = subscription(start, ContractDurationType.SPECIFIC_DATE, 0, picked)
 
         assertEquals(picked, sub.getContractExpirationDate())
-        assertEquals("25.12.2026", sub.formatContractExpiryDate())
+        assertEquals(shortDate(picked), sub.formatContractExpiryDate())
     }
 
     // ------------------------------------------------------------------
@@ -153,7 +163,7 @@ class ContractDateRoundTripTest {
 
         val sub = subscription(start, type, value, contractEndDate)
         assertEquals(end, sub.getContractExpirationDate())
-        assertEquals("25.12.2026", sub.formatContractExpiryDate())
+        assertEquals(shortDate(end), sub.formatContractExpiryDate())
     }
 
     @Test
@@ -173,7 +183,7 @@ class ContractDateRoundTripTest {
 
         val sub = subscription(start, type, value, contractEndDate)
         assertEquals(end, sub.getContractExpirationDate())
-        assertEquals("20.01.2027", sub.formatContractExpiryDate())
+        assertEquals(shortDate(end), sub.formatContractExpiryDate())
     }
 
     // ------------------------------------------------------------------

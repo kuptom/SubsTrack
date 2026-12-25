@@ -410,26 +410,24 @@ fun BackupScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (lastExportTs == null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = stringResource(R.string.backup_never_exported),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = stringResource(R.string.backup_never_exported_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
+                lastExportTs?.let { ts ->
                     Text(
-                        text = stringResource(R.string.backup_last_export_prefix, formatTimestamp(lastExportTs!!)),
+                        text = stringResource(R.string.backup_last_export_prefix, formatTimestamp(ts)),
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
+                    )
+                } ?: Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.backup_never_exported),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.backup_never_exported_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -578,17 +576,6 @@ fun BackupScreen(
             }
         }
 
-        // Back button
-        OutlinedButton(
-            onClick = onBack,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = stringResource(R.string.settings_back),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium
-            )
-        }
     }
 
     // ── Export confirmation dialog ──────────────────────────────────
@@ -621,7 +608,7 @@ fun BackupScreen(
                         exportLauncher.launch(backupFileName())
                     }
                 ) {
-                    Text(stringResource(R.string.next_button))
+                    Text(stringResource(R.string.backup_export_action))
                 }
             },
             dismissButton = {
@@ -664,7 +651,10 @@ fun BackupScreen(
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(
                                     imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = null
+                                    contentDescription = stringResource(
+                                        if (passwordVisible) R.string.backup_password_hide
+                                        else R.string.backup_password_show
+                                    )
                                 )
                             }
                         },
@@ -714,7 +704,7 @@ fun BackupScreen(
                         }
                     }
                 ) {
-                    Text(stringResource(R.string.next_button))
+                    Text(stringResource(R.string.backup_export_action))
                 }
             },
             dismissButton = {
@@ -759,7 +749,10 @@ fun BackupScreen(
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(
                                     imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = null
+                                    contentDescription = stringResource(
+                                        if (passwordVisible) R.string.backup_password_hide
+                                        else R.string.backup_password_show
+                                    )
                                 )
                             }
                         },

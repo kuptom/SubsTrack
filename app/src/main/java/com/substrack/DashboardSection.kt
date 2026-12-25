@@ -95,8 +95,8 @@ fun DashboardSection(
     collapsed: Boolean = false,
     /** Toggles between the collapsed summary row and the full pager. */
     onToggleCollapse: () -> Unit = {},
-    /** When false, the swipe-to-collapse gesture on the root Column is disabled
-     *  (e.g. two-pane layouts where the pane itself scrolls vertically). */
+    /** When false, the swipe-down-to-expand gesture (collapsed state only) is
+     *  disabled (e.g. two-pane layouts where the pane itself scrolls vertically). */
     collapseGestureEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
@@ -154,28 +154,19 @@ fun DashboardSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            // Direction-aware swipe-to-collapse/expand on the root Column. Because this
-            // detector sits on the parent, it receives all vertical drags (the pager
-            // pages no longer scroll vertically); clicks cancel on drag-slop and
-            // let this detector fire. A downward swipe past the threshold expands the
-            // collapsed dashboard; an upward swipe past it collapses the expanded one.
-            // `triggered` prevents a second toggle within the same gesture.
+            // Swipe-down-to-expand, active ONLY while collapsed. While expanded the
+            // vertical axis belongs to the page content (each page has a verticalScroll
+            // safety valve), so swipe-to-collapse is intentionally disabled there —
+            // collapsing then happens via the chevron button only. This removes the
+            // gesture conflict between the root detector and the scrollable pages.
             // Disabled in two-pane layouts where the pane scrolls instead.
             .then(
-                if (collapseGestureEnabled) {
-                    Modifier.pointerInput(collapsed) {
-                        var accumulated = 0f
-                        var triggered = false
+                if (collapseGestureEnabled && collapsed) {
+                    Modifier.pointerInput(Unit) {
                         detectVerticalDragGestures(
                             onVerticalDrag = { change, dragAmount ->
                                 change.consume()
-                                if (triggered) return@detectVerticalDragGestures
-                                accumulated += dragAmount
-                                if (accumulated >= swipeThresholdPx && collapsed) {
-                                    triggered = true
-                                    onToggleCollapse()
-                                } else if (accumulated <= -swipeThresholdPx && !collapsed) {
-                                    triggered = true
+                                if (dragAmount >= swipeThresholdPx) {
                                     onToggleCollapse()
                                 }
                             }
@@ -238,11 +229,13 @@ fun DashboardSection(
                 )
             } else {
                 Box {
-                    // Design note: the vertical axis is dedicated to the collapse/expand
-                    // gesture handled by the root Column's pointerInput detector, so the
-                    // pages intentionally do NOT scroll vertically and must fit within
-                    // pagerHeight (content taller than pagerHeight may clip). The
-                    // horizontal axis switches periods via HorizontalPager.
+                    // Design note: while expanded the vertical axis belongs to the page
+                    // content — the pager keeps a fixed min height (pagerHeight) but each
+                    // page has a verticalScroll safety valve so content taller than the
+                    // pager (e.g. large font scales) scrolls instead of clipping, and
+                    // collapsing happens only via the chevron button. The horizontal axis
+                    // switches periods via HorizontalPager. (Swipe-down-to-expand lives on
+                    // the root Column and is active only while collapsed.)
                     HorizontalPager(
                         state = pagerState,
                         pageSpacing = 8.dp,

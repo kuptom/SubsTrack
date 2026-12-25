@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
@@ -44,6 +46,10 @@ internal fun YearPage(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // Safety valve: the pager has a fixed height (300dp portrait /
+            // 200dp landscape); at large font scales content can exceed it,
+            // so allow scrolling instead of clipping.
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -113,6 +119,10 @@ internal fun MonthPage(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // Safety valve: the pager has a fixed height (300dp portrait /
+            // 200dp landscape); at large font scales content can exceed it,
+            // so allow scrolling instead of clipping.
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -286,6 +296,10 @@ internal fun WeekPage(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // Safety valve: the pager has a fixed height (300dp portrait /
+            // 200dp landscape); at large font scales content can exceed it,
+            // so allow scrolling instead of clipping.
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -346,6 +360,10 @@ internal fun AllPage(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // Safety valve: the pager has a fixed height (300dp portrait /
+            // 200dp landscape); at large font scales content can exceed it,
+            // so allow scrolling instead of clipping.
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
