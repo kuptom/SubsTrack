@@ -403,6 +403,8 @@
     <string name="status_expired">Lejárt</string>
     <string name="actions_cancel_snooze">Halasztás megszakítása</string>
     <string name="reminder_snoozed_until">Emlékeztető halasztva ideig: %1$s</string>
+    <string name="reminder_marker_active">Emlékeztető aktív</string>
+    <string name="reminder_marker_sent">Emlékeztető elküldve</string>
     <string name="snackbar_undo">Visszavonás</string>
     <string name="snackbar_snoozed_tomorrow">Emlékeztető holnap 12:00-ig halasztva</string>
     <string name="snackbar_snoozed_tomorrow_time">Emlékeztető holnap az emlékeztető idejéig halasztva</string>

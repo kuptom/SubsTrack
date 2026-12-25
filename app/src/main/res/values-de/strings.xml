@@ -411,6 +411,8 @@ Verlängern Sie es jetzt oder kündigen Sie, um ungewollte Gebühren zu vermeide
     <string name="status_expired">Abgelaufen</string>
     <string name="actions_cancel_snooze">Pausierung aufheben</string>
     <string name="reminder_snoozed_until">Erinnerung bis %1$s pausiert</string>
+    <string name="reminder_marker_active">Erinnerung aktiv</string>
+    <string name="reminder_marker_sent">Erinnerung gesendet</string>
     <string name="snackbar_undo">Rückgängig</string>
     <string name="snackbar_snoozed_tomorrow">Erinnerung bis morgen 12:00 Uhr pausiert</string>
     <string name="snackbar_snoozed_tomorrow_time">Erinnerung bis zur Erinnerungszeit morgen pausiert</string>

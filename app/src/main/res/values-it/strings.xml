@@ -403,6 +403,8 @@
     <string name="status_expired">Scaduto</string>
     <string name="actions_cancel_snooze">Annulla il posticipo</string>
     <string name="reminder_snoozed_until">Promemoria posticipato fino a %1$s</string>
+    <string name="reminder_marker_active">Promemoria attivo</string>
+    <string name="reminder_marker_sent">Promemoria inviato</string>
     <string name="snackbar_undo">Annulla</string>
     <string name="snackbar_snoozed_tomorrow">Promemoria posticipato a domani alle 12:00</string>
     <string name="snackbar_snoozed_tomorrow_time">Promemoria posticipato a domani all\'ora del promemoria</string>

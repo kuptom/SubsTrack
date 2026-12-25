@@ -441,6 +441,8 @@ Odnow je teraz lub anuluj, aby uniknąć niechcianych opłat.</string>
     <string name="status_expired">Wygasła</string>
     <string name="actions_cancel_snooze">Anuluj odłożenie</string>
     <string name="reminder_snoozed_until">Przypomnienie odłożone do %1$s</string>
+    <string name="reminder_marker_active">Przypomnienie aktywne</string>
+    <string name="reminder_marker_sent">Przypomnienie wysłane</string>
     <string name="snackbar_undo">Cofnij</string>
     <string name="snackbar_snoozed_tomorrow">Przypomnienie odłożone do jutra o 12:00</string>
     <string name="snackbar_snoozed_tomorrow_time">Przypomnienie odłożone do jutra o godzinie przypomnienia</string>
