@@ -438,6 +438,10 @@ Verlängern Sie es jetzt oder kündigen Sie, um ungewollte Gebühren zu vermeide
 
     <string name="calendar_prev_month">Vorheriger Monat</string>
     <string name="calendar_next_month">Nächster Monat</string>
+    <string name="calendar_prev_year">Vorheriges Jahr</string>
+    <string name="calendar_next_year">Nächstes Jahr</string>
+    <string name="calendar_show_months">Monate anzeigen</string>
+    <string name="calendar_show_days">Tage anzeigen</string>
     <string name="service_selected_placeholder">Dienst auswählen...</string>
     <string name="open_picker">Auswahlfeld öffnen</string>
     <string name="service_and_icon">Dienst &amp; Symbol</string>
@@ -566,6 +570,9 @@ Diese Datei enthält personenbezogene Daten. Bewahren Sie sie sicher auf.</strin
     <string name="reminder_why_indefinite">Das Abonnement läuft unbegrenzt. Lassen Sie sich in regelmäßigen Abständen erinnern, ob Sie fortfahren oder kündigen möchten.</string>
     <string name="reminder_when_header">WANN ERINNERN</string>
     <string name="reminder_time_header">ERINNERUNGSZEIT</string>
+    <string name="reminder_time_am">AM</string>
+    <string name="reminder_time_pm">PM</string>
+    <string name="reminder_time_dial_hint">Zeiger ziehen; AM/PM unten.</string>
     <string name="reminder_custom_ellipsis">Benutzerdefiniert…</string>
     <string name="reminder_chip_7_days">7 Tage</string>
     <string name="reminder_chip_3_months">3 Monate</string>
@@ -585,6 +592,7 @@ Diese Datei enthält personenbezogene Daten. Bewahren Sie sie sicher auf.</strin
         <item quantity="other">%d Tage vor Ablauf</item>
     </plurals>
     <string name="reminder_slider_end_day">Erinnerung am %1$s (Vertragsenddatum)</string>
+    <string name="reminder_date_row_label">Erinnerungsdatum: %1$s</string>
     <string name="reminder_preview">Erinnerung am %1$s um %2$s</string>
     <string name="settings_about_title">Über die App</string>
     <string name="settings_about_version">Version %1$s (%2$d)</string>

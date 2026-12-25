@@ -430,6 +430,10 @@
 
     <string name="calendar_prev_month">Előző hónap</string>
     <string name="calendar_next_month">Következő hónap</string>
+    <string name="calendar_prev_year">Előző év</string>
+    <string name="calendar_next_year">Következő év</string>
+    <string name="calendar_show_months">Hónapok megjelenítése</string>
+    <string name="calendar_show_days">Napok megjelenítése</string>
     <string name="service_selected_placeholder">Válasszon szolgáltatást...</string>
     <string name="open_picker">Választó megnyitása</string>
     <string name="service_and_icon">Szolgáltatás és ikon</string>
@@ -556,6 +560,9 @@
     <string name="reminder_why_indefinite">Az előfizetés határozatlan ideig fut. Emlékeztess rendszeresen, hogy folytatom-e vagy lemondok.</string>
     <string name="reminder_when_header">MIKOR EMLÉKEZTETNI</string>
     <string name="reminder_time_header">EMLÉKEZTETÉS IDEJE</string>
+    <string name="reminder_time_am">AM</string>
+    <string name="reminder_time_pm">PM</string>
+    <string name="reminder_time_dial_hint">Húzd a mutatót; AM/PM lent.</string>
     <string name="reminder_custom_ellipsis">Egyedi…</string>
     <string name="reminder_chip_7_days">7 nap</string>
     <string name="reminder_chip_3_months">3 hónap</string>
@@ -575,6 +582,7 @@
         <item quantity="other">%d nappal a lejárta előtt</item>
     </plurals>
     <string name="reminder_slider_end_day">Emlékeztető: %1$s (a szerződés vége)</string>
+    <string name="reminder_date_row_label">Emlékeztető dátuma: %1$s</string>
     <string name="reminder_preview">Emlékeztető érkezése: %1$s, %2$s</string>
     <string name="settings_about_title">Az alkalmazásról</string>
     <string name="settings_about_version">Verzió %1$s (%2$d)</string>

@@ -430,6 +430,10 @@
 
     <string name="calendar_prev_month">Mese precedente</string>
     <string name="calendar_next_month">Mese successivo</string>
+    <string name="calendar_prev_year">Anno precedente</string>
+    <string name="calendar_next_year">Anno successivo</string>
+    <string name="calendar_show_months">Mostra i mesi</string>
+    <string name="calendar_show_days">Mostra i giorni</string>
     <string name="service_selected_placeholder">Seleziona un servizio...</string>
     <string name="open_picker">Apri selettore</string>
     <string name="service_and_icon">Servizio e icona</string>
@@ -556,6 +560,9 @@
     <string name="reminder_why_indefinite">L\'abbonamento è a tempo indeterminato. Ricevi promemoria a intervalli regolari su se continuare o disdire.</string>
     <string name="reminder_when_header">QUANDO RICORDARE</string>
     <string name="reminder_time_header">ORA DEL PROMEMORIA</string>
+    <string name="reminder_time_am">AM</string>
+    <string name="reminder_time_pm">PM</string>
+    <string name="reminder_time_dial_hint">Trascina la lancetta; AM/PM sotto.</string>
     <string name="reminder_custom_ellipsis">Personalizzato…</string>
     <string name="reminder_chip_7_days">7 giorni</string>
     <string name="reminder_chip_3_months">3 mesi</string>
@@ -575,6 +582,7 @@
         <item quantity="other">%d giorni prima della scadenza</item>
     </plurals>
     <string name="reminder_slider_end_day">Promemoria per il %1$s (data di fine contratto)</string>
+    <string name="reminder_date_row_label">Data del promemoria: %1$s</string>
     <string name="reminder_preview">Il promemoria arriverà il %1$s alle %2$s</string>
     <string name="settings_about_title">Informazioni sull\'app</string>
     <string name="settings_about_version">Versione %1$s (%2$d)</string>

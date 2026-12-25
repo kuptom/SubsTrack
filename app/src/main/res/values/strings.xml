@@ -47,6 +47,9 @@ Add your first one by tapping the button below.</string>
     <string name="reminder_why_indefinite">The subscription runs indefinitely. Get reminded at regular intervals whether to continue or cancel.</string>
     <string name="reminder_when_header">WHEN TO REMIND</string>
     <string name="reminder_time_header">REMINDER TIME</string>
+    <string name="reminder_time_am">AM</string>
+    <string name="reminder_time_pm">PM</string>
+    <string name="reminder_time_dial_hint">Drag the hand to set the time; AM/PM below.</string>
     <string name="reminder_custom_ellipsis">Custom…</string>
     <string name="reminder_chip_7_days">7 days</string>
     <string name="reminder_chip_3_months">3 months</string>
@@ -66,6 +69,7 @@ Add your first one by tapping the button below.</string>
         <item quantity="other">%d days before expiry</item>
     </plurals>
     <string name="reminder_slider_end_day">Reminder on %1$s (contract end date)</string>
+    <string name="reminder_date_row_label">Reminder date: %1$s</string>
     <string name="reminder_preview">Reminder arrives on %1$s at %2$s</string>
     <string name="preset_week">1 week</string>
     <string name="preset_month">1 month</string>
@@ -467,6 +471,10 @@ Renew it now or cancel to avoid unwanted charges.</string>
 
     <string name="calendar_prev_month">Previous month</string>
     <string name="calendar_next_month">Next month</string>
+    <string name="calendar_prev_year">Previous year</string>
+    <string name="calendar_next_year">Next year</string>
+    <string name="calendar_show_months">Show months</string>
+    <string name="calendar_show_days">Show days</string>
     <string name="service_selected_placeholder">Select a service...</string>
     <string name="open_picker">Open picker</string>
     <string name="service_and_icon">Service &amp; icon</string>

@@ -47,6 +47,9 @@ Přidejte první klepnutím na tlačítko níže.</string>
     <string name="reminder_why_indefinite">Předplatné běží donekonečna. Připomeňte si v pravidelných intervalech, zda pokračovat, nebo vypovědět.</string>
     <string name="reminder_when_header">KDY PŘIPOMENOUT</string>
     <string name="reminder_time_header">ČAS UPOZORNĚNÍ</string>
+    <string name="reminder_time_am">AM</string>
+    <string name="reminder_time_pm">PM</string>
+    <string name="reminder_time_dial_hint">Přetažením nastavte čas; AM/PM dole.</string>
     <string name="reminder_custom_ellipsis">Vlastní…</string>
     <string name="reminder_chip_7_days">7 dní</string>
     <string name="reminder_chip_3_months">3 měsíce</string>
@@ -68,6 +71,7 @@ Přidejte první klepnutím na tlačítko níže.</string>
         <item quantity="other">%d dní před koncem</item>
     </plurals>
     <string name="reminder_slider_end_day">Připomenutí: %1$s (den konce smlouvy)</string>
+    <string name="reminder_date_row_label">Datum připomínky: %1$s</string>
     <string name="reminder_preview">Připomínka přijde %1$s v %2$s</string>
     <string name="preset_week">1 týden</string>
     <string name="preset_month">1 měsíc</string>
@@ -467,6 +471,10 @@ Obnovte ji teď nebo zrušte, a předejdete nechtěným poplatkům.</string>
 
     <string name="calendar_prev_month">Předchozí měsíc</string>
     <string name="calendar_next_month">Následující měsíc</string>
+    <string name="calendar_prev_year">Předchozí rok</string>
+    <string name="calendar_next_year">Následující rok</string>
+    <string name="calendar_show_months">Zobrazit měsíce</string>
+    <string name="calendar_show_days">Zobrazit dny</string>
     <string name="service_selected_placeholder">Vyberte službu...</string>
     <string name="open_picker">Otevřít výběr</string>
     <string name="service_and_icon">Služba a ikona</string>

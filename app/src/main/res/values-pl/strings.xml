@@ -478,6 +478,10 @@ Odnow je teraz lub anuluj, aby uniknąć niechcianych opłat.</string>
 
     <string name="calendar_prev_month">Poprzedni miesiąc</string>
     <string name="calendar_next_month">Następny miesiąc</string>
+    <string name="calendar_prev_year">Poprzedni rok</string>
+    <string name="calendar_next_year">Następny rok</string>
+    <string name="calendar_show_months">Pokaż miesiące</string>
+    <string name="calendar_show_days">Pokaż dni</string>
     <string name="service_selected_placeholder">Wybierz usługę...</string>
     <string name="open_picker">Otwórz wybór</string>
     <string name="service_and_icon">Usługa i ikona</string>
@@ -613,6 +617,9 @@ Ten plik zawiera dane osobowe. Przechowuj go bezpiecznie.</string>
     <string name="reminder_why_indefinite">Subskrypcja trwa bezterminowo. Przypominaj w regularnych odstępach czasu, czy kontynuować, czy wypowiedzieć.</string>
     <string name="reminder_when_header">KIEDY PRZYPOMNIEĆ</string>
     <string name="reminder_time_header">GODZINA PRZYPOMNIENIA</string>
+    <string name="reminder_time_am">AM</string>
+    <string name="reminder_time_pm">PM</string>
+    <string name="reminder_time_dial_hint">Przeciągnij wskazówkę; AM/PM na dole.</string>
     <string name="reminder_custom_ellipsis">Niestandardowe…</string>
     <string name="reminder_chip_7_days">7 dni</string>
     <string name="reminder_chip_3_months">3 miesiące</string>
@@ -634,6 +641,7 @@ Ten plik zawiera dane osobowe. Przechowuj go bezpiecznie.</string>
         <item quantity="other">%d dni przed końcem</item>
     </plurals>
     <string name="reminder_slider_end_day">Przypomnienie: %1$s (data zakończenia umowy)</string>
+    <string name="reminder_date_row_label">Data przypomnienia: %1$s</string>
     <string name="reminder_preview">Przypomnienie nadejdzie %1$s o %2$s</string>
     <string name="settings_about_title">O aplikacji</string>
     <string name="settings_about_version">Wersja %1$s (%2$d)</string>
